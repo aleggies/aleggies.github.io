@@ -100,6 +100,21 @@ h3{font-size:15px;margin:18px 0 8px;color:var(--sub);display:flex;align-items:ce
 textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;resize:vertical}
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:4px 12px;border-radius:14px;background:var(--card);margin-bottom:8px;width:100%;text-align:left;font-weight:700}
 .toggle i{font-style:normal;color:var(--sub);font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:4px -16px 12px;padding:2px 16px 6px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{position:relative;flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 10px;border-radius:22px;background:var(--card);font-weight:800;font-size:14px;box-shadow:0 2px 0 var(--line)}
+.chips button i{font-style:normal;font-weight:600;color:var(--sub);font-size:12px}.chips button .ico{width:20px;height:20px}
+.chips button.on{background:var(--plum);color:#fff}.chips button.on i{color:#e9dcef}
+.chips .pip{position:absolute;top:4px;right:6px;width:8px;height:8px;border-radius:4px;background:var(--red)}
+.tree{position:relative;padding-left:22px}.tree::before{content:"";position:absolute;left:9px;top:22px;bottom:22px;width:4px;border-radius:2px;background:var(--line)}
+.tnode{position:relative;display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;margin-bottom:8px;border-radius:16px;background:var(--card);box-shadow:0 2px 0 var(--line);min-height:56px}
+.tnode .tdot{position:absolute;left:-19px;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:7px;background:var(--card);border:3px solid #b9b4c7}
+.tnode.done .tdot{background:var(--moss);border-color:var(--moss)}.tnode.cur .tdot{background:var(--gold);border-color:var(--gold)}.tnode.ok .tdot{border-color:var(--moss)}
+.tnode.lock{opacity:.6}.tnode .tx{flex:1}.tnode b{display:block;font-size:15px}.tnode small{display:block;color:var(--sub);font-size:13px;line-height:1.3}.tnode .st{font-weight:700;margin-top:2px}.tnode.ok .st{color:var(--moss)}.tnode.done b{color:var(--moss)}
+.chev{font-size:24px;color:var(--sub);line-height:1}
+.lesson{font-size:16px;line-height:1.5;margin:0 0 10px}
+.opt{display:block;width:100%;text-align:left;min-height:48px;padding:10px 14px;margin-bottom:8px;border-radius:14px;background:var(--card);box-shadow:0 2px 0 var(--line);font-weight:600}
+.opt.miss{background:color-mix(in srgb,var(--red) 16%,var(--card))}
+.row.ok{background:color-mix(in srgb,var(--moss) 14%,var(--card))}.row.rush{background:color-mix(in srgb,var(--gold) 20%,var(--card))}
 #toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translate(-50%,-20px);opacity:0;transition:.3s;z-index:60;padding:10px 16px;border-radius:20px;background:var(--plum);color:#fff;font-weight:800;font-size:14px;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:20}
@@ -120,8 +135,9 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;b
 <script>
 {
 'use strict';
-const APP_VER='3.0';
+const APP_VER='3.1';
 const CHANGELOG=[
+ {v:'3.1',items:['Research is now a tree with one tab per branch, so there is far less scrolling.','Every research project teaches a real mushroom-growing lesson. Answer its quiz question correctly to research it 40% faster.','The game is slower: mushrooms take 50% longer, prices are a bit lower, and upgrades and levels cost more.','Orders pay about twice as much, Rush orders pay extra, and every 5 orders you fill earns a skill point.','Lab bays next to each other now join into one lab building. Build one somewhere else to start a second building.','Change what is growing in any bed: open it and tap Change mushroom. It starts over from colonizing.','Your farm was backed up before this update.']},
  {v:'3.0',items:['Tapping is pixel-accurate now, so you get exactly the bed you touch.','Mushrooms grow about 6 times slower, for a longer game.','New Research tab: every level gives a skill point to spend on 29 research projects across six branches.','Fourteen upgrades that go much higher, plus lab-only upgrades.','Move beds, decor and lab bays: open one and tap Move.','Expand the island from 5×5 up to 9×9 plots.','Indoor lab bays for the late game: zero contamination, faster and bigger harvests, and lab-only Cordyceps.','New mushrooms: Maitake and Cordyceps.','Reset farm now has its own spot in Settings.','Your farm was backed up before this update. Find the backup in Settings under Backups.']},
  {v:'2.0',items:['Sharper island with zoom.','Rare species up to truffles.','Home Screen app with offline play.']}
 ];
@@ -149,6 +165,7 @@ const SP=[
  {id:'btruf',n:'Black Truffle',t:14400,c:1500,p:5200,l:26,xp:180,m:'truf',cap:0x2d2230,st:0x4a3a46,soil:1,f:'The Périgord truffle grows underground on oak and hazel roots. Real farms wait years, then use dogs to sniff them out.'},
  {id:'wtruf',n:'White Truffle',t:21600,c:3000,p:11000,l:30,xp:300,m:'truf',cap:0xddcca8,st:0xb59f7a,soil:1,f:'The Alba truffle almost never grows on farms, which is why it is one of the priciest foods on Earth. Your oak saplings are very lucky.'}
 ];
+SP.forEach(s=>{s.t=Math.round(s.t*1.5);s.p=Math.round(s.p*.85)});
 const SPM={};SP.forEach(s=>SPM[s.id]=s);
 const UP=[
  {id:'cook',n:'Pressure Cooker',i:'cook',b:40,g:1.9,max:10,d:'Holds a true 15 PSI so spawn is fully sterilized. Each level cuts contamination about 30%.'},
@@ -166,6 +183,7 @@ const UP=[
  {id:'lauto',n:'Lab Automation',i:'lab',b:6000,g:1.5,max:20,req:'l1',d:'Robotic misting and climate loops in lab bays. +6% lab speed per level.'},
  {id:'lbot',n:'Sterile Robotics',i:'lab',b:9000,g:1.5,max:20,req:'l1',d:'Robot arms handle the fussy work in lab bays. +8% lab yield per level.'}
 ];
+UP.forEach(u=>{u.b=Math.round(u.b*1.6);if(u.g>1)u.g=+(u.g+.04).toFixed(2)});
 const UPM={};UP.forEach(u=>UPM[u.id]=u);
 const RB=[['c','Cultivation','farm'],['s','Sterile technique','cook'],['b','Business','coin'],['a','Automation','help'],['e','Expansion','up'],['l','Lab','lab']];
 const RES=[
@@ -199,7 +217,38 @@ const RES=[
  {id:'l4',n:'Genetics',L:27,req:['l3'],d:'+20% yield on every bed.'},
  {id:'l5',n:'Spore Library',L:32,req:['l4','c6'],d:'+30% sell price on rare mushrooms (level 15 and up).'}
 ];
-const RM={};RES.forEach(r=>{RM[r.id]=r;r.b=r.id[0];r.coins=Math.round(30*Math.pow(r.L,2.1));r.time=90*r.L});
+const RM={};RES.forEach(r=>{RM[r.id]=r;r.b=r.id[0];r.coins=Math.round(45*Math.pow(r.L,2.1));r.time=Math.round(112*r.L)});
+const EDU={
+ c1:['Oysters grow on pasteurized straw, while wood lovers like shiitake prefer hardwood sawdust, often with soy hulls or bran added. Supplements raise yields but feed mold and bacteria too, so supplemented mixes must be sterilized, not just pasteurized.','Why must supplemented sawdust be sterilized instead of pasteurized?',['The extra nutrients feed mold and bacteria too','Mushrooms cannot eat raw bran','Pasteurizing makes it too wet']],
+ c2:['Mushrooms are mostly water, and caps crack or stall in dry air. Most species fruit best at about 85 to 95% relative humidity.','About what humidity do most mushrooms like while fruiting?',['85 to 95%','40 to 50%','60 to 70%']],
+ c3:['A flush is one wave of mushrooms. After each flush a block needs rest and water, and soaking it to rehydrate can trigger the next one, though later flushes are usually smaller.','What often helps a block produce another flush?',['Rehydrating it','Freezing it solid','Adding salt']],
+ c4:['Liquid culture is mycelium growing in sterile sugar water, often light malt or honey. It colonizes grain faster than a spore syringe because the mycelium is already alive and growing.','Why does liquid culture colonize grain faster than spores?',['It is living mycelium, not spores that must germinate','It contains fertilizer','It kills mold on contact']],
+ c5:['Biological efficiency compares the fresh weight of mushrooms to the dry weight of substrate. Good oyster grows can pass 100%, so 1 kg of dry straw can give more than 1 kg of fresh mushrooms.','What does 100% biological efficiency mean?',['Fresh mushroom weight equals dry substrate weight','There was no contamination','Every spore germinated']],
+ c6:['Fresh air matters as much as humidity. High CO2 gives long stems and small caps, so growers balance fresh air, humidity, light and temperature for each species.','What does too much CO2 usually cause?',['Long stems and small caps','Blue caps','Faster growth with no downsides']],
+ s1:['A still air box is a clear tote with armholes. With no air moving inside, airborne spores settle instead of drifting onto open plates and jars.','How does a still air box cut contamination?',['Still air lets airborne spores settle','It filters the air through HEPA','It is heated to kill spores']],
+ s2:['Agar plates show contamination early. Growers cut a clean edge of mycelium away from any mold and move it to a fresh plate, which isolates a healthy culture.','Why do growers move mycelium from plate to plate?',['To isolate clean, healthy growth','To make it grow in the dark','To feed it more sugar']],
+ s3:['A laminar flow hood blows HEPA-filtered air across the work area, pushing contaminants away from open cultures. HEPA filters catch at least 99.97% of particles 0.3 microns across.','What does a laminar flow hood do?',['Blows filtered air across the work area','Vacuums spores off the bench','Sterilizes jars with heat']],
+ s4:['Sterilizing at 15 PSI in a pressure cooker, about 121 °C, kills everything. Pasteurizing at roughly 60 to 80 °C only knocks back competitors. Grain spawn needs sterilizing, while straw for oysters is usually just pasteurized.','Which needs full sterilization at 15 PSI?',['Grain spawn','Straw for oysters','Rainwater for misting']],
+ b1:['Fresh mushrooms keep about a week in the fridge in a paper bag, which lets moisture escape. Sealed plastic traps moisture and turns them slimy.','What is the best way to store fresh mushrooms?',['In a paper bag in the fridge','In sealed plastic on the counter','Soaking in water']],
+ b2:['Chefs value consistency: the same quality and the same delivery day every week. Small farms often win restaurant accounts with species stores rarely carry, like lion’s mane or pink oyster.','What do chefs value most from a small grower?',['Consistent quality and reliable delivery','The lowest possible price','The biggest mushrooms']],
+ b3:['Selling through several outlets, like farmers markets, restaurants and co-ops, spreads the risk if one customer cancels or a market is rained out.','Why sell through more than one outlet?',['It spreads the risk','It is required by law','The mushrooms grow faster']],
+ b4:['Mushrooms are sold by weight, and specialty species fetch far more per pound than white buttons. That is why small growers focus on gourmet and medicinal varieties.','Why do small farms grow gourmet species instead of white buttons?',['They sell for much more per pound','Buttons cannot be grown indoors','Gourmet species never get contaminated']],
+ b5:['Some wild mushrooms have deadly look-alikes. Places like Maine require certification to sell foraged wild mushrooms, because a misidentification can poison people.','Why is selling foraged wild mushrooms regulated?',['A misidentification can poison people','Wild mushrooms are illegal everywhere','They spoil faster than farmed ones']],
+ a1:['Oysters are best picked just before the cap edges flatten or turn up. After that they drop heavy spore loads and get tough.','When should oyster mushrooms be harvested?',['Just before the cap edges flatten out','After the caps curl up and drop spores','As soon as pins appear']],
+ a2:['Trichoderma, the common green mold, often starts as fluffy white growth that looks like mycelium, then turns green as it makes spores. Moldy material should be removed outside so spores do not spread.','What color does Trichoderma usually turn?',['Green','Blue-black','Bright orange']],
+ a3:['Mycelium grows fine in the dark, but most species need a little indirect light to fruit properly, roughly a normal day and night cycle.','How much light do most mushrooms need to fruit?',['A little indirect light','Strong direct sunlight','Total darkness at all times']],
+ a4:['Misting raises humidity, but water sitting on caps can cause bacterial blotch. Misting the air and walls instead of soaking young pins is gentler.','Why avoid soaking young pins with water?',['Standing water can cause bacterial blotch','It makes them grow too fast','It changes their color for good']],
+ e1:['Outdoor beds do best in shady, steadily moist spots: wood chip beds for wine caps, or logs stacked under trees for shiitake.','Where do outdoor mushroom beds do best?',['Shady, moist spots','Full sun on dry sand','On bare rock']],
+ e5:['Mycorrhizal fungi trade nutrients with living tree roots. That partnership is why chanterelles and truffles are so hard to farm without trees.','What do mycorrhizal fungi partner with?',['Living plant roots','Only dead logs','Other mushrooms']],
+ e2:['Spent mushroom substrate still holds lots of nutrients, so it makes good compost and garden mulch.','What is a common use for spent substrate?',['Compost or garden mulch','New spawn for the next jars','Fuel for a wood stove']],
+ e3:['Mycelium threads wrap around soil particles and help bind them together, which helps soil hold water and resist erosion.','How does mycelium help soil?',['It binds particles and reduces erosion','It turns soil into sand','It strips out all nutrients']],
+ e4:['One of the largest organisms known is a honey mushroom (Armillaria) colony in Oregon’s Blue Mountains, spreading underground across nearly 10 square kilometers.','Which organism covers one of the biggest areas on Earth?',['A honey mushroom colony in Oregon','A single redwood in California','A coral polyp in Australia']],
+ l1:['Mushroom farms keep clean work (agar and grain) apart from fruiting rooms, which are full of spores and mold that can spoil sterile cultures.','Why keep the fruiting room away from the clean lab?',['Fruiting rooms are full of spores that can spoil cultures','Mushrooms dislike company','Labs must be kept freezing cold']],
+ l2:['Cordyceps militaris is often grown on brown rice in jars, and it needs light to form its bright orange fruiting clubs.','What do Cordyceps militaris need to form their orange clubs?',['Light','Total darkness','Salt water']],
+ l3:['Growers trigger fruiting by changing conditions: more fresh air, higher humidity, some light and sometimes a temperature drop. This is called initiating fruiting.','What usually triggers a colonized block to fruit?',['A change in conditions like fresh air and humidity','Adding more grain','Sealing it airtight']],
+ l4:['Every spore is genetically different, so growers clone their best-performing cultures from tissue, much like keeping a favorite tomato variety.','Why clone a good culture instead of starting from spores?',['Spores vary; a clone keeps the good traits','Spores cannot germinate indoors','Cloning makes it organic']],
+ l5:['A spore print is made by setting a cap gills-down on paper or foil for several hours. Spore color is a key clue for identifying mushrooms.','How do you make a spore print?',['Set a cap gills-down on paper or foil','Grind the stem into powder','Freeze the whole mushroom']]
+};
 const DECO=[
  {id:'snail',n:'Garden Snail',c:80,ch:.02,d:'A slow, friendly snail. It does not eat the crop. Probably.'},
  {id:'toad',n:'Toadstool Statue',c:140,ch:.03,d:'A giant fly agaric. Lovely to look at and poisonous to eat, so it stays decor.'},
@@ -222,7 +271,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function emptyTiles(size){const tiles={};for(let x=1;x<=size;x++)for(let y=1;y<=size;y++)tiles[x+','+y]={k:'wild'};return tiles}
 function fresh(){const tiles=emptyTiles(5);['2,2','3,2','2,3'].forEach(k=>tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1});
  const up={};UP.forEach(u=>up[u.id]=0);
- return{v:3,coins:25,xp:0,lvl:1,sp:0,size:5,tiles,up,res:{done:{},cur:null},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{}},opt:{snd:1,tod:0,intro:0},seenVer:APP_VER,savedAt:Date.now(),created:Date.now(),lastSp:'pearl'}}
+ return{v:3,coins:25,xp:0,lvl:1,sp:0,rep:0,size:5,tiles,up,res:{done:{},cur:null,quiz:{}},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{}},opt:{snd:1,tod:0,intro:0},seenVer:APP_VER,savedAt:Date.now(),created:Date.now(),lastSp:'pearl'}}
 let G=fresh();
 const R=id=>!!G.res.done[id];
 const contamP=(t)=>t&&t.lab?0:.2*Math.pow(.7,G.up.cook)*Math.pow(.85,G.up.hood)*(R('s1')?.7:1)*(R('s2')?.7:1)*(R('s3')?.6:1)*(R('s4')?.3:1);
@@ -240,9 +289,13 @@ const growRate=(t,sp)=>speedM()/sp.t*(t.lab?labS():1)*(R('c4')&&t.p<.4?1.3:1);
 const upCost=u=>Math.round(u.b*Math.pow(u.g,G.up[u.id]));
 const bedCount=()=>Object.values(G.tiles).filter(t=>t.k==='bed').length;
 const labCount=()=>Object.values(G.tiles).filter(t=>t.k==='bed'&&t.lab).length;
-const bedCost=()=>Math.round(15*Math.pow(1.45,Math.max(0,bedCount()-3)));
-const labCost=()=>Math.round(5000*Math.pow(1.7,labCount()));
-const need=l=>Math.round(15*Math.pow(l,1.6));
+const bedCost=()=>Math.round(20*Math.pow(1.5,Math.max(0,bedCount()-3)));
+const labCost=()=>Math.round(8000*Math.pow(1.7,labCount()));
+const isLab=(tx,ty)=>{const t=G.tiles[tx+','+ty];return!!(t&&t.k==='bed'&&t.lab)};
+const nextToLab=k=>{const[x,y]=k.split(',').map(Number);return isLab(x-1,y)||isLab(x+1,y)||isLab(x,y-1)||isLab(x,y+1)};
+const newLabCost=k=>labCount()&&!nextToLab(k)?labCost()*2:labCost();
+function labBuildings(){const id={},sizes=[];let n=0;for(const k in G.tiles){if(!isLab(...k.split(',').map(Number))||id[k]!=null)continue;const st=[k];id[k]=n;let c=0;while(st.length){const q=st.pop();c++;const[x,y]=q.split(',').map(Number);for(const nk of[(x-1)+','+y,(x+1)+','+y,x+','+(y-1),x+','+(y+1)])if(id[nk]==null&&G.tiles[nk]&&isLab(...nk.split(',').map(Number))){id[nk]=n;st.push(nk)}}sizes.push(c);n++}return{id,sizes}}
+const need=l=>Math.round(18*Math.pow(l,1.65));
 const spUnlocked=s=>s.l<=G.lvl&&(!s.res||R(s.res));
 const nextSizeRes={5:'e1',6:'e2',7:'e3',8:'e4'};
 const expandCost=()=>Math.round(2500*Math.pow(4,G.size-5));
@@ -258,16 +311,18 @@ function sanitize(o){
  const f=fresh(),n=(v,a,b,d)=>(typeof v==='number'&&isFinite(v))?clamp(v,a,b):d;
  f.coins=n(o.coins,0,1e15,f.coins);f.xp=n(o.xp,0,1e12,0);f.lvl=Math.floor(n(o.lvl,1,99,1));
  f.sp=typeof o.sp==='number'?Math.floor(n(o.sp,0,999,0)):Math.max(0,f.lvl-1);
+ const so=o.stats&&typeof o.stats.orders==='number'?Math.floor(n(o.stats.orders,0,1e9,0)):0;if(typeof o.rep==='number')f.rep=Math.floor(n(o.rep,0,1e9,0));else{f.rep=so;f.sp+=Math.floor(so/5)}
  f.size=Math.floor(n(o.size,5,9,5));f.tiles=emptyTiles(f.size);if(f.size===5)['2,2','3,2','2,3'].forEach(k=>f.tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1});
  if(o.up&&typeof o.up==='object')for(const u of UP)f.up[u.id]=Math.floor(n(o.up[u.id],0,u.max,0));
  if(o.res&&typeof o.res==='object'){if(o.res.done&&typeof o.res.done==='object')for(const r of RES)if(o.res.done[r.id])f.res.done[r.id]=1;
-  const c=o.res.cur;if(c&&RM[c.id]&&!f.res.done[c.id])f.res.cur={id:c.id,left:n(c.left,0,1e7,RM[c.id].time)}}
+  const c=o.res.cur;if(c&&RM[c.id]&&!f.res.done[c.id]){const tot=n(c.tot,1,1e7,RM[c.id].time);f.res.cur={id:c.id,left:n(c.left,0,tot,tot),tot}}
+  if(o.res.quiz&&typeof o.res.quiz==='object')for(const r of RES)if(o.res.quiz[r.id])f.res.quiz[r.id]=1}
  if(o.tiles&&typeof o.tiles==='object')for(const k in f.tiles){const t=o.tiles[k];if(!t||typeof t!=='object')continue;
   if(t.k==='bed'){const sp=SPM[t.sp]?t.sp:null;let st=['empty','grow','ready','contam'].includes(t.st)?t.st:'empty';if(!sp)st='empty';f.tiles[k]={k:'bed',sp:st==='empty'?null:sp,st,p:n(t.p,0,1,0),fl:Math.floor(n(t.fl,0,5,0)),cz:n(t.cz,-1,1,-1)};if(t.lab)f.tiles[k].lab=1}
   else if(t.k==='deco'&&DM[t.id])f.tiles[k]={k:'deco',id:t.id};else f.tiles[k]={k:'wild'}}
  if(o.deco&&typeof o.deco==='object')for(const d of DECO){const c=Math.floor(n(o.deco[d.id],0,99,0));if(c)f.deco[d.id]=c}
- const okOrd=x=>x&&typeof x==='object'&&SPM[x.sp]?{sp:x.sp,n:Math.floor(n(x.n,1,99,3)),have:Math.floor(n(x.have,0,99,0)),r:Math.floor(n(x.r,1,1e14,10)),who:NAMES.includes(x.who)?x.who:NAMES[0]}:null;
- f.ords=(Array.isArray(o.ords)?o.ords:[o.ord]).map(okOrd).filter(Boolean).slice(0,2);
+ const okOrd=x=>x&&typeof x==='object'&&SPM[x.sp]?{sp:x.sp,n:Math.floor(n(x.n,1,99,3)),have:Math.floor(n(x.have,0,99,0)),r:Math.floor(n(x.r,1,1e14,10)),who:NAMES.includes(x.who)?x.who:NAMES[0],rush:x.rush?1:0,v:x.v===31?31:0}:null;
+ f.ords=(Array.isArray(o.ords)?o.ords:[o.ord]).map(okOrd).filter(Boolean).slice(0,2);for(const x of f.ords)if(x.v!==31){x.r=Math.round(SPM[x.sp].p*.85*x.n*3.5);x.v=31}
  const s=o.stats||{};for(const k of['harv','earned','contam','orders','play'])f.stats[k]=n(s[k],0,1e15,0);
  if(s.bySp&&typeof s.bySp==='object')for(const sp of SP){const c=n(s.bySp[sp.id],0,1e12,0);if(c)f.stats.bySp[sp.id]=c}
  const op=o.opt||{};f.opt={snd:op.snd===0?0:1,tod:[0,1,2].includes(op.tod)?op.tod:0,intro:op.intro?1:0};
@@ -385,12 +440,14 @@ const RMOD={
   for(let x=0;x<=9;x++)for(let y=0;y<=9;y++)v(o,bx+x,by+y,9,((x>>1)%2)?0xfff8ee:0xe5484d);for(let x=0;x<=9;x++)for(let y=3;y<=6;y++)v(o,bx+x,by+y,10,((x>>1)%2)?0xfff8ee:0xe5484d)}
 };
 /* indoor lab bay: tiled floor, two back walls, no roof (cutaway, like a dollhouse) */
-function labModel(o,bx,by,t,night){
- for(let x=0;x<10;x++)for(let y=0;y<10;y++)v(o,bx+x,by+y,1,(x+y)%2?0xe9eef2:0xd3dbe3);
- for(let z=2;z<=10;z++){for(let y=0;y<10;y++)v(o,bx,by+y,z,z===2?0x8f99a5:z===10?0xb8c2cc:0xf3f0e8);for(let x=1;x<10;x++)v(o,bx+x,by,z,z===2?0x8f99a5:z===10?0xb8c2cc:0xeeebe2)}
- const W=night?WINLIT:0xa9d6f2;for(let y=3;y<=6;y++)for(let z=5;z<=7;z++)v(o,bx,by+y,z,y===3||y===6||z===5?0xd8dde3:W);
- for(const z of[5,8]){for(let x=2;x<=8;x++)v(o,bx+x,by+1,z,0xa8713f);for(let x=2;x<=8;x+=2){v(o,bx+x,by+1,z+1,0xcfe8f5);v(o,bx+x,by+1,z+2,h3(x,z,1)<.5?0xf7f4ec:0xe2c178)}}
- for(let z=2;z<=4;z++)for(let y=7;y<=8;y++)v(o,bx+1,by+y,z,z===4?0xd8dde3:0xb8c2cc);v(o,bx+1,by+8,5,0x9fe6ff);
+function labModel(o,bx,by,t,night,wx=1,wy=1){
+ for(let x=0;x<10;x++)for(let y=0;y<10;y++)v(o,bx+x,by+y,1,(bx+x+by+y)%2?0xe9eef2:0xd3dbe3);
+ if(wx)for(let z=2;z<=10;z++)for(let y=0;y<10;y++)v(o,bx,by+y,z,z===2?0x8f99a5:z===10?0xb8c2cc:0xf3f0e8);
+ if(wy)for(let z=2;z<=10;z++)for(let x=wx?1:0;x<10;x++)v(o,bx+x,by,z,z===2?0x8f99a5:z===10?0xb8c2cc:0xeeebe2);
+ const W=night?WINLIT:0xa9d6f2;if(wx)for(let y=3;y<=6;y++)for(let z=5;z<=7;z++)v(o,bx,by+y,z,y===3||y===6||z===5?0xd8dde3:W);
+ if(wy)for(const z of[5,8]){for(let x=2;x<=8;x++)v(o,bx+x,by+1,z,0xa8713f);for(let x=2;x<=8;x+=2){v(o,bx+x,by+1,z+1,0xcfe8f5);v(o,bx+x,by+1,z+2,h3(x,z,1)<.5?0xf7f4ec:0xe2c178)}}
+ if(wx){for(let z=2;z<=4;z++)for(let y=7;y<=8;y++)v(o,bx+1,by+y,z,z===4?0xd8dde3:0xb8c2cc);v(o,bx+1,by+8,5,0x9fe6ff)}
+ if(!wx&&!wy){for(let z=2;z<=3;z++){v(o,bx+1,by+1,z,0xb8c2cc)}v(o,bx+1,by+1,4,0x6aae55)}
  for(let x=2;x<=8;x++)for(let y=2;y<=8;y++){const rim=x===2||y===2||x===8||y===8;if(rim){v(o,bx+x,by+y,2,0xc6cfd8);continue}
   let c=t.sp&&SPM[t.sp].m==='cordy'?(h3(x,y,4)<.5?0xc98a4a:0xb07a40):h3(x,y,3)<.5?0xe2c178:0xd6b268;
   if(t.st==='empty')c=0x9aa3ad;else if(t.st==='grow'&&h3(bx+x,by+y,5)<Math.min(1,t.p/.4))c=0xf7f4ec;v(o,bx+x,by+y,2,c)}}
@@ -435,7 +492,7 @@ function buildStatic(){const t=ST;t.c.fill(0);t.d.fill(-1e9);t.id.fill(0);const 
   const tl=G.tiles[tx+','+ty];
   if(tl.k==='wild'){for(let i=0;i<9;i++){const x=Math.floor(h3(bx,by,i+3)*10),y=Math.floor(h3(by,bx,i+5)*10);v(o,bx+x,by+y,1,i===0?0xffffff:i===1?0xffd34d:0x6aae55)}}
   else if(tl.k==='deco')DMOD[tl.id](o,bx,by,night>.4);
-  else if(tl.lab)labModel(o,bx,by,tl,night>.4);
+  else if(tl.lab)labModel(o,bx,by,tl,night>.4,!isLab(tx-1,ty),!isLab(tx,ty-1));
   else{const sp=tl.sp&&SPM[tl.sp],soil=sp&&sp.soil;
    for(let x=0;x<10;x++)for(let y=0;y<10;y++){const X=bx+x,Y=by+y;
     if(x===0||y===0||x===9||y===9){v(o,X,Y,1,0x8a5a36);v(o,X,Y,2,(x+y)%3===0?0xb57a46:0xa8713f);if((x===0||x===9)&&(y===0||y===9))v(o,X,Y,3,0x7d5030);continue}
@@ -473,13 +530,13 @@ function drawCrit(t,c){const X=Math.round(c.x),Y=Math.round(c.y),tl=G.tiles[(X/V
 /* ---------------- game logic ---------------- */
 const EVQ=[];let quiet=0;const ev=(a,b)=>{if(!quiet)EVQ.push([a,b])};
 function addXp(x){G.xp+=x;while(G.xp>=need(G.lvl)&&G.lvl<99){G.xp-=need(G.lvl);G.lvl++;G.sp++;ev('lvl',G.lvl)}}
-function newOrder(){const un=SP.filter(spUnlocked),sp=rnd(un),n=3+Math.floor(Math.random()*4)+Math.floor(G.lvl/5);return{sp:sp.id,n,have:0,r:Math.round(sp.p*n*1.7),who:rnd(NAMES)}}
+function newOrder(){const un=SP.filter(spUnlocked),sp=rnd(un),rush=Math.random()<.22?1:0,n=(rush?2:3)+Math.floor(Math.random()*(rush?2:4))+Math.floor(G.lvl/6);return{sp:sp.id,n,have:0,r:Math.round(sp.p*n*3.5*(rush?1.8:1)),who:rnd(NAMES),rush,v:31}}
 function fillOrders(){const want=R('b3')?2:1;while(G.ords.length<want)G.ords.push(newOrder());if(G.ords.length>want)G.ords.length=want}
 function plant(k,id){const t=G.tiles[k],sp=SPM[id];if(!t||t.k!=='bed'||t.st!=='empty'||!sp||!spUnlocked(sp)||(sp.lab&&!t.lab)||G.coins<spawnCost(sp))return false;
  G.coins-=spawnCost(sp);Object.assign(t,{sp:id,st:'grow',p:0,fl:0,cz:Math.random()<contamP(t)?.1+Math.random()*.28:-1});G.lastSp=id;bump();return true}
 function harvest(k){const t=G.tiles[k];if(!t||t.k!=='bed'||t.st!=='ready')return 0;const sp=SPM[t.sp],val=sell(sp,t);
  G.coins+=val;G.stats.earned+=val;G.stats.harv++;G.stats.bySp[sp.id]=(G.stats.bySp[sp.id]||0)+1;addXp(sp.xp);
- for(let i=0;i<G.ords.length;i++){const o=G.ords[i];if(o.sp!==sp.id)continue;o.have++;if(o.have>=o.n){const r=Math.round(o.r*priceM()*orderM());G.coins+=r;G.stats.earned+=r;G.stats.orders++;addXp(Math.round(sp.xp*o.n*.5));ev('order',[o.who,r]);G.ords[i]=newOrder()}break}
+ for(let i=0;i<G.ords.length;i++){const o=G.ords[i];if(o.sp!==sp.id)continue;o.have++;if(o.have>=o.n){const r=Math.round(o.r*priceM()*orderM());G.coins+=r;G.stats.earned+=r;G.stats.orders++;G.rep++;if(G.rep%5===0){G.sp++;ev('rep',G.rep)}addXp(Math.round(sp.xp*o.n*(o.rush?1.5:1)));ev('order',[o.who,r]);G.ords[i]=newOrder()}break}
  t.fl++;if(t.fl<flushes()){t.st='grow';t.p=.6;t.cz=-1}else{const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last)}
  bump();return val}
 function cleanCost(t){return R('s2')?0:Math.round(2+SPM[t.sp].c/2)}
@@ -532,7 +589,7 @@ function thumbFrom(fn){const W=52,H=60,t=T(W,H);t.ox=26;t.oy=30;const o=[];for(l
  g.putImageData(im,0,0);try{return c.toDataURL()}catch(e){return''}}
 function makeThumbs(){for(const s of SP)TH[s.id]=thumbFrom(o=>{for(let x=1;x<9;x++)for(let y=1;y<9;y++){v(o,x,y,1,0x8a5a36);v(o,x,y,2,s.soil?(h3(x,y,1)<.5?0x6b4a33:0x5a3e2b):s.lab?0xc98a4a:(h3(x,y,1)<.5?0xe2c178:0xd6b268))}MOD[s.m](o,0,0,s,1)});
  for(const d of DECO)TH['d_'+d.id]=thumbFrom(o=>DMOD[d.id](o,0,0,false));
- TH.labbay=thumbFrom(o=>{labModel(o,0,0,{sp:'cordy',st:'ready',p:1},false);MOD.cordy(o,0,0,SPM.cordy,1)})}
+ TH.labbay=thumbFrom(o=>{labModel(o,0,0,{sp:'cordy',st:'ready',p:1},false,1,1);MOD.cordy(o,0,0,SPM.cordy,1)})}
 
 /* ---------------- HUD & UI ---------------- */
 $('#icoCoin').innerHTML=pix('coin');$('#hSet').innerHTML=pix('gear');$('#zoom').innerHTML=pix('zoom');
@@ -545,29 +602,30 @@ function hud(){$('#coins').textContent=fmt(G.coins);$('#lvl').textContent=G.lvl;
  const chip=$('#chip');let h='';
  if(moveFrom)h=pix('move')+'<span>Tap a plot to move it there · tap here to cancel</span>';
  else if(!G.stats.harv){const anyPlanted=Object.values(G.tiles).some(t=>t.k==='bed'&&t.st!=='empty');h=pix('farm')+'<span>'+(anyPlanted?'Tap a sparkling bed to harvest':'Tap an empty bed to plant')+'</span>'}
- else if(G.ords[0]){const o=G.ords[0],s=SPM[o.sp];h='<img alt="" src="'+TH[s.id]+'"><span>'+esc(o.who)+': '+o.have+'/'+o.n+' '+esc(s.n)+'</span><i class="mini"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></i>'}
+ else if(G.ords[0]){const o=G.ords[0],s=SPM[o.sp];h='<img alt="" src="'+TH[s.id]+'"><span>'+(o.rush?'Rush · ':'')+esc(o.who)+': '+o.have+'/'+o.n+' '+esc(s.n)+'</span><i class="mini"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></i>'}
  if(chip.dataset.h!==h){chip.innerHTML=h;chip.dataset.h=h}chip.style.display=h?'flex':'none'}
 const sheet=$('#sheet'),scrim=$('#scrim');let sheetTick=null,ctxTile=null,curSheet='',confirmK='';
 function openSheet(id,title,html,tick){const same=curSheet===id;curSheet=id;$('#sTitle').textContent=title;$('#sBody').innerHTML=html;if(!same)sheet.scrollTop=0;sheet.classList.add('open');scrim.classList.add('on');sheetTick=tick||null;confirmK=''}
-function closeSheet(){sheet.classList.remove('open');scrim.classList.remove('on');sheetTick=null;curSheet='';if(!moveFrom)ctxTile=null;setTab('farm')}
+function closeSheet(){replantMode=false;sheet.classList.remove('open');scrim.classList.remove('on');sheetTick=null;curSheet='';if(!moveFrom)ctxTile=null;setTab('farm')}
 function setTab(t){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
 function pips(l,max){if(max>12)return'<span class="pips"><i class="on" style="width:'+Math.max(4,l/max*100)+'%;flex:none"></i></span>';let s='<span class="pips">';for(let i=0;i<max;i++)s+='<i class="'+(i<l?'on':'')+'"></i>';return s+'</span>'}
 function spLockText(s){if(s.l>G.lvl)return'Unlocks at level '+s.l;if(s.res&&!R(s.res))return'Needs '+RM[s.res].n+' research';return''}
 function spCard(s,t){const lk=spLockText(s),labOnly=s.lab&&!(t&&t.lab),lock=!!lk||labOnly;return'<div class="card'+(lock?' lock':'')+'"><button style="display:contents" data-a="'+(lock?'locked':'plant')+'" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'"><b>'+esc(s.n)+'</b><small>'+(lk?lk+'<br>sells $'+fmt(sell(s,t)):labOnly?'Lab bays only<br>sells $'+fmt(sell(s,{lab:1})):'$'+fmt(spawnCost(s))+' spawn · '+fmtT(s.t/speedM()/(t&&t.lab?labS():1))+'<br>sells $'+fmt(sell(s,t))+' ×'+flushes()+' flushes')+'</small></button>'+(lock?'<span class="lk">'+pix('lock')+'</span>':'')+'<button class="inf" data-a="spinfo" data-id="'+s.id+'" aria-label="About '+esc(s.n)+'">i</button></div>'}
-function pickerSheet(k){ctxTile=k;const t=G.tiles[k];openSheet('pick',t.lab?'Plant a lab bay':'Plant a bed','<p class="note">You have $'+fmt(G.coins)+'. Each '+(t.lab?'lab bay':'bed')+' fruits '+flushes()+' times, then it is spent. Rare mushrooms unlock as you level up and research.</p><div class="grid">'+SP.map(s=>spCard(s,t)).join('')+'</div>'+tileActions(k))}
+let replantMode=false;
+function pickerSheet(k,re){ctxTile=k;replantMode=!!re;const t=G.tiles[k];openSheet('pick',re?'Change mushroom':t.lab?'Plant a lab bay':'Plant a bed','<p class="note">You have $'+fmt(G.coins)+'. '+(re?'Switching starts this '+(t.lab?'lab bay':'bed')+' over from colonizing, and the old spawn is not refunded.':'Each '+(t.lab?'lab bay':'bed')+' fruits '+flushes()+' times, then it is spent. Rare mushrooms unlock as you level up and research.')+'</p><div class="grid">'+SP.map(s=>spCard(s,t)).join('')+'</div>'+(re?'<button class="btn ghost wide" data-a="back2">Keep the current mushroom</button>':tileActions(k)))}
 function tileActions(k){const t=G.tiles[k];let h='<h3>This plot</h3><button class="btn ghost wide" data-a="move">Move '+(t.k==='deco'?'it':t.lab?'this lab bay':'this bed')+'</button>';
- if(t.k==='bed'&&!t.lab&&t.st==='empty'&&R('l1'))h+='<button class="btn ghost wide" data-a="tolab" '+(G.coins<labCost()?'disabled':'')+'>Convert to lab bay · $'+fmt(labCost())+'</button>';return h}
+ if(t.k==='bed'&&!t.lab&&t.st==='empty'&&R('l1')){const c=newLabCost(k);h+='<button class="btn ghost wide" data-a="tolab" '+(G.coins<c?'disabled':'')+'>'+(!labCount()?'Convert into your first lab':nextToLab(k)?'Expand the lab building here':'Start a new lab building here')+' · $'+fmt(c)+'</button>'}return h}
 const STAGE=(p,s)=>p<.4?['Colonizing','Mycelium is spreading through the '+(s&&s.soil?'soil around the oak roots.':'substrate.')]:p<.6?['Pinning','Tiny pins are forming.']:p<1?['Fruiting',s&&s.soil?'Truffles are swelling underground.':'Caps are growing. Almost there.']:['Ready','Ready to harvest!'];
 function bedSheet(k){ctxTile=k;const t=G.tiles[k];
  if(t.st==='empty')return pickerSheet(k);
  if(t.st==='contam'){const sp=SPM[t.sp],cost=cleanCost(t);openSheet('bed','Contaminated bed','<div class="big"><img alt="" src="'+TH[sp.id]+'"><div class="tx"><b>Green mold</b><small>'+esc(sp.n)+' bed</small></div></div><p class="note">Trichoderma got into this bed. It usually means the spawn or substrate was not fully sterilized. Pressure Cooker upgrades and Sterile research cut the odds (now '+Math.round(contamP()*1000)/10+'%). Lab bays never get contaminated.</p><button class="btn red wide" data-a="clean" '+(G.coins<cost?'disabled':'')+'>Clean and sterilize'+(cost?' · $'+fmt(cost):' (free)')+'</button>'+tileActions(k));return}
  const sp=SPM[t.sp];
  const left=()=>(1-t.p)/growRate(t,sp);
- const body=()=>{const st=STAGE(t.p,sp);return'<div class="big"><img alt="" src="'+(t.lab?TH.labbay:TH[sp.id])+'"><div class="tx"><b>'+esc(sp.n)+(t.lab?' · lab bay':'')+'</b><small>'+st[0]+' · flush '+(t.fl+1)+' of '+flushes()+'</small></div></div><div class="prog"><i id="pb" style="width:'+Math.round(t.p*100)+'%"></i></div><p class="note" id="pt">'+st[1]+(t.st==='grow'?' About '+fmtT(left())+' left. It keeps growing while the game is closed.':'')+'</p><div class="kv"><div><small>Sells for</small><b>$'+fmt(sell(sp,t))+'</b></div><div><small>Contamination</small><b>'+(t.lab?'None in the lab':t.fl?'Safe':t.p>.45?'Safe now':'Watching')+'</b></div></div><p class="note">'+esc(sp.f)+'</p>'};
- openSheet('bed',sp.n,body()+'<button class="btn wide" data-a="mist">Mist the bed (+3% growth)</button><button class="btn ghost wide" data-a="compost">Compost this bed</button>'+tileActions(k),
+ const body=()=>{const st=STAGE(t.p,sp);return'<div class="big"><img alt="" src="'+(t.lab?TH.labbay:TH[sp.id])+'"><div class="tx"><b>'+esc(sp.n)+(t.lab?' · lab building '+(labBuildings().id[k]+1):'')+'</b><small>'+st[0]+' · flush '+(t.fl+1)+' of '+flushes()+'</small></div></div><div class="prog"><i id="pb" style="width:'+Math.round(t.p*100)+'%"></i></div><p class="note" id="pt">'+st[1]+(t.st==='grow'?' About '+fmtT(left())+' left. It keeps growing while the game is closed.':'')+'</p><div class="kv"><div><small>Sells for</small><b>$'+fmt(sell(sp,t))+'</b></div><div><small>Contamination</small><b>'+(t.lab?'None in the lab':t.fl?'Safe':t.p>.45?'Safe now':'Watching')+'</b></div></div><p class="note">'+esc(sp.f)+'</p>'};
+ openSheet('bed',sp.n,body()+'<button class="btn wide" data-a="mist">Mist the bed (+3% growth)</button><button class="btn ghost wide" data-a="change">Change mushroom</button><button class="btn ghost wide" data-a="compost">Compost this bed</button>'+tileActions(k),
   ()=>{if(G.tiles[k]!==t||t.st!=='grow'){if(t.st==='ready')closeSheet();return}const pb=$('#pb'),pt=$('#pt');if(pb)pb.style.width=Math.round(t.p*100)+'%';if(pt){const st=STAGE(t.p,sp);pt.textContent=st[1]+' About '+fmtT(left())+' left. It keeps growing while the game is closed.'}})}
 function wildSheet(k){ctxTile=k;const c=bedCost(),own=DECO.filter(d=>G.deco[d.id]);
- openSheet('wild','Wild plot','<p class="note">Clover and a few weeds. Clear it to build a raised grow bed'+(R('l1')?' or an indoor lab bay':'')+', or place decor here (charm raises prices).</p><button class="btn wide" data-a="build" '+(G.coins<c?'disabled':'')+'>Build grow bed · $'+fmt(c)+'</button>'+(R('l1')?'<button class="btn wide" data-a="buildlab" '+(G.coins<labCost()+c?'disabled':'')+'>Build lab bay · $'+fmt(labCost()+c)+'</button>':'')+(own.length?'<h3>Place decor</h3>'+own.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100)+'% charm · you own '+G.deco[d.id]+'</small></div><button class="btn" data-a="place" data-id="'+d.id+'">Place</button></div>').join(''):'<p class="note">Decor you buy at the Market shows up here.</p>'))}
+ openSheet('wild','Wild plot','<p class="note">Clover and a few weeds. Clear it to build a raised grow bed'+(R('l1')?' or an indoor lab bay':'')+', or place decor here (charm raises prices).</p><button class="btn wide" data-a="build" '+(G.coins<c?'disabled':'')+'>Build grow bed · $'+fmt(c)+'</button>'+(R('l1')?'<button class="btn wide" data-a="buildlab" '+(G.coins<newLabCost(k)+c?'disabled':'')+'>'+(!labCount()?'Build your first lab':nextToLab(k)?'Expand the lab building here':'Start a new lab building here')+' · $'+fmt(newLabCost(k)+c)+'</button><p class="note">Lab bays next to each other join into one building. A new building somewhere else costs double.</p>':'')+(own.length?'<h3>Place decor</h3>'+own.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100)+'% charm · you own '+G.deco[d.id]+'</small></div><button class="btn" data-a="place" data-id="'+d.id+'">Place</button></div>').join(''):'<p class="note">Decor you buy at the Market shows up here.</p>'))}
 function decoSheet(k){ctxTile=k;const d=DM[G.tiles[k].id];openSheet('deco',d.n,'<div class="big"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100*(R('e5')?2:1))+'% charm on every sale</small></div></div><p class="note">'+esc(d.d)+'</p><button class="btn ghost wide" data-a="pickup">Pick up (keeps it in your inventory)</button>'+tileActions(k))}
 function spInfo(id){const s=SPM[id],lk=spLockText(s);openSheet('spinfo',s.n,'<div class="big"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(s.n)+'</b><small>'+(lk||'Unlocked')+(s.lab?' · lab bays only':'')+'</small></div></div><div class="kv"><div><small>Spawn cost</small><b>$'+fmt(spawnCost(s))+'</b></div><div><small>Grow time</small><b>'+fmtT(s.t/speedM())+'</b></div><div><small>Sells for</small><b>$'+fmt(sell(s))+'</b></div><div><small>XP per harvest</small><b>'+s.xp+'</b></div><div><small>Unlock level</small><b>'+s.l+'</b></div><div><small>Harvested</small><b>'+fmt(G.stats.bySp[s.id]||0)+'</b></div></div><p class="note">'+esc(s.f)+'</p>'+(ctxTile&&G.tiles[ctxTile]&&G.tiles[ctxTile].st==='empty'?'<button class="btn ghost wide" data-a="back">Back to planting</button>':''))}
 function upSheet(){const html=()=>{const nr=nextSizeRes[G.size],can=nr&&R(nr),ec=expandCost();
@@ -575,17 +633,29 @@ function upSheet(){const html=()=>{const nr=nextSizeRes[G.size],can=nr&&R(nr),ec
   return h+UP.map(u=>{const lockd=u.req&&!R(u.req),l=G.up[u.id],mx=l>=u.max,c=upCost(u);return'<div class="row'+(lockd?' lock':'')+'">'+pix(u.i)+'<div class="tx"><b>'+esc(u.n)+'</b><small>'+esc(u.d)+'</small><small><b style="display:inline;font-size:13px">'+(lockd?'Needs '+esc(RM[u.req].n)+' research':'Level '+l+' of '+u.max)+'</b></small>'+(lockd?'':pips(l,u.max))+'</div><button class="btn" data-a="upg" data-id="'+u.id+'" '+(lockd||mx||G.coins<c?'disabled':'')+'>'+(mx?'Max':lockd?'Locked':'$'+fmt(c))+'</button></div>'}).join('')};
  let last='';openSheet('up','Upgrades','<p class="note">Your shed of gear. Upgrades apply instantly to every bed.</p><div id="ul">'+html()+'</div>',()=>{const s=UP.map(u=>G.coins>=upCost(u)?1:0).join('')+JSON.stringify(G.up)+G.size+Object.keys(G.res.done).length+(G.coins>=expandCost());if(s!==last){last=s;const e=$('#ul');if(e)e.innerHTML=html()}});setTab('up')}
 function canResearch(r){return!R(r.id)&&r.L<=G.lvl&&r.req.every(R)}
-function rsSheet(){const html=()=>{const c=G.res.cur;let h='<div class="kv"><div><small>Skill points</small><b>'+G.sp+'</b></div><div><small>Researched</small><b>'+Object.keys(G.res.done).length+' of '+RES.length+'</b></div></div><p class="note">You earn a skill point every level. Research costs a point plus coins and takes time, and it keeps going while the game is closed. One project at a time.</p>';
-  if(c){const r=RM[c.id];h+='<div class="row">'+pix('lab')+'<div class="tx"><b>Researching: '+esc(r.n)+'</b><small>'+esc(r.d)+'</small><div class="prog"><i id="rpb" style="width:'+Math.round((1-c.left/r.time)*100)+'%"></i></div><small id="rpt">'+fmtT(c.left)+' left</small></div></div>'}
-  for(const[b,name,ic]of RB){h+='<h3 class="br">'+pix(ic)+' '+esc(name)+'</h3>';for(const r of RES.filter(x=>x.b===b)){const done=R(r.id),ok=canResearch(r),cur=c&&c.id===r.id;
-   const why=done?'Done':cur?'In progress':r.L>G.lvl?'Needs level '+r.L:!r.req.every(R)?'Needs '+r.req.filter(x=>!R(x)).map(x=>RM[x].n).join(' and '):'';
-   h+='<div class="row node'+(done?' done':!ok&&!cur?' lock':'')+'"><div class="tx"><b>'+esc(r.n)+'</b><small>'+esc(r.d)+'</small><small>'+(why?'<b style="display:inline;font-size:13px">'+why+'</b>':'1 point · $'+fmt(r.coins)+' · '+fmtT(r.time))+'</small></div>'+(done||cur?'':'<button class="btn" data-a="research" data-id="'+r.id+'" '+(!ok||c||G.sp<1||G.coins<r.coins?'disabled':'')+'>Start</button>')+'</div>'}}return h};
- let last='';openSheet('rs','Research','<div id="rl">'+html()+'</div>',()=>{const c=G.res.cur,s=G.sp+'|'+(c&&c.id)+'|'+Object.keys(G.res.done).length+'|'+G.lvl+'|'+RES.map(r=>G.coins>=r.coins?1:0).join('');if(s!==last){last=s;const e=$('#rl');if(e)e.innerHTML=html()}else if(c){const r=RM[c.id],pb=$('#rpb'),pt=$('#rpt');if(pb)pb.style.width=Math.round((1-c.left/r.time)*100)+'%';if(pt)pt.textContent=fmtT(c.left)+' left'}});setTab('rs')}
-function mkSheet(){const html=()=>G.ords.map(o=>{const s=SPM[o.sp];return'<h3>Order</h3><div class="row"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(o.who)+'</b><small>Wants '+o.n+' harvests of '+esc(s.n)+' · '+o.have+' done</small><div class="prog"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></div><small>Reward $'+fmt(Math.round(o.r*priceM()*orderM()))+' plus bonus XP</small></div></div>'}).join('')+'<button class="btn ghost wide" data-a="skip">Skip '+(G.ords.length>1?'the first order':'this order')+'</button>'+
+let rsBranch='c';
+const rTime=r=>Math.round(r.time*(G.res.quiz[r.id]?.6:1));
+function rStatus(r){const c=G.res.cur;if(R(r.id))return['done','Done'];if(c&&c.id===r.id)return['cur','Researching'];if(r.L>G.lvl)return['lock','Level '+r.L];if(!r.req.every(R))return['lock','Needs '+r.req.filter(x=>!R(x)).map(x=>RM[x].n).join(' + ')];return['ok','Ready to start']}
+function rsSheet(){const html=()=>{const c=G.res.cur;let h='<div class="kv"><div><small>Skill points</small><b>'+G.sp+'</b></div><div><small>Researched</small><b>'+Object.keys(G.res.done).length+' of '+RES.length+'</b></div></div>';
+  if(c){const r=RM[c.id];h+='<button class="row" style="width:100%;text-align:left" data-a="rnode" data-id="'+r.id+'">'+pix('lab')+'<span class="tx"><b>Researching: '+esc(r.n)+'</b><span class="prog" style="display:block"><i id="rpb" style="width:'+Math.round((1-c.left/c.tot)*100)+'%"></i></span><small id="rpt">'+fmtT(c.left)+' left</small></span></button>'}
+  h+='<div class="chips" role="tablist">'+RB.map(([b,name,ic])=>{const n=RES.filter(r=>r.b===b),d=n.filter(r=>R(r.id)).length,av=n.some(r=>rStatus(r)[0]==='ok');return'<button role="tab" class="'+(b===rsBranch?'on':'')+'" data-a="rsb" data-id="'+b+'">'+pix(ic)+esc(name.split(' ')[0])+' <i>'+d+'/'+n.length+'</i>'+(av?'<em class="pip"></em>':'')+'</button>'}).join('')+'</div>';
+  h+='<div class="tree">'+RES.filter(r=>r.b===rsBranch).map(r=>{const[s,txt]=rStatus(r);return'<button class="tnode '+s+'" data-a="rnode" data-id="'+r.id+'"><span class="tdot"></span><span class="tx"><b>'+esc(r.n)+'</b><small>'+esc(r.d)+'</small><small class="st">'+txt+(s==='ok'?' · $'+fmt(r.coins)+' · '+fmtT(rTime(r)):'')+(G.res.quiz[r.id]&&s!=='done'?' · quiz bonus':'')+'</small></span><span class="chev">›</span></button>'}).join('')+'</div><p class="note">Every project has a short lesson from real mushroom growing. Answer its question right and that research goes 40% faster.</p>';return h};
+ let last='';openSheet('rs','Research','<div id="rl">'+html()+'</div>',()=>{const c=G.res.cur,s=rsBranch+G.sp+'|'+(c&&c.id)+'|'+Object.keys(G.res.done).length+'|'+G.lvl+'|'+Object.keys(G.res.quiz).length;if(s!==last){last=s;const e=$('#rl');if(e)e.innerHTML=html()}else if(c){const pb=$('#rpb'),pt=$('#rpt');if(pb)pb.style.width=Math.round((1-c.left/c.tot)*100)+'%';if(pt)pt.textContent=fmtT(c.left)+' left'}});setTab('rs')}
+let quizMiss={};
+function rNodeSheet(id){const r=RM[id],e=EDU[id],html=()=>{const[s,txt]=rStatus(r),c=G.res.cur;const ord=[0,1,2].sort((a,b)=>h3(a,id.charCodeAt(0),id.charCodeAt(1))-h3(b,id.charCodeAt(0),id.charCodeAt(1)));
+  let h='<div class="row">'+pix(RB.find(x=>x[0]===r.b)[2])+'<div class="tx"><b>'+esc(r.n)+'</b><small>'+esc(r.d)+'</small><small><b style="display:inline;font-size:13px">'+txt+'</b></small></div></div>';
+  h+='<h3>Lesson</h3><p class="lesson">'+esc(e[0])+'</p>';
+  if(G.res.quiz[id])h+='<div class="row ok">'+pix('star')+'<div class="tx"><b>You got the question right</b><small>'+(s==='done'?'Nice work.':'This research runs 40% faster.')+'</small></div></div>';
+  else if(s!=='done'){h+='<h3>Quick question</h3><p class="lesson" style="font-weight:700">'+esc(e[1])+'</p>'+ord.map(i=>'<button class="opt'+(quizMiss[id]===i?' miss':'')+'" data-a="quiz" data-id="'+id+'" data-o="'+i+'">'+esc(e[2][i])+'</button>').join('')+(quizMiss[id]!=null?'<p class="note">Not quite. Reread the lesson and try again.</p>':'<p class="note">A right answer makes this research 40% faster.</p>')}
+  if(s==='ok')h+='<button class="btn wide" data-a="research" data-id="'+id+'" '+(c||G.sp<1||G.coins<r.coins?'disabled':'')+'>Start · 1 point · $'+fmt(r.coins)+' · '+fmtT(rTime(r))+'</button>'+(c?'<p class="note">Another project is running. One at a time.</p>':G.sp<1?'<p class="note">You need a skill point. You get one each level and every 5 orders.</p>':'');
+  if(s==='cur'){h+='<div class="prog"><i style="width:'+Math.round((1-c.left/c.tot)*100)+'%"></i></div><p class="note">'+fmtT(c.left)+' left. It keeps going while the game is closed.</p>'}
+  return h+'<button class="btn ghost wide" data-a="rsback">Back to the research tree</button>'};
+ let last='';openSheet('rn',r.n,'<div id="rn">'+html()+'</div>',()=>{const c=G.res.cur,s=G.sp+'|'+(c&&c.id)+'|'+(c?Math.floor(c.left/5):0)+'|'+R(id)+'|'+(G.coins>=r.coins)+'|'+(G.res.quiz[id]||0)+'|'+quizMiss[id];if(s!==last){last=s;const el=$('#rn');if(el)el.innerHTML=html()}});setTab('rs')}
+function mkSheet(){const html=()=>G.ords.map(o=>{const s=SPM[o.sp];return'<h3>'+(o.rush?'Rush order':'Order')+'</h3><div class="row'+(o.rush?' rush':'')+'"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(o.who)+(o.rush?' · rush':'')+'</b><small>Wants '+o.n+' harvests of '+esc(s.n)+' · '+o.have+' done</small><div class="prog"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></div><small>Reward $'+fmt(Math.round(o.r*priceM()*orderM()))+' plus bonus XP</small></div></div>'}).join('')+'<button class="btn ghost wide" data-a="skip">Skip '+(G.ords.length>1?'the first order':'this order')+'</button>'+
  '<h3>Decor shop</h3>'+DECO.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>'+esc(d.d)+'</small><small>+'+Math.round(d.ch*100*(R('e5')?2:1))+'% charm'+(G.deco[d.id]?' · '+G.deco[d.id]+' in inventory':'')+'</small></div><button class="btn" data-a="buydeco" data-id="'+d.id+'" '+(G.coins<d.c?'disabled':'')+'>$'+fmt(d.c)+'</button></div>').join('')+
  '<h3>Today’s prices</h3>'+SP.map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(spUnlocked(s)?'':'Level '+s.l+' · ')+'$'+fmt(sell(s))+' each</i></button>').join('');
- let last='';openSheet('mk','Market','<p class="note">Fill orders for big bonuses. Decor adds charm, and charm raises every price.</p><div id="ml">'+html()+'</div>',()=>{const s=G.coins+'|'+JSON.stringify(G.ords)+JSON.stringify(G.deco);if(s!==last){last=s;const e=$('#ml');if(e)e.innerHTML=html()}});setTab('mk')}
-function stSheet(){const s=G.stats;openSheet('st','Farm stats','<div class="kv"><div><small>Level</small><b>'+G.lvl+'</b></div><div><small>Coins earned</small><b>$'+fmt(s.earned)+'</b></div><div><small>Harvests</small><b>'+fmt(s.harv)+'</b></div><div><small>Orders filled</small><b>'+fmt(s.orders)+'</b></div><div><small>Grow beds</small><b>'+bedCount()+' of '+G.size*G.size+'</b></div><div><small>Lab bays</small><b>'+labCount()+'</b></div><div><small>Research</small><b>'+Object.keys(G.res.done).length+' of '+RES.length+'</b></div><div><small>Contaminations</small><b>'+fmt(s.contam)+'</b></div><div><small>Charm bonus</small><b>+'+Math.round(charm()*100)+'%</b></div><div><small>Play time</small><b>'+fmtT(s.play)+'</b></div></div><h3>Harvested by species</h3>'+SP.map(x=>'<button class="toggle" data-a="spinfo" data-id="'+x.id+'"><span>'+esc(x.n)+'</span><i>'+(spUnlocked(x)?fmt(s.bySp[x.id]||0):'Locked')+'</i></button>').join('')+'<button class="btn ghost wide" data-a="whatsnew">What’s new in '+APP_VER+'</button><p class="note">Farm started '+new Date(G.created).toLocaleDateString()+' · version '+APP_VER+'.</p>');setTab('st')}
+ let last='';openSheet('mk','Market','<div class="kv"><div><small>Reputation</small><b id="rep">'+G.rep+' orders</b></div><div><small>Next skill point</small><b>'+(5-G.rep%5)+' more order'+(5-G.rep%5===1?'':'s')+'</b></div></div><p class="note">Orders pay about 3 times the normal price, Rush orders pay more on top, and every 5 orders you fill earns a skill point for Research.</p><div id="ml">'+html()+'</div>',()=>{const s=G.coins+'|'+JSON.stringify(G.ords)+JSON.stringify(G.deco);if(s!==last){last=s;const e=$('#ml');if(e)e.innerHTML=html()}});setTab('mk')}
+function stSheet(){const s=G.stats;openSheet('st','Farm stats','<div class="kv"><div><small>Level</small><b>'+G.lvl+'</b></div><div><small>Coins earned</small><b>$'+fmt(s.earned)+'</b></div><div><small>Harvests</small><b>'+fmt(s.harv)+'</b></div><div><small>Orders filled</small><b>'+fmt(s.orders)+'</b></div><div><small>Reputation</small><b>'+G.rep+'</b></div><div><small>Grow beds</small><b>'+bedCount()+' of '+G.size*G.size+'</b></div><div><small>Lab bays</small><b>'+labCount()+'</b></div><div><small>Research</small><b>'+Object.keys(G.res.done).length+' of '+RES.length+'</b></div><div><small>Contaminations</small><b>'+fmt(s.contam)+'</b></div><div><small>Charm bonus</small><b>+'+Math.round(charm()*100)+'%</b></div><div><small>Play time</small><b>'+fmtT(s.play)+'</b></div></div><h3>Harvested by species</h3>'+SP.map(x=>'<button class="toggle" data-a="spinfo" data-id="'+x.id+'"><span>'+esc(x.n)+'</span><i>'+(spUnlocked(x)?fmt(s.bySp[x.id]||0):'Locked')+'</i></button>').join('')+'<button class="btn ghost wide" data-a="whatsnew">What’s new in '+APP_VER+'</button><p class="note">Farm started '+new Date(G.created).toLocaleDateString()+' · version '+APP_VER+'.</p>');setTab('st')}
 function coinSheet(){let rate=0;for(const k in G.tiles){const t=G.tiles[k];if(t.k==='bed'&&(t.st==='grow'||t.st==='ready')){const s=SPM[t.sp];rate+=sell(s,t)*growRate({lab:t.lab,p:.7},s)/.4}}
  openSheet('coin','Coins','<div class="big">'+pix('coin')+'<div class="tx"><b>$'+fmt(G.coins)+'</b><small>About $'+fmt(rate*3600)+' an hour from your current beds</small></div></div><div class="kv"><div><small>Yield</small><b>×'+yieldM().toFixed(2)+'</b></div><div><small>Price</small><b>×'+priceM().toFixed(2)+'</b></div><div><small>Speed</small><b>×'+speedM().toFixed(2)+'</b></div><div><small>Contamination</small><b>'+Math.round(contamP()*1000)/10+'%</b></div></div><p class="note">Coins come from harvests and orders. There are no real-money purchases in this game.</p>')}
 function lvlSheet(){const nx=SP.find(s=>s.l>G.lvl);openSheet('lvl','Level '+G.lvl,'<div class="prog"><i style="width:'+Math.round(G.xp/need(G.lvl)*100)+'%"></i></div><p class="note">'+fmt(G.xp)+' of '+fmt(need(G.lvl))+' XP to level '+(G.lvl+1)+'. Every level gives a skill point for Research. You have '+G.sp+'.</p>'+(nx?'<div class="row"><img alt="" src="'+TH[nx.id]+'"><div class="tx"><b>Next mushroom: '+esc(nx.n)+'</b><small>At level '+nx.l+'</small></div></div>':'')+'<h3>Unlock path</h3>'+SP.filter(s=>s.l>1).map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(spUnlocked(s)?'Unlocked':spLockText(s))+'</i></button>').join(''))}
@@ -615,12 +685,13 @@ function replaceFarm(g){G=g;G.savedAt=Date.now();lastWall=Date.now();moveFrom=nu
 function fail(m){snd('x');toast(m)}
 $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,id=b.dataset.id,k=ctxTile;
  switch(a){
- case'plant':if(plant(k,id)){snd('b');closeSheet();toast('Planted '+SPM[id].n)}else fail('Not enough coins for that spawn');break;
+ case'plant':if(replantMode){const t=G.tiles[k],prev=Object.assign({},t);Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(plant(k,id)){snd('b');replantMode=false;closeSheet();toast('Switched to '+SPM[id].n)}else{Object.assign(t,prev);fail('Not enough coins for that spawn')}break}if(plant(k,id)){snd('b');closeSheet();toast('Planted '+SPM[id].n)}else fail('Not enough coins for that spawn');break;
+ case'change':pickerSheet(k,true);break;case'back2':replantMode=false;bedSheet(k);break;
  case'locked':{const s=SPM[id];fail(spLockText(s)||'Lab bays only');break}
  case'spinfo':spInfo(id);break;case'back':pickerSheet(k);break;
  case'build':{const c=bedCost();if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1};bump();snd('b');pickerSheet(k);break}
- case'buildlab':{const c=bedCost()+labCost();if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k]={k:'bed',lab:1,sp:null,st:'empty',p:0,fl:0,cz:-1};bump();snd('l');toast('Lab bay built');pickerSheet(k);break}
- case'tolab':{const c=labCost();if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k].lab=1;bump();snd('l');toast('Converted to a lab bay');pickerSheet(k);break}
+ case'buildlab':{const c=bedCost()+newLabCost(k);if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k]={k:'bed',lab:1,sp:null,st:'empty',p:0,fl:0,cz:-1};bump();snd('l');toast('Lab bay built');pickerSheet(k);break}
+ case'tolab':{const c=newLabCost(k);if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k].lab=1;bump();snd('l');toast('Converted to a lab bay');pickerSheet(k);break}
  case'place':if(!G.deco[id])return;G.deco[id]--;if(!G.deco[id])delete G.deco[id];G.tiles[k]={k:'deco',id};bump();snd('b');closeSheet();toast(DM[id].n+' placed');break;
  case'pickup':{const d=G.tiles[k].id;G.deco[d]=(G.deco[d]||0)+1;G.tiles[k]={k:'wild'};bump();closeSheet();break}
  case'move':moveFrom=k;ctxTile=k;closeSheet();hud();toast('Tap the plot to move it to');break;
@@ -629,7 +700,9 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
  case'compost':if(confirmK!=='c'){confirmK='c';b.textContent='Tap again to compost (no refund)';b.classList.add('red');b.classList.remove('ghost');return}Object.assign(G.tiles[k],{st:'empty',sp:null,p:0,fl:0,cz:-1});bump();closeSheet();break;
  case'upg':{const u=UPM[id],c=upCost(u);if((u.req&&!R(u.req))||G.up[id]>=u.max||G.coins<c)return fail('Not enough coins');G.coins-=c;G.up[id]++;bump();syncCrit();snd('b');toast(u.n+' is now level '+G.up[id]);break}
  case'expand':{const nr=nextSizeRes[G.size],c=expandCost();if(!nr||!R(nr)||G.coins<c)return fail('Not yet');G.coins-=c;snapshot('Before island expansion');G.size++;for(let i=1;i<=G.size;i++){G.tiles[G.size+','+i]=G.tiles[G.size+','+i]||{k:'wild'};G.tiles[i+','+G.size]=G.tiles[i+','+G.size]||{k:'wild'}}setupWorld();bump();snd('l');closeSheet();toast('Island expanded to '+G.size+'×'+G.size);break}
- case'research':{const r=RM[id];if(!canResearch(r)||G.res.cur||G.sp<1||G.coins<r.coins)return fail('Not available yet');G.sp--;G.coins-=r.coins;G.res.cur={id,left:r.time};bump();snd('b');toast('Researching '+r.n);break}
+ case'research':{const r=RM[id];if(!canResearch(r)||G.res.cur||G.sp<1||G.coins<r.coins)return fail('Not available yet');G.sp--;G.coins-=r.coins;const tt=rTime(r);G.res.cur={id,left:tt,tot:tt};bump();snd('b');toast('Researching '+r.n);rsSheet();break}
+ case'rsb':rsBranch=id;rsSheet();break;case'rnode':rNodeSheet(id);break;case'rsback':rsSheet();break;
+ case'quiz':{const o=+b.dataset.o;if(o===0){G.res.quiz[id]=1;delete quizMiss[id];bump();snd('l');toast('Correct! That research is now 40% faster')}else{quizMiss[id]=o;snd('x')}rNodeSheet(id);break}
  case'buydeco':{const d=DM[id];if(G.coins<d.c)return fail('Not enough coins');G.coins-=d.c;G.deco[id]=(G.deco[id]||0)+1;bump();snd('b');toast(d.n+' bought. Tap a wild plot to place it');break}
  case'skip':G.ords[0]=newOrder();bump();toast('New order from '+G.ords[0].who);break;
  case'snd':G.opt.snd^=1;bump();setSheet();break;
@@ -721,7 +794,7 @@ function render(dt){tm+=dt;
 let last=performance.now(),acc=0,uiAcc=0,saveAcc=0,bakAcc=0,cloudAcc=0;
 function loop(now){requestAnimationFrame(loop);let dt=(now-last)/1000;last=now;if(document.hidden)return;
  if(dt>3){catchUp(false);dt=0}else{grow(dt);updCrit(dt);G.stats.play+=dt;lastWall=Date.now()}
- for(const[a,b]of EVQ.splice(0)){if(a==='lvl'){const u=SP.filter(s=>s.l===b);snd('l');toast('Level '+b+'! +1 skill point'+(u.length?' · Unlocked '+u.map(s=>s.n).join(' and '):''));snapshot('Reached level '+b)}else if(a==='contam'){snd('x');toast(R('a2')&&G.up.help?'A bed got moldy. A helper is on the way':'A bed got contaminated. Tap it to clean')}else if(a==='order'){snd('l');toast(b[0]+' paid $'+fmt(b[1])+' for the order')}else if(a==='res'){snd('l');toast('Research done: '+RM[b].n)}}
+ for(const[a,b]of EVQ.splice(0)){if(a==='lvl'){const u=SP.filter(s=>s.l===b);snd('l');toast('Level '+b+'! +1 skill point'+(u.length?' · Unlocked '+u.map(s=>s.n).join(' and '):''));snapshot('Reached level '+b)}else if(a==='contam'){snd('x');toast(R('a2')&&G.up.help?'A bed got moldy. A helper is on the way':'A bed got contaminated. Tap it to clean')}else if(a==='order'){snd('l');toast(b[0]+' paid $'+fmt(b[1])+' for the order')}else if(a==='res'){snd('l');toast('Research done: '+RM[b].n)}else if(a==='rep'){toast('Reputation '+b+'! +1 skill point')}}
  acc+=dt;if(acc<1/30&&dt>0)return;acc=0;
  uiAcc+=dt;if(uiAcc>.25){uiAcc=0;hud();if(sheetTick)sheetTick();const s=sig();if(s!==sigLast){sigLast=s;staticDirty=true}}
  saveAcc+=dt;if(saveAcc>4){saveAcc=0;saveLocal()}
