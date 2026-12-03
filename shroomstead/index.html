@@ -52,8 +52,8 @@ button:focus-visible{outline:3px solid #7cc2ff;outline-offset:2px}
 .chip img{width:35px;height:40px;image-rendering:pixelated}.chip span{overflow:hidden;text-overflow:ellipsis}
 .chip .mini{width:46px;height:6px;border-radius:3px;background:var(--line);overflow:hidden;flex:none}.chip .mini i{display:block;height:100%;background:var(--moss)}
 #zoom{position:fixed;z-index:10;right:12px;bottom:calc(env(safe-area-inset-bottom) + 86px);width:44px;height:44px;border-radius:22px;display:grid;place-items:center;background:var(--glass);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 18px rgba(40,20,60,.14)}
-.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding:6px 8px calc(env(safe-area-inset-bottom) + 6px);background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);z-index:30}
-.tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;justify-content:center;font-size:12px;font-weight:700;color:var(--sub);border-radius:14px}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px calc(env(safe-area-inset-bottom) + 6px);background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-top:1px solid var(--line);z-index:30}
+.tabs button{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:56px;justify-content:center;font-size:11px;font-weight:700;color:var(--sub);border-radius:14px}
 .tabs button.on{color:var(--ink)}.tabs button.on .ico{transform:translateY(-1px) scale(1.12)}
 .tabs .ico{width:26px;height:26px;transition:transform .2s}
 .dot{position:absolute;top:6px;left:calc(50% + 8px);width:10px;height:10px;border-radius:5px;background:var(--red);border:2px solid var(--glass);display:none}.dot.on{display:block}
@@ -63,15 +63,16 @@ button:focus-visible{outline:3px solid #7cc2ff;outline-offset:2px}
 <nav class="tabs" id="tabs">
   <button data-tab="farm" class="on"><span data-i="farm"></span>Farm</button>
   <button data-tab="up"><span data-i="up"></span>Upgrades<i class="dot" id="dotUp"></i></button>
+  <button data-tab="rs"><span data-i="lab"></span>Research<i class="dot" id="dotRs"></i></button>
   <button data-tab="mk"><span data-i="cart"></span>Market</button>
   <button data-tab="st"><span data-i="chart"></span>Stats</button>
 </nav>
 <style>
 #scrim{position:fixed;inset:0;background:rgba(30,15,40,.28);opacity:0;pointer-events:none;transition:opacity .25s;z-index:40}#scrim.on{opacity:1;pointer-events:auto}
-#sheet{position:fixed;left:50%;bottom:0;width:min(100%,560px);max-height:82dvh;overflow:auto;transform:translate(-50%,105%);transition:transform .3s cubic-bezier(.2,.9,.3,1);z-index:50;background:var(--glass);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-radius:26px 26px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 20px);box-shadow:0 -10px 40px rgba(30,15,40,.25);-webkit-user-select:text;user-select:text}
+#sheet{position:fixed;left:50%;bottom:0;width:min(100%,560px);max-height:82dvh;overflow:auto;transform:translate(-50%,105%);transition:transform .3s cubic-bezier(.2,.9,.3,1);z-index:50;background:light-dark(#f8f3ee,#261d31);-webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);border-radius:26px 26px 0 0;padding:8px 16px calc(env(safe-area-inset-bottom) + 20px);box-shadow:0 -10px 40px rgba(30,15,40,.25);-webkit-user-select:text;user-select:text}
 #sheet.open{transform:translate(-50%,0)}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 8px}
-.shd{display:flex;align-items:center;gap:12px;position:sticky;top:-8px;padding:6px 0 10px;background:transparent}
+.shd{display:flex;align-items:center;gap:12px;position:sticky;top:-8px;z-index:2;margin:0 -16px;padding:8px 16px 10px;background:light-dark(#f8f3ee,#261d31)}
 .shd h2{flex:1;margin:0;font-size:22px;line-height:1.1}
 .done{min-height:44px;padding:0 16px;border-radius:22px;background:var(--line);font-weight:800}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -93,7 +94,9 @@ button:focus-visible{outline:3px solid #7cc2ff;outline-offset:2px}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:10px 0}
 .kv div{padding:10px 12px;border-radius:14px;background:var(--card)}.kv small{display:block;color:var(--sub);font-size:13px}.kv b{font-size:18px;font-variant-numeric:tabular-nums}
 p.note{color:var(--sub);font-size:14px;margin:8px 0}
-h3{font-size:15px;margin:18px 0 8px;color:var(--sub)}
+h3{font-size:15px;margin:18px 0 8px;color:var(--sub);display:flex;align-items:center;gap:8px}h3 .ico{width:20px;height:20px}
+.row.lock{opacity:.6}.node.done{background:color-mix(in srgb,var(--moss) 14%,var(--card))}.node.done b{color:var(--moss)}
+.btn .ico{width:18px;height:18px;vertical-align:-3px}
 textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px;resize:vertical}
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:4px 12px;border-radius:14px;background:var(--card);margin-bottom:8px;width:100%;text-align:left;font-weight:700}
 .toggle i{font-style:normal;color:var(--sub);font-weight:600}
@@ -117,7 +120,11 @@ textarea{width:100%;min-height:90px;font:13px/1.4 ui-monospace,Menlo,monospace;b
 <script>
 {
 'use strict';
-const APP_VER='2.0';
+const APP_VER='3.0';
+const CHANGELOG=[
+ {v:'3.0',items:['Tapping is pixel-accurate now, so you get exactly the bed you touch.','Mushrooms grow about 6 times slower, for a longer game.','New Research tab: every level gives a skill point to spend on 29 research projects across six branches.','Fourteen upgrades that go much higher, plus lab-only upgrades.','Move beds, decor and lab bays: open one and tap Move.','Expand the island from 5×5 up to 9×9 plots.','Indoor lab bays for the late game: zero contamination, faster and bigger harvests, and lab-only Cordyceps.','New mushrooms: Maitake and Cordyceps.','Reset farm now has its own spot in Settings.','Your farm was backed up before this update. Find the backup in Settings under Backups.']},
+ {v:'2.0',items:['Sharper island with zoom.','Rare species up to truffles.','Home Screen app with offline play.']}
+];
 const $=s=>document.querySelector(s);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
@@ -125,31 +132,74 @@ const V=10,BZ=3,OFFCAP=72*3600;
 
 /* ---------------- data ---------------- */
 const SP=[
- {id:'pearl',n:'Pearl Oyster',t:20,c:3,p:8,l:1,xp:2,m:'oy',cap:0xdcd6cc,st:0xf4efe6,f:'The classic first mushroom: fast, forgiving and happy on pasteurized straw.'},
- {id:'blue',n:'Blue Oyster',t:30,c:5,p:13,l:1,xp:3,m:'oy',cap:0x5f80aa,st:0xe9e6df,f:'Steel-blue caps that fade toward grey as they mature. Prefers cooler air.'},
- {id:'pink',n:'Pink Oyster',t:45,c:8,p:21,l:1,xp:4,m:'oy',cap:0xf08cb0,st:0xf7d8e3,f:'Loves heat and grows fast. The pink fades once it is cooked.'},
- {id:'gold',n:'Golden Oyster',t:60,c:12,p:32,l:1,xp:5,m:'oy',cap:0xf2cf3a,st:0xfaf0c8,f:'Bright yellow clusters with a nutty, almost floral smell.'},
- {id:'shii',n:'Shiitake',t:120,c:30,p:80,l:3,xp:9,m:'shii',cap:0x7a4a2e,st:0xefe2c9,sp:0xc9a27a,f:'Traditionally grown on hardwood logs. A cold soak helps kick off a flush.'},
- {id:'chest',n:'Chestnut',t:160,c:45,p:115,l:4,xp:12,m:'chest',cap:0xb4602f,st:0xf3e6cf,f:'Grows in tight clusters of glossy chestnut-brown caps on long stems.'},
- {id:'lion',n:"Lion's Mane",t:220,c:70,p:175,l:6,xp:16,m:'lion',cap:0xf7f2e6,st:0xe6dcc4,f:'No caps or gills: it grows cascading spines like a frozen waterfall.'},
- {id:'enoki',n:'Enoki',t:300,c:100,p:250,l:7,xp:21,m:'enoki',cap:0xfff4d6,st:0xf3e9c9,f:'Grown in the dark with extra CO2, which gives those long, thin stems.'},
- {id:'king',n:'King Trumpet',t:420,c:150,p:370,l:9,xp:28,m:'king',cap:0x9a7350,st:0xf6efe0,f:'Almost all stem: thick and meaty, great sliced and seared like scallops.'},
- {id:'reishi',n:'Reishi',t:600,c:250,p:600,l:10,xp:40,m:'reishi',cap:0xa3302b,st:0x6e2a1e,sp:0xf0c040,f:'Woody and lacquered. Brewed as tea rather than eaten as a vegetable.'},
- {id:'chant',n:'Chanterelle',t:900,c:400,p:950,l:12,xp:55,m:'chant',cap:0xf2a93b,st:0xf5c56a,f:'Golden and apricot-scented, with ridges instead of true gills. Wild ones partner with tree roots, so nearly all are foraged.'},
- {id:'morel',n:'Morel',t:1500,c:700,p:1700,l:15,xp:80,m:'morel',cap:0xa8865a,st:0xf0e2c0,sp:0x4a3526,f:'Honeycomb caps and hollow insides. Famously hard to farm, and they must be cooked: raw morels make people sick.'},
- {id:'btruf',n:'Black Truffle',t:2700,c:1500,p:4000,l:20,xp:140,m:'truf',cap:0x2d2230,st:0x4a3a46,soil:1,f:'The Périgord truffle grows underground on oak and hazel roots. Real farms wait years, then use dogs to sniff them out.'},
- {id:'wtruf',n:'White Truffle',t:4800,c:3000,p:8500,l:25,xp:240,m:'truf',cap:0xddcca8,st:0xb59f7a,soil:1,f:'The Alba truffle almost never grows on farms, which is why it is one of the priciest foods on Earth. Your oak saplings are very lucky.'}
+ {id:'pearl',n:'Pearl Oyster',t:120,c:3,p:10,l:1,xp:3,m:'oy',cap:0xdcd6cc,st:0xf4efe6,f:'The classic first mushroom: fast, forgiving and happy on pasteurized straw.'},
+ {id:'blue',n:'Blue Oyster',t:180,c:5,p:16,l:1,xp:4,m:'oy',cap:0x5f80aa,st:0xe9e6df,f:'Steel-blue caps that fade toward grey as they mature. Prefers cooler air.'},
+ {id:'pink',n:'Pink Oyster',t:240,c:8,p:26,l:2,xp:5,m:'oy',cap:0xf08cb0,st:0xf7d8e3,f:'Loves heat and grows fast. The pink fades once it is cooked.'},
+ {id:'gold',n:'Golden Oyster',t:360,c:12,p:40,l:3,xp:7,m:'oy',cap:0xf2cf3a,st:0xfaf0c8,f:'Bright yellow clusters with a nutty, almost floral smell.'},
+ {id:'shii',n:'Shiitake',t:720,c:30,p:95,l:5,xp:12,m:'shii',cap:0x7a4a2e,st:0xefe2c9,sp:0xc9a27a,f:'Traditionally grown on hardwood logs. A cold soak helps kick off a flush.'},
+ {id:'chest',n:'Chestnut',t:960,c:45,p:140,l:6,xp:16,m:'chest',cap:0xb4602f,st:0xf3e6cf,f:'Grows in tight clusters of glossy chestnut-brown caps on long stems.'},
+ {id:'lion',n:"Lion's Mane",t:1500,c:70,p:220,l:8,xp:22,m:'lion',cap:0xf7f2e6,st:0xe6dcc4,f:'No caps or gills: it grows cascading spines like a frozen waterfall.'},
+ {id:'enoki',n:'Enoki',t:2100,c:100,p:310,l:9,xp:28,m:'enoki',cap:0xfff4d6,st:0xf3e9c9,f:'Grown in the dark with extra CO2, which gives those long, thin stems.'},
+ {id:'king',n:'King Trumpet',t:2700,c:150,p:450,l:11,xp:36,m:'king',cap:0x9a7350,st:0xf6efe0,f:'Almost all stem: thick and meaty, great sliced and seared like scallops.'},
+ {id:'reishi',n:'Reishi',t:3600,c:250,p:700,l:13,xp:48,m:'reishi',cap:0xa3302b,st:0x6e2a1e,sp:0xf0c040,f:'Woody and lacquered. Brewed as tea rather than eaten as a vegetable.'},
+ {id:'mait',n:'Maitake',t:4500,c:330,p:900,l:15,xp:58,m:'mait',cap:0x8a7a66,st:0xefe6d6,f:'Hen of the woods: a frilly grey-brown rosette that grows at the base of oaks.'},
+ {id:'chant',n:'Chanterelle',t:5400,c:400,p:1150,l:17,xp:70,m:'chant',cap:0xf2a93b,st:0xf5c56a,f:'Golden and apricot-scented, with ridges instead of true gills. Wild ones partner with tree roots, so nearly all are foraged.'},
+ {id:'cordy',n:'Cordyceps',t:5400,c:500,p:1500,l:19,xp:80,m:'cordy',cap:0xf28c28,st:0xffb45a,lab:1,res:'l2',f:'Cordyceps militaris: bright orange clubs grown on brown rice under lab conditions. Lab bays only.'},
+ {id:'morel',n:'Morel',t:9000,c:700,p:2200,l:22,xp:110,m:'morel',cap:0xa8865a,st:0xf0e2c0,sp:0x4a3526,f:'Honeycomb caps and hollow insides. Famously hard to farm, and they must be cooked: raw morels make people sick.'},
+ {id:'btruf',n:'Black Truffle',t:14400,c:1500,p:5200,l:26,xp:180,m:'truf',cap:0x2d2230,st:0x4a3a46,soil:1,f:'The Périgord truffle grows underground on oak and hazel roots. Real farms wait years, then use dogs to sniff them out.'},
+ {id:'wtruf',n:'White Truffle',t:21600,c:3000,p:11000,l:30,xp:300,m:'truf',cap:0xddcca8,st:0xb59f7a,soil:1,f:'The Alba truffle almost never grows on farms, which is why it is one of the priciest foods on Earth. Your oak saplings are very lucky.'}
 ];
 const SPM={};SP.forEach(s=>SPM[s.id]=s);
 const UP=[
- {id:'cook',n:'Pressure Cooker',i:'cook',b:40,g:2.6,max:6,d:'Holds a true 15 PSI, so grain spawn is fully sterilized. Each level cuts contamination by about 40%.',fx:l=>'Contamination '+Math.round(contamP(l)*100)+'%'},
- {id:'hum',n:'Humidifier',i:'drop',b:60,g:2.3,max:10,d:'Ultrasonic fog keeps beds at fruiting humidity. +12% growth speed per level.',fx:l=>'Speed ×'+(1+.12*l).toFixed(2)},
- {id:'fan',n:'Fresh-Air Fan',i:'fan',b:90,g:2.4,max:10,d:'Fresh air keeps CO2 low so caps open wide. +15% yield per level.',fx:l=>'Yield ×'+(1+.15*l).toFixed(2)},
- {id:'stall',n:'Market Stall',i:'stall',b:150,g:2.6,max:10,d:'A nicer stall earns better prices. +20% sell price per level.',fx:l=>'Price ×'+(1+.2*l).toFixed(2)},
- {id:'help',n:'Shroomling Helper',i:'help',b:200,g:3,max:6,d:'A tiny helper hops over and harvests ready beds for you, even while the game is closed.',fx:l=>l+' helper'+(l===1?'':'s')},
- {id:'lab',n:'Spawn Lab',i:'lab',b:600,g:1,max:1,d:'Automatically replants a spent bed with the same mushroom (it still pays the spawn cost).',fx:l=>l?'Auto-replant on':'Auto-replant off'}
+ {id:'cook',n:'Pressure Cooker',i:'cook',b:40,g:1.9,max:10,d:'Holds a true 15 PSI so spawn is fully sterilized. Each level cuts contamination about 30%.'},
+ {id:'hum',n:'Humidifier',i:'drop',b:60,g:1.42,max:25,d:'Ultrasonic fog keeps beds at fruiting humidity. +8% growth speed per level.'},
+ {id:'fan',n:'Fresh-Air Fan',i:'fan',b:90,g:1.42,max:25,d:'Keeps CO2 low so caps open wide. +8% yield per level.'},
+ {id:'stall',n:'Market Stall',i:'stall',b:150,g:1.45,max:25,d:'A nicer stall earns better prices. +10% sell price per level.'},
+ {id:'help',n:'Shroomling Helper',i:'help',b:200,g:2.2,max:10,d:'A tiny helper who harvests ready beds for you, even while the game is closed.'},
+ {id:'lab',n:'Spawn Lab',i:'lab',b:600,g:1,max:1,d:'Replants a spent bed with the same mushroom automatically (it still pays the spawn cost).'},
+ {id:'compost',n:'Compost Recycler',i:'farm',b:300,g:1.6,max:15,d:'Turns spent substrate into new substrate. Spawn costs 3% less per level.'},
+ {id:'lights',n:'Grow Lights',i:'star',b:400,g:1.45,max:25,d:'Full-spectrum LEDs over every bed. +5% growth speed per level.'},
+ {id:'mixer',n:'Substrate Mixer',i:'cart',b:500,g:1.45,max:25,d:'Perfectly hydrated, supplemented substrate. +6% yield per level.'},
+ {id:'cold',n:'Cold Storage',i:'drop',b:700,g:1.48,max:25,d:'Mushrooms stay fresh longer, so they sell for more. +6% price per level.'},
+ {id:'van',n:'Delivery Van',i:'stall',b:1000,g:1.55,max:15,d:'Faster deliveries make customers generous. +15% order rewards per level.'},
+ {id:'hood',n:'HEPA Flow Hood',i:'cook',b:2500,g:1.7,max:10,req:'s3',d:'Filtered laminar airflow for every transfer. Each level cuts contamination another 15%.'},
+ {id:'lauto',n:'Lab Automation',i:'lab',b:6000,g:1.5,max:20,req:'l1',d:'Robotic misting and climate loops in lab bays. +6% lab speed per level.'},
+ {id:'lbot',n:'Sterile Robotics',i:'lab',b:9000,g:1.5,max:20,req:'l1',d:'Robot arms handle the fussy work in lab bays. +8% lab yield per level.'}
 ];
 const UPM={};UP.forEach(u=>UPM[u.id]=u);
+const RB=[['c','Cultivation','farm'],['s','Sterile technique','cook'],['b','Business','coin'],['a','Automation','help'],['e','Expansion','up'],['l','Lab','lab']];
+const RES=[
+ {id:'c1',n:'Better Substrate',L:2,req:[],d:'+10% yield on every bed.'},
+ {id:'c2',n:'Humidity Control',L:4,req:['c1'],d:'+10% growth speed.'},
+ {id:'c3',n:'Fourth Flush',L:8,req:['c2'],d:'Beds fruit 4 times before they are spent.'},
+ {id:'c4',n:'Liquid Culture',L:12,req:['c3','s2'],d:'Colonizing goes 30% faster.'},
+ {id:'c5',n:'Fifth Flush',L:20,req:['c4'],d:'Beds fruit 5 times before they are spent.'},
+ {id:'c6',n:'Master Grower',L:28,req:['c5'],d:'+25% yield and +25% speed.'},
+ {id:'s1',n:'Still Air Box',L:3,req:[],d:'Contamination 30% lower.'},
+ {id:'s2',n:'Agar Work',L:7,req:['s1'],d:'Contamination 30% lower, and cleaning a moldy bed is free.'},
+ {id:'s3',n:'Laminar Flow',L:12,req:['s2'],d:'Contamination 40% lower. Unlocks the HEPA Flow Hood upgrade.'},
+ {id:'s4',n:'Clean Room Protocol',L:20,req:['s3'],d:'Contamination 70% lower.'},
+ {id:'b1',n:'Market Regular',L:2,req:[],d:'+10% sell price.'},
+ {id:'b2',n:'Restaurant Contracts',L:6,req:['b1'],d:'Orders pay 50% more.'},
+ {id:'b3',n:'Second Order Board',L:10,req:['b2'],d:'Take two orders at once.'},
+ {id:'b4',n:'Gourmet Branding',L:16,req:['b3'],d:'+20% sell price.'},
+ {id:'b5',n:'Export License',L:24,req:['b4'],d:'+30% sell price, and orders pay double.'},
+ {id:'a1',n:'Shroomling Training',L:5,req:[],d:'Helpers walk and harvest 50% faster.'},
+ {id:'a2',n:'Mold Patrol',L:9,req:['a1'],d:'Helpers clean moldy beds on their own (and replant if you have a Spawn Lab).'},
+ {id:'a3',n:'Night Shift',L:15,req:['a2'],d:'Helpers harvest twice as fast while the game is closed.'},
+ {id:'a4',n:'Mist Bots',L:22,req:['a3'],d:'+15% growth speed everywhere.'},
+ {id:'e1',n:'Land Survey',L:4,req:[],d:'Lets you expand the island to 6×6 plots.'},
+ {id:'e5',n:'Island Gardener',L:7,req:['e1'],d:'Decor charm counts double.'},
+ {id:'e2',n:'Terraforming',L:10,req:['e1'],d:'Lets you expand to 7×7 plots.'},
+ {id:'e3',n:'Sky Anchors',L:18,req:['e2'],d:'Lets you expand to 8×8 plots.'},
+ {id:'e4',n:'Floating Continent',L:26,req:['e3'],d:'Lets you expand to 9×9 plots.'},
+ {id:'l1',n:'Indoor Lab',L:14,req:['s2'],d:'Build lab bays: no contamination, +50% speed and yield. Unlocks lab upgrades.'},
+ {id:'l2',n:'Cordyceps Culture',L:19,req:['l1'],d:'Grow Cordyceps in lab bays.'},
+ {id:'l3',n:'Climate Chamber',L:21,req:['l2'],d:'Lab bays get another +25% speed and yield.'},
+ {id:'l4',n:'Genetics',L:27,req:['l3'],d:'+20% yield on every bed.'},
+ {id:'l5',n:'Spore Library',L:32,req:['l4','c6'],d:'+30% sell price on rare mushrooms (level 15 and up).'}
+];
+const RM={};RES.forEach(r=>{RM[r.id]=r;r.b=r.id[0];r.coins=Math.round(30*Math.pow(r.L,2.1));r.time=90*r.L});
 const DECO=[
  {id:'snail',n:'Garden Snail',c:80,ch:.02,d:'A slow, friendly snail. It does not eat the crop. Probably.'},
  {id:'toad',n:'Toadstool Statue',c:140,ch:.03,d:'A giant fly agaric. Lovely to look at and poisonous to eat, so it stays decor.'},
@@ -158,53 +208,70 @@ const DECO=[
  {id:'well',n:'Wishing Well',c:520,ch:.07,d:'Fresh water for misting, and a place to toss a lucky coin.'}
 ];
 const DM={};DECO.forEach(d=>DM[d.id]=d);
-const NAMES=['Chef Mabel','Café Moss','Ramen Rhea','Juniper Tea House','Baker Pip','The Noodle Nook','Grandma Fern','The Mossy Spoon'];
-const RING={'0,0':'pine','1,0':'oak','2,0':'pine','3,0':'flowers','4,0':'pine','5,0':'oak','6,0':'oak','0,1':'pine','0,2':'flowers','0,3':'shed','0,4':'oak','0,5':'pine','0,6':'rock','6,1':'flowers','6,2':'pond','6,3':'stall','6,4':'lamp','6,5':'flowers','6,6':'rock','1,6':'lamp','2,6':'flowers','3,6':'rock','4,6':'toads','5,6':'flowers'};
+const NAMES=['Chef Mabel','Café Moss','Ramen Rhea','Juniper Tea House','Baker Pip','The Noodle Nook','Grandma Fern','The Mossy Spoon','Bistro Birch','Hollow Pine Inn'];
 const RINFO={pine:['Old Pine','Shade for the beds and a home for a very loud red squirrel.'],oak:['Apple Oak','Not technically an oak. Nobody here is a botanist.'],rock:['Mossy Rock','A good sitting rock. Shroomlings nap on it at lunch.'],flowers:['Wildflowers','Bees visit, so the island smells like honey in the afternoon.'],pond:['Koi Pond','Rainwater for misting. The koi are named after mushrooms.'],lamp:['Path Lantern','Lights up after sunset so the night shift can find the beds.'],toads:['Wild Toadstools','Fly agarics growing on their own. Toxic, so they are never harvested.'],grass:['Meadow','Soft clover. Nothing to do here but enjoy it.']};
-const FARM=(tx,ty)=>tx>=1&&tx<=5&&ty>=1&&ty<=5;
 
 /* ---------------- helpers ---------------- */
 function h3(a,b,c){let h=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263)+Math.imul(c|0,1013904223))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
 function fmt(n){n=Math.floor(n);if(n<1e4)return n.toLocaleString('en-US');const u=['K','M','B','T'];let i=-1;while(n>=1e3&&i<3){n/=1e3;i++}return(n<100?n.toFixed(1):Math.round(n))+u[i]}
-function fmtT(s){s=Math.max(0,Math.ceil(s));if(s<60)return s+'s';const m=Math.floor(s/60),r=s%60;if(m<60)return m+'m'+(r?' '+r+'s':'');const h=Math.floor(m/60);if(h<48)return h+'h '+(m%60)+'m';return Math.floor(h/24)+'d '+(h%24)+'h'}
+function fmtT(s){s=Math.max(0,Math.ceil(s));if(s<60)return s+'s';const m=Math.floor(s/60),r=s%60;if(m<60)return m+'m'+(r&&m<10?' '+r+'s':'');const h=Math.floor(m/60);if(h<48)return h+'h '+(m%60)+'m';return Math.floor(h/24)+'d '+(h%24)+'h'}
 function ago(t){const s=(Date.now()-t)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';return new Date(t).toLocaleDateString()}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 
 /* ---------------- state ---------------- */
-function fresh(){const tiles={};for(let x=1;x<=5;x++)for(let y=1;y<=5;y++)tiles[x+','+y]={k:'wild'};
- ['2,2','3,2','2,3'].forEach(k=>tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1});
- return{v:2,coins:25,xp:0,lvl:1,tiles,up:{cook:0,hum:0,fan:0,stall:0,help:0,lab:0},deco:{},ord:null,stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{}},opt:{snd:1,tod:0,intro:0},savedAt:Date.now(),created:Date.now(),lastSp:'pearl'}}
+function emptyTiles(size){const tiles={};for(let x=1;x<=size;x++)for(let y=1;y<=size;y++)tiles[x+','+y]={k:'wild'};return tiles}
+function fresh(){const tiles=emptyTiles(5);['2,2','3,2','2,3'].forEach(k=>tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1});
+ const up={};UP.forEach(u=>up[u.id]=0);
+ return{v:3,coins:25,xp:0,lvl:1,sp:0,size:5,tiles,up,res:{done:{},cur:null},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{}},opt:{snd:1,tod:0,intro:0},seenVer:APP_VER,savedAt:Date.now(),created:Date.now(),lastSp:'pearl'}}
 let G=fresh();
-const contamP=(l=G.up.cook)=>.2*Math.pow(.6,l);
-const speedM=()=>1+.12*G.up.hum;
-const yieldM=()=>1+.15*G.up.fan;
-function charm(){let c=0;for(const k in G.tiles){const t=G.tiles[k];if(t.k==='deco')c+=DM[t.id].ch}return c}
-const priceM=()=>(1+.2*G.up.stall)*(1+charm());
-const sell=sp=>Math.max(1,Math.round(sp.p*yieldM()*priceM()));
+const R=id=>!!G.res.done[id];
+const contamP=(t)=>t&&t.lab?0:.2*Math.pow(.7,G.up.cook)*Math.pow(.85,G.up.hood)*(R('s1')?.7:1)*(R('s2')?.7:1)*(R('s3')?.6:1)*(R('s4')?.3:1);
+const speedM=()=>(1+.08*G.up.hum)*(1+.05*G.up.lights)*(R('c2')?1.1:1)*(R('a4')?1.15:1)*(R('c6')?1.25:1);
+const yieldM=()=>(1+.08*G.up.fan)*(1+.06*G.up.mixer)*(R('c1')?1.1:1)*(R('c6')?1.25:1)*(R('l4')?1.2:1);
+const labS=()=>1.5*(R('l3')?1.25:1)*(1+.06*G.up.lauto),labY=()=>1.5*(R('l3')?1.25:1)*(1+.08*G.up.lbot);
+function charm(){let c=0;for(const k in G.tiles){const t=G.tiles[k];if(t.k==='deco')c+=DM[t.id].ch}return c*(R('e5')?2:1)}
+const priceM=()=>(1+.1*G.up.stall)*(1+.06*G.up.cold)*(1+charm())*(R('b1')?1.1:1)*(R('b4')?1.2:1)*(R('b5')?1.3:1);
+const orderM=()=>(1+.15*G.up.van)*(R('b2')?1.5:1)*(R('b5')?2:1);
+const costM=()=>1-.03*G.up.compost;
+const flushes=()=>3+(R('c3')?1:0)+(R('c5')?1:0);
+const spawnCost=sp=>Math.max(1,Math.round(sp.c*costM()));
+const sell=(sp,t)=>Math.max(1,Math.round(sp.p*yieldM()*priceM()*(t&&t.lab?labY():1)*(R('l5')&&sp.l>=15?1.3:1)));
+const growRate=(t,sp)=>speedM()/sp.t*(t.lab?labS():1)*(R('c4')&&t.p<.4?1.3:1);
 const upCost=u=>Math.round(u.b*Math.pow(u.g,G.up[u.id]));
 const bedCount=()=>Object.values(G.tiles).filter(t=>t.k==='bed').length;
-const bedCost=()=>Math.round(15*Math.pow(1.55,Math.max(0,bedCount()-3)));
-const need=l=>Math.round(12*Math.pow(l,1.55));
+const labCount=()=>Object.values(G.tiles).filter(t=>t.k==='bed'&&t.lab).length;
+const bedCost=()=>Math.round(15*Math.pow(1.45,Math.max(0,bedCount()-3)));
+const labCost=()=>Math.round(5000*Math.pow(1.7,labCount()));
+const need=l=>Math.round(15*Math.pow(l,1.6));
+const spUnlocked=s=>s.l<=G.lvl&&(!s.res||R(s.res));
+const nextSizeRes={5:'e1',6:'e2',7:'e3',8:'e4'};
+const expandCost=()=>Math.round(2500*Math.pow(4,G.size-5));
 
-/* ---------------- saves: device + rolling backups + private cloud (in Claude) + export code/file ---------------- */
+/* ---------------- saves ---------------- */
 const KEY='shroomstead.v1',BK='shroomstead.backups';
 const IN_CLAUDE=!!(window.claude&&typeof window.claude.use==='function');
 function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)}
-function pack(){G.savedAt=Date.now();const data=JSON.stringify(G);return JSON.stringify({v:2,sum:fnv(data),data})}
+function pack(){G.savedAt=Date.now();const data=JSON.stringify(G);return JSON.stringify({v:3,sum:fnv(data),data})}
 function unpack(str){try{const e=JSON.parse(str);if(!e||typeof e.data!=='string'||fnv(e.data)!==e.sum)return null;return sanitize(JSON.parse(e.data))}catch(e){return null}}
 function sanitize(o){
  if(!o||typeof o!=='object')return null;
  const f=fresh(),n=(v,a,b,d)=>(typeof v==='number'&&isFinite(v))?clamp(v,a,b):d;
  f.coins=n(o.coins,0,1e15,f.coins);f.xp=n(o.xp,0,1e12,0);f.lvl=Math.floor(n(o.lvl,1,99,1));
+ f.sp=typeof o.sp==='number'?Math.floor(n(o.sp,0,999,0)):Math.max(0,f.lvl-1);
+ f.size=Math.floor(n(o.size,5,9,5));f.tiles=emptyTiles(f.size);if(f.size===5)['2,2','3,2','2,3'].forEach(k=>f.tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1});
  if(o.up&&typeof o.up==='object')for(const u of UP)f.up[u.id]=Math.floor(n(o.up[u.id],0,u.max,0));
+ if(o.res&&typeof o.res==='object'){if(o.res.done&&typeof o.res.done==='object')for(const r of RES)if(o.res.done[r.id])f.res.done[r.id]=1;
+  const c=o.res.cur;if(c&&RM[c.id]&&!f.res.done[c.id])f.res.cur={id:c.id,left:n(c.left,0,1e7,RM[c.id].time)}}
  if(o.tiles&&typeof o.tiles==='object')for(const k in f.tiles){const t=o.tiles[k];if(!t||typeof t!=='object')continue;
-  if(t.k==='bed'){const sp=SPM[t.sp]?t.sp:null;let st=['empty','grow','ready','contam'].includes(t.st)?t.st:'empty';if(!sp)st='empty';f.tiles[k]={k:'bed',sp:st==='empty'?null:sp,st,p:n(t.p,0,1,0),fl:Math.floor(n(t.fl,0,3,0)),cz:n(t.cz,-1,1,-1)}}
+  if(t.k==='bed'){const sp=SPM[t.sp]?t.sp:null;let st=['empty','grow','ready','contam'].includes(t.st)?t.st:'empty';if(!sp)st='empty';f.tiles[k]={k:'bed',sp:st==='empty'?null:sp,st,p:n(t.p,0,1,0),fl:Math.floor(n(t.fl,0,5,0)),cz:n(t.cz,-1,1,-1)};if(t.lab)f.tiles[k].lab=1}
   else if(t.k==='deco'&&DM[t.id])f.tiles[k]={k:'deco',id:t.id};else f.tiles[k]={k:'wild'}}
  if(o.deco&&typeof o.deco==='object')for(const d of DECO){const c=Math.floor(n(o.deco[d.id],0,99,0));if(c)f.deco[d.id]=c}
- if(o.ord&&typeof o.ord==='object'&&SPM[o.ord.sp])f.ord={sp:o.ord.sp,n:Math.floor(n(o.ord.n,1,99,3)),have:Math.floor(n(o.ord.have,0,99,0)),r:Math.floor(n(o.ord.r,1,1e14,10)),who:NAMES.includes(o.ord.who)?o.ord.who:NAMES[0]};
+ const okOrd=x=>x&&typeof x==='object'&&SPM[x.sp]?{sp:x.sp,n:Math.floor(n(x.n,1,99,3)),have:Math.floor(n(x.have,0,99,0)),r:Math.floor(n(x.r,1,1e14,10)),who:NAMES.includes(x.who)?x.who:NAMES[0]}:null;
+ f.ords=(Array.isArray(o.ords)?o.ords:[o.ord]).map(okOrd).filter(Boolean).slice(0,2);
  const s=o.stats||{};for(const k of['harv','earned','contam','orders','play'])f.stats[k]=n(s[k],0,1e15,0);
  if(s.bySp&&typeof s.bySp==='object')for(const sp of SP){const c=n(s.bySp[sp.id],0,1e12,0);if(c)f.stats.bySp[sp.id]=c}
  const op=o.opt||{};f.opt={snd:op.snd===0?0:1,tod:[0,1,2].includes(op.tod)?op.tod:0,intro:op.intro?1:0};
+ f.seenVer=typeof o.seenVer==='string'?o.seenVer.slice(0,12):'';
  f.savedAt=n(o.savedAt,0,Date.now()+864e5,Date.now());f.created=n(o.created,0,Date.now()+864e5,Date.now());
  f.lastSp=SPM[o.lastSp]?o.lastSp:'pearl';
  return f}
@@ -212,9 +279,10 @@ let lsOK=true;
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){lsOK=false;return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){lsOK=false;return false}}
 function getBackups(){try{const a=JSON.parse(lsGet(BK)||'[]');return Array.isArray(a)?a.filter(b=>b&&typeof b.env==='string'&&typeof b.t==='number'):[]}catch(e){return[]}}
-function snapshot(why){const env=pack();const a=getBackups();a.unshift({t:Date.now(),why:String(why).slice(0,40),coins:G.coins,lvl:G.lvl,env});lsSet(BK,JSON.stringify(a.slice(0,6)))}
+function snapshot(why,env){env=env||pack();const a=getBackups();a.unshift({t:Date.now(),why:String(why).slice(0,40),coins:G.coins,lvl:G.lvl,env});
+ const keep=a.slice(0,8);for(const p of a.filter(b=>/^Before update/.test(b.why)).slice(0,2))if(!keep.includes(p))keep.push(p);lsSet(BK,JSON.stringify(keep))}
 function saveLocal(){lsSet(KEY,pack())}
-function loadLocal(){const g=unpack(lsGet(KEY)||'');if(g)return g;for(const b of getBackups()){const x=unpack(b.env);if(x)return x}return null}
+function loadLocal(){const raw=lsGet(KEY)||'';const g=unpack(raw);if(g)return{g,raw};for(const b of getBackups()){const x=unpack(b.env);if(x)return{g:x,raw:b.env}}return null}
 const cloud={st:IN_CLAUDE?'connecting':'off',ref:null,last:0,busy:false,rev:-1};
 let rev=0;const bump=()=>{rev++};
 function cloudSave(){if(!cloud.ref||cloud.busy||cloud.rev===rev)return;cloud.busy=true;const r=rev,env=pack();
@@ -229,13 +297,14 @@ async function cloudInit(){
    if(g&&g.savedAt>G.savedAt+3000){snapshot('Before cloud load');adopt(g);toast('Loaded your newer cloud save')}}
   cloud.st='ok';bump();cloudSave()}catch(e){cloud.st='err'}}
 
-/* ---------------- voxel engine ---------------- */
-function T(w,h){return{w,h,c:new Uint32Array(w*h),d:new Float32Array(w*h).fill(-1e9),ox:0,oy:0}}
+/* ---------------- voxel engine (with a per-pixel tile id buffer for exact tapping) ---------------- */
+let CUR=0;
+function T(w,h){return{w,h,c:new Uint32Array(w*h),d:new Float32Array(w*h).fill(-1e9),id:new Uint16Array(w*h),ox:0,oy:0}}
 const SH=new Map();
 function shades(col){let s=SH.get(col);if(s)return s;const r=col>>16&255,g=col>>8&255,b=col&255;
  const mk=k=>(0xff000000|clamp(Math.round(b*k),0,255)<<16|clamp(Math.round(g*k),0,255)<<8|clamp(Math.round(r*k),0,255))>>>0;
  s=[mk(1),mk(.68),mk(.84),mk(1.1)];SH.set(col,s);return s}
-function put(t,x,y,c,k){if(x<0||y<0||x>=t.w||y>=t.h)return;const i=y*t.w+x;if(k>=t.d[i]){t.d[i]=k;t.c[i]=c}}
+function put(t,x,y,c,k){if(x<0||y<0||x>=t.w||y>=t.h)return;const i=y*t.w+x;if(k>=t.d[i]){t.d[i]=k;t.c[i]=c;t.id[i]=CUR}}
 function vox(t,X,Y,Z,col,dy){const sx=Math.round(t.ox+(X-Y)*2)-2,sy=Math.round(t.oy+X+Y-Z*2)-2+dy,k=(X+Y)*1000+Z,s=shades(col);
  if(sx<-4||sy<-6||sx>t.w||sy>t.h)return;
  put(t,sx+1,sy,s[3],k);put(t,sx+2,sy,s[3],k);
@@ -245,16 +314,17 @@ function vox(t,X,Y,Z,col,dy){const sx=Math.round(t.ox+(X-Y)*2)-2,sy=Math.round(t
 function v(o,X,Y,Z,c){o.push(X,Y,Z,c)}
 function drawList(t,o,dy=0){for(let i=0;i<o.length;i+=4)vox(t,o[i],o[i+1],o[i+2],o[i+3],dy)}
 const lighten=(c,k)=>{const r=c>>16&255,g=c>>8&255,b=c&255;return clamp(Math.round(r*k),0,255)<<16|clamp(Math.round(g*k),0,255)<<8|clamp(Math.round(b*k),0,255)};
-function disc(o,cx,cy,z,r,colFn){const R=Math.ceil(r)+1;for(let x=Math.floor(cx-R);x<=Math.ceil(cx+R);x++)for(let y=Math.floor(cy-R);y<=Math.ceil(cy+R);y++){const dx=x-cx,dy=y-cy,d2=dx*dx+dy*dy;if(d2>r*r+.35)continue;const c=colFn(x,y,Math.sqrt(d2));if(c!=null)v(o,x,y,z,c)}}
+function disc(o,cx,cy,z,r,colFn){const Rr=Math.ceil(r)+1;for(let x=Math.floor(cx-Rr);x<=Math.ceil(cx+Rr);x++)for(let y=Math.floor(cy-Rr);y<=Math.ceil(cy+Rr);y++){const dx=x-cx,dy=y-cy,d2=dx*dx+dy*dy;if(d2>r*r+.35)continue;const c=colFn(x,y,Math.sqrt(d2));if(c!=null)v(o,x,y,z,c)}}
 function ball(o,cx,cy,cz,rx,rz,colFn){for(let z=Math.floor(cz-rz);z<=Math.ceil(cz+rz);z++){const f=1-((z-cz)/rz)**2;if(f<=0)continue;const r=rx*Math.sqrt(f);if(r<.45)continue;disc(o,cx,cy,z,r,(x,y,d)=>colFn(x,y,z,d,r))}}
+const tid=(tx,ty)=>1+(tx<<4)+ty;
 
-/* ---------------- models (tile = 10 voxels; beds have substrate at z=2, crops start at z=3) ---------------- */
+/* ---------------- models ---------------- */
 function capMush(o,x,y,z,h,r,cap,stem,spot,thick){
  for(let i=0;i<h;i++){v(o,x,y,z+i,stem);if(thick){v(o,x+1,y,z+i,stem);v(o,x,y+1,z+i,stem);v(o,x+1,y+1,z+i,stem)}}
  const cx=x+(thick?.5:0),cy=y+(thick?.5:0),top=z+h;
  if(r<.9){v(o,x,y,top,cap);return}
  let rr=r,L=0;while(rr>.45){const zz=top+L,R0=rr;disc(o,cx,cy,zz,R0,(X,Y,d)=>spot&&h3(X,Y,zz)<.2?spot:L===0&&d>R0-1?lighten(cap,.86):L>0&&d<1?lighten(cap,1.1):cap);rr-=r>2.2?1:.75;L++}}
-function shelf(o,x,y,z,r,cap){const hi=lighten(cap,1.12),lo=lighten(cap,.88);disc(o,x,y,z,r,(X,Y,d)=>{const dx=X-x,dy=Y-y;if(dx+dy<-.5)return null;return d>r-1?hi:d<1.2?lo:cap})}
+function shelf(o,x,y,z,r,cap){const hi=lighten(cap,1.12),lo=lighten(cap,.88);disc(o,x,y,z,r,(X,Y,d)=>{if((X-x)+(Y-y)<-.5)return null;return d>r-1?hi:d<1.2?lo:cap})}
 const MOD={
  oy(o,bx,by,s,g){const sc=.55+.45*g,L=[[2,2,0,3.2],[2,2,2,2.6],[6,3,1,2.6],[3,6,1,2.4],[6,6,3,2]],n=1+Math.floor(g*4.99);
   for(let i=0;i<n;i++){const[x,y,zz,r]=L[i];for(let z=BZ;z<BZ+zz+1;z++)v(o,bx+x,by+y,z,s.st);shelf(o,bx+x,by+y,BZ+zz+1,r*sc,s.cap)}},
@@ -263,19 +333,23 @@ const MOD={
  lion(o,bx,by,s,g){const rx=1.4+g*2,rz=1+g*1.4,cz=BZ+1+rz;ball(o,bx+4.5,by+4.5,cz,rx,rz,(X,Y,Z,d,r)=>h3(X,Y,Z)<.35?s.st:d>r-1?lighten(s.cap,.95):s.cap);
   for(let x=1;x<=8;x++)for(let y=1;y<=8;y++){const dx=x-4.5,dy=y-4.5;if(dx*dx+dy*dy>rx*rx||(x+y)%2)continue;for(let z=BZ;z<Math.round(cz-rz*.4);z++)v(o,bx+x,by+y,z,lighten(s.cap,.92))}},
  enoki(o,bx,by,s,g){const n=6+Math.floor(g*16);for(let i=0;i<n;i++){const x=2+Math.floor(h3(i,1,7)*5.99),y=2+Math.floor(h3(i,2,7)*5.99),h=3+Math.floor(g*4)+(i%3===0?1:0);for(let z=BZ;z<BZ+h;z++)v(o,bx+x,by+y,z,s.st);v(o,bx+x,by+y,BZ+h,s.cap)}},
- king(o,bx,by,s,g){const P=[[2,2,0],[5,4,1],[3,6,2]];for(const[x,y,e]of P){if(e>g*3)continue;const h=3+Math.round(g*4)-e;capMush(o,bx+x,by+y,BZ,h,1.5+g*.6,s.cap,s.st,null,1)}},
+ king(o,bx,by,s,g){const P=[[2,2,0],[5,4,1],[3,6,2]];for(const[x,y,e]of P){if(e>g*3)continue;capMush(o,bx+x,by+y,BZ,3+Math.round(g*4)-e,1.5+g*.6,s.cap,s.st,null,1)}},
  reishi(o,bx,by,s,g){for(const[x,y,h]of[[3,3,3],[6,5,2]])for(let z=BZ;z<BZ+h;z++)v(o,bx+x,by+y,z,s.st);
   if(g<.2){v(o,bx+3,by+3,BZ+3,s.sp);return}const rim=g<.9;
   for(const[x,y,z,r]of[[3,3,BZ+3,1.2+g*2.4],[6,5,BZ+2,.8+g*1.8]])disc(o,bx+x,by+y,z,r,(X,Y,d)=>{if((X-bx-x)+(Y-by-y)<-.5)return null;return d>r-1?(rim?s.sp:lighten(s.cap,1.18)):d<1.2?lighten(s.cap,.8):s.cap})},
+ mait(o,bx,by,s,g){const sc=.5+.5*g;for(let z=BZ;z<BZ+2;z++)disc(o,bx+4.5,by+4.5,z,1.2,()=>s.st);
+  const F=[[4.5,4.5,BZ+2,3.2],[2.5,3,BZ+3,1.8],[6.5,3.5,BZ+3,1.8],[3.5,6.5,BZ+3,1.8],[6,6.5,BZ+4,1.6],[4.5,4.5,BZ+5,1.6],[2.5,5.5,BZ+4,1.4]];
+  const n=2+Math.floor(g*5);for(let i=0;i<n;i++){const[x,y,z,r]=F[i];disc(o,bx+x,by+y,z,r*sc,(X,Y,d)=>d>r*sc-1?lighten(s.cap,1.25):h3(X,Y,z)<.3?lighten(s.cap,.85):s.cap)}},
  chant(o,bx,by,s,g){const P=[[3,3,0],[6,4,1],[4,7,1]],n=1+Math.floor(g*2.99);for(let i=0;i<n;i++){const[x,y,e]=P[i],sc=(.6+.4*g)*(e?.8:1);
-  const R=[.5,.9,1.4,1.9,2.4].map(r=>r*sc*1.1);for(let L=0;L<R.length;L++){const z=BZ+L,r=Math.max(.5,R[L]),top=L===R.length-1;disc(o,bx+x,by+y,z,r,(X,Y,d)=>{if(top&&d<r-1.3)return null;if(top&&d>r-1&&h3(X,Y,z)<.25)return null;return L<2?s.st:L<4?lighten(s.cap,.9):s.cap})}}},
+  const Rr=[.5,.9,1.4,1.9,2.4].map(r=>r*sc*1.1);for(let L=0;L<Rr.length;L++){const z=BZ+L,r=Math.max(.5,Rr[L]),top=L===Rr.length-1;disc(o,bx+x,by+y,z,r,(X,Y,d)=>{if(top&&d<r-1.3)return null;if(top&&d>r-1&&h3(X,Y,z)<.25)return null;return L<2?s.st:L<4?lighten(s.cap,.9):s.cap})}}},
+ cordy(o,bx,by,s,g){const n=6+Math.floor(g*14);for(let i=0;i<n;i++){const x=3+Math.floor(h3(i,5,3)*4.99),y=3+Math.floor(h3(i,6,3)*4.99),h=2+Math.floor(g*4)+(i%2);for(let z=BZ;z<BZ+h;z++)v(o,bx+x,by+y,z,s.cap);v(o,bx+x,by+y,BZ+h,s.st)}},
  morel(o,bx,by,s,g){const P=[[4,4,1,1],[7,3,0,.8],[3,7,0,.75]],n=1+Math.floor(g*2.99);for(let i=0;i<n;i++){const[x,y,thick,sc]=P[i],Ls=Math.max(2,Math.round((3+g*3)*sc));
   for(let z=BZ;z<BZ+2;z++){v(o,bx+x,by+y,z,s.st);if(thick){v(o,bx+x+1,by+y,z,s.st);v(o,bx+x,by+y+1,z,s.st);v(o,bx+x+1,by+y+1,z,s.st)}}
   const cx=bx+x+(thick?.5:0),cy=by+y+(thick?.5:0);for(let L=0;L<Ls;L++){const z=BZ+2+L,r=(thick?1.9:1.3)*(1-L/(Ls+1.2))+.35;disc(o,cx,cy,z,r,(X,Y)=>((X+Y+2*z)%3===0)?s.sp:(X+z)%2?s.cap:lighten(s.cap,1.15))}}},
  truf(o,bx,by,s,g){for(let z=BZ;z<BZ+4;z++)v(o,bx+1,by+1,z,0x6e4630);ball(o,bx+1.5,by+1.5,BZ+5.5,1.9,1.4,(X,Y,Z)=>h3(X,Y,Z)<.3?0x86d46a:0x5aa84c);
   const P=[[5,5,1.5],[7,3,1.1],[3,7,1.1],[7,7,.9]],n=1+Math.floor(g*3.99);for(let i=0;i<n;i++){const[x,y,r]=P[i];ball(o,bx+x,by+y,2.4,r*(.6+.4*g)+.3,r*(.6+.4*g)+.2,(X,Y,Z)=>h3(X,Y,Z)<.4?s.st:s.cap)}}
 };
-function pins(o,bx,by,s,q){const n=1+Math.floor(q*7.99);for(let i=0;i<n;i++){const x=1+Math.floor(h3(bx+i,by,11)*8),y=1+Math.floor(h3(by+i,bx,13)*8);v(o,bx+x,by+y,BZ,s.cap);if(q>.6&&i%2)v(o,bx+x,by+y,BZ+1,s.cap)}}
+function pins(o,bx,by,s,q){const n=1+Math.floor(q*7.99);for(let i=0;i<n;i++){const x=2+Math.floor(h3(bx+i,by,11)*6),y=2+Math.floor(h3(by+i,bx,13)*6);v(o,bx+x,by+y,BZ,s.cap);if(q>.6&&i%2)v(o,bx+x,by+y,BZ+1,s.cap)}}
 const LAMPON=0xffd85a,SPORE=0xb4ffd2,WINLIT=0xffc95a;
 function lampModel(o,bx,by,night){v(o,bx+5,by+5,1,0x9a96a6);for(let z=2;z<=6;z++)v(o,bx+5,by+5,z,0x6e4630);v(o,bx+5,by+5,7,night?LAMPON:0xfff1c4);v(o,bx+5,by+5,8,night?LAMPON:0xfff1c4);v(o,bx+5,by+5,9,0xe5484d);v(o,bx+4,by+6,1,0x6aae55);v(o,bx+6,by+5,1,0xffd34d)}
 const AMAN=[0xe0403a,0xf6f0e4,0xffffff];
@@ -310,86 +384,117 @@ const RMOD={
   for(const[a,b]of[[1,1],[8,1],[1,8],[8,8]])for(let z=1;z<=8;z++)v(o,bx+a,by+b,z,0x6e4630);
   for(let x=0;x<=9;x++)for(let y=0;y<=9;y++)v(o,bx+x,by+y,9,((x>>1)%2)?0xfff8ee:0xe5484d);for(let x=0;x<=9;x++)for(let y=3;y<=6;y++)v(o,bx+x,by+y,10,((x>>1)%2)?0xfff8ee:0xe5484d)}
 };
+/* indoor lab bay: tiled floor, two back walls, no roof (cutaway, like a dollhouse) */
+function labModel(o,bx,by,t,night){
+ for(let x=0;x<10;x++)for(let y=0;y<10;y++)v(o,bx+x,by+y,1,(x+y)%2?0xe9eef2:0xd3dbe3);
+ for(let z=2;z<=10;z++){for(let y=0;y<10;y++)v(o,bx,by+y,z,z===2?0x8f99a5:z===10?0xb8c2cc:0xf3f0e8);for(let x=1;x<10;x++)v(o,bx+x,by,z,z===2?0x8f99a5:z===10?0xb8c2cc:0xeeebe2)}
+ const W=night?WINLIT:0xa9d6f2;for(let y=3;y<=6;y++)for(let z=5;z<=7;z++)v(o,bx,by+y,z,y===3||y===6||z===5?0xd8dde3:W);
+ for(const z of[5,8]){for(let x=2;x<=8;x++)v(o,bx+x,by+1,z,0xa8713f);for(let x=2;x<=8;x+=2){v(o,bx+x,by+1,z+1,0xcfe8f5);v(o,bx+x,by+1,z+2,h3(x,z,1)<.5?0xf7f4ec:0xe2c178)}}
+ for(let z=2;z<=4;z++)for(let y=7;y<=8;y++)v(o,bx+1,by+y,z,z===4?0xd8dde3:0xb8c2cc);v(o,bx+1,by+8,5,0x9fe6ff);
+ for(let x=2;x<=8;x++)for(let y=2;y<=8;y++){const rim=x===2||y===2||x===8||y===8;if(rim){v(o,bx+x,by+y,2,0xc6cfd8);continue}
+  let c=t.sp&&SPM[t.sp].m==='cordy'?(h3(x,y,4)<.5?0xc98a4a:0xb07a40):h3(x,y,3)<.5?0xe2c178:0xd6b268;
+  if(t.st==='empty')c=0x9aa3ad;else if(t.st==='grow'&&h3(bx+x,by+y,5)<Math.min(1,t.p/.4))c=0xf7f4ec;v(o,bx+x,by+y,2,c)}}
 const TILEH={pine:14,oak:13,shed:14,stall:11,lamp:9,rock:4,toads:6,pond:1,flowers:2,grass:1};
-function tileH(tx,ty){if(!FARM(tx,ty))return TILEH[RING[tx+','+ty]||'grass'];const t=G.tiles[tx+','+ty];return t.k==='bed'?11:t.k==='deco'?9:1}
+
+/* ---------------- world geometry (grows with island expansions) ---------------- */
+let NT=7,WV=70,ST=null,DEP=null;
+const FARM=(tx,ty)=>tx>=1&&tx<=G.size&&ty>=1&&ty<=G.size;
+function ringKind(tx,ty){const N=NT,m=Math.floor(N/2);
+ if(tx===0&&ty===m)return'shed';if(tx===N-1&&ty===m)return'stall';if(tx===N-1&&ty===2)return'pond';
+ if((tx===N-1&&ty===N-3)||(tx===1&&ty===N-1))return'lamp';if(tx===N-3&&ty===N-1)return'toads';
+ if((tx===N-1&&ty===N-1)||(tx===0&&ty===N-1))return'rock';
+ if(tx===0||ty===0){const r=h3(tx,ty,5);return r<.45?'pine':r<.85?'oak':'flowers'}
+ return h3(tx,ty,6)<.8?'flowers':'rock'}
+function setupWorld(){NT=G.size+2;WV=NT*V;ST=T(WV*4+12,WV*2+92);ST.ox=WV*2+6;ST.oy=48;
+ DEP=new Uint8Array(WV*WV);for(let X=0;X<WV;X++)for(let Y=0;Y<WV;Y++){const e=Math.min(X,Y,WV-1-X,WV-1-Y);DEP[X*WV+Y]=2+Math.min(16,Math.floor(e/2.1))+(h3(X,Y,7)<.3?1:0)}
+ staticDirty=true;if(FR)resize()}
+const dep=(X,Y)=>X>=WV||Y>=WV?0:DEP[X*WV+Y];
+const pondPos=()=>[(NT-1)*V+4.5,2*V+4.5],shedPos=()=>[2.5,Math.floor(NT/2)*V+2.5];
 
 /* ---------------- render targets ---------------- */
 const cv=$('#cv'),ctx=cv.getContext('2d');
 let S=2,P=4,PB=4,zl=0,LW=200,LH=400,FR=null,IMG=null,OUT=null,camX=0,camY=0,panX=0,panY=0;
-const ST=T(300,240);ST.ox=150;ST.oy=46;
 let night=0,lastNight=-1,sigLast='',staticDirty=true;
-const ZL=[1,1.35,1.75,2.25,2.9];
+const ZL=[1,1.35,1.75,2.25,2.9,3.6];
+const baseCam=()=>[Math.round(LW/2-ST.ox),Math.round(LH*.5-(ST.oy+WV)+6)];
 function resize(){const w=innerWidth,h=innerHeight,dpr=Math.max(1,Math.round(devicePixelRatio||1));
- PB=Math.max(2,Math.min(Math.floor(w*dpr/292),Math.floor((h-150)*dpr/250)));P=Math.max(2,Math.round(PB*ZL[zl]));S=P/dpr;
+ PB=Math.max(2,Math.min(Math.floor(w*dpr/(WV*4+12)),Math.floor((h-150)*dpr/(WV*2+80))));P=Math.max(2,Math.round(PB*ZL[zl]));S=P/dpr;
  LW=Math.ceil(w/S);LH=Math.ceil(h/S);cv.width=LW;cv.height=LH;cv.style.width=LW*S+'px';cv.style.height=LH*S+'px';
  FR=T(LW,LH);IMG=ctx.createImageData(LW,LH);OUT=new Uint32Array(IMG.data.buffer);clampPan()}
-function clampPan(){const mx=Math.max(20,(ST.w-LW)/2+30),my=Math.max(20,(200-LH)/2+40);panX=clamp(panX,-mx,mx);panY=clamp(panY,-my,my)}
+function clampPan(){const mx=Math.max(20,(ST.w-LW)/2+30),my=Math.max(20,(WV*2+40-LH)/2+40);panX=clamp(panX,-mx,mx);panY=clamp(panY,-my,my)}
 function setZoom(z,fx,fy){z=clamp(z,0,ZL.length-1);if(z===zl)return;const old=S;zl=z;
  const cx=fx!=null?fx:innerWidth/2,cy=fy!=null?fy:innerHeight/2;const wx=cx/old-camX,wy=cy/old-camY;resize();
- const ncX=Math.round(LW/2-150),ncY=Math.round(LH*.5-112);panX=cx/S-wx-ncX;panY=cy/S-wy-ncY;clampPan()}
-const DEP=new Uint8Array(4900);for(let X=0;X<70;X++)for(let Y=0;Y<70;Y++){const e=Math.min(X,Y,69-X,69-Y);DEP[X*70+Y]=2+Math.min(16,Math.floor(e/2.1))+(h3(X,Y,7)<.3?1:0)}
-const dep=(X,Y)=>X>69||Y>69?0:DEP[X*70+Y];
-function buildStatic(){const t=ST;t.c.fill(0);t.d.fill(-1e9);const o=[];
- for(let X=0;X<70;X++)for(let Y=0;Y<70;Y++){const tx=X/V|0,ty=Y/V|0,r=h3(X,Y,1);let col;
+ const[bx,by]=baseCam();panX=cx/S-wx-bx;panY=cy/S-wy-by;clampPan()}
+function buildStatic(){const t=ST;t.c.fill(0);t.d.fill(-1e9);t.id.fill(0);const o=[];
+ for(let X=0;X<WV;X++)for(let Y=0;Y<WV;Y++){const tx=X/V|0,ty=Y/V|0,r=h3(X,Y,1);let col;
   if(FARM(tx,ty)){col=((tx+ty)&1)?0x84c66a:0x79bc60;if(r<.1)col=0x8fd174;else if(r<.16)col=0x70b357}else col=r<.3?0x96d679:r<.6?0x8acd6f:r<.66?0x7fc366:0x90d374;
-  v(o,X,Y,0,col);const D=dep(X,Y);
-  for(let z=1;z<=D;z++){if(!(z===D||X===69||Y===69||dep(X+1,Y)<z||dep(X,Y+1)<z))continue;const q=h3(X,Y,z+20);v(o,X,Y,-z,z===1?0x9a6b45:q<.05?0x8d8a96:q<.08?0x5a8fd0:z%3===0?0x6a4630:0x7a5236)}}
- for(let tx=0;tx<7;tx++)for(let ty=0;ty<7;ty++){const bx=tx*V,by=ty*V;
-  if(!FARM(tx,ty)){const k=RING[tx+','+ty];if(k&&RMOD[k])RMOD[k](o,bx,by,night>.4);else for(let i=0;i<5;i++)v(o,bx+Math.floor(h3(bx,by,i)*10),by+Math.floor(h3(by,bx,i)*10),1,0x6aae55);continue}
-  const t=G.tiles[tx+','+ty];
-  if(t.k==='wild'){for(let i=0;i<9;i++){const x=Math.floor(h3(bx,by,i+3)*10),y=Math.floor(h3(by,bx,i+5)*10);v(o,bx+x,by+y,1,i===0?0xffffff:i===1?0xffd34d:0x6aae55)}}
-  else if(t.k==='deco')DMOD[t.id](o,bx,by,night>.4);
-  else{const sp=t.sp&&SPM[t.sp],soil=sp&&sp.soil;
+  CUR=tid(tx,ty);vox(t,X,Y,0,col,0);const D=dep(X,Y);CUR=0;
+  for(let z=1;z<=D;z++){if(!(z===D||X===WV-1||Y===WV-1||dep(X+1,Y)<z||dep(X,Y+1)<z))continue;const q=h3(X,Y,z+20);vox(t,X,Y,-z,z===1?0x9a6b45:q<.05?0x8d8a96:q<.08?0x5a8fd0:z%3===0?0x6a4630:0x7a5236,0)}}
+ for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const bx=tx*V,by=ty*V;o.length=0;CUR=tid(tx,ty);
+  if(!FARM(tx,ty)){const k=ringKind(tx,ty);if(RMOD[k])RMOD[k](o,bx,by,night>.4);drawList(t,o);continue}
+  const tl=G.tiles[tx+','+ty];
+  if(tl.k==='wild'){for(let i=0;i<9;i++){const x=Math.floor(h3(bx,by,i+3)*10),y=Math.floor(h3(by,bx,i+5)*10);v(o,bx+x,by+y,1,i===0?0xffffff:i===1?0xffd34d:0x6aae55)}}
+  else if(tl.k==='deco')DMOD[tl.id](o,bx,by,night>.4);
+  else if(tl.lab)labModel(o,bx,by,tl,night>.4);
+  else{const sp=tl.sp&&SPM[tl.sp],soil=sp&&sp.soil;
    for(let x=0;x<10;x++)for(let y=0;y<10;y++){const X=bx+x,Y=by+y;
     if(x===0||y===0||x===9||y===9){v(o,X,Y,1,0x8a5a36);v(o,X,Y,2,(x+y)%3===0?0xb57a46:0xa8713f);if((x===0||x===9)&&(y===0||y===9))v(o,X,Y,3,0x7d5030);continue}
-    let c;if(t.st==='empty')c=h3(X,Y,3)<.5?0x6b4a33:0x5e4030;
-    else if(soil){c=h3(X,Y,3)<.5?0x6b4a33:0x5a3e2b;if(t.st==='grow'&&h3(X,Y,5)<Math.min(1,t.p/.4)*.35)c=0xece6da}
-    else{c=h3(X,Y,3)<.5?0xe2c178:0xd6b268;const col=t.st==='grow'?Math.min(1,t.p/.4):1;if(h3(X,Y,5)<col)c=h3(X,Y,6)<.5?0xf7f4ec:0xece6da}
-    if(t.st==='contam'&&h3(X>>1,Y>>1,9)<.6)c=h3(X,Y,8)<.5?0x3f9a4a:0x2f7a3a;
-    v(o,X,Y,2,c)}}}
- drawList(t,o);staticDirty=false}
-function sig(){let s=(night>.4?'n':'d');for(let tx=1;tx<=5;tx++)for(let ty=1;ty<=5;ty++){const t=G.tiles[tx+','+ty];s+=t.k[0]+(t.k==='bed'?t.st[0]+(t.sp||'')+(t.st==='grow'?Math.floor(Math.min(1,t.p/.4)*8):''):t.k==='deco'?t.id:'')+'|'}return s}
+    let c;if(tl.st==='empty')c=h3(X,Y,3)<.5?0x6b4a33:0x5e4030;
+    else if(soil){c=h3(X,Y,3)<.5?0x6b4a33:0x5a3e2b;if(tl.st==='grow'&&h3(X,Y,5)<Math.min(1,tl.p/.4)*.35)c=0xece6da}
+    else{c=h3(X,Y,3)<.5?0xe2c178:0xd6b268;const col=tl.st==='grow'?Math.min(1,tl.p/.4):1;if(h3(X,Y,5)<col)c=h3(X,Y,6)<.5?0xf7f4ec:0xece6da}
+    if(tl.st==='contam'&&h3(X>>1,Y>>1,9)<.6)c=h3(X,Y,8)<.5?0x3f9a4a:0x2f7a3a;
+    v(o,X,Y,2,c)}}
+  drawList(t,o)}
+ CUR=0;staticDirty=false}
+function sig(){let s=(night>.4?'n':'d')+G.size;for(let tx=1;tx<=G.size;tx++)for(let ty=1;ty<=G.size;ty++){const t=G.tiles[tx+','+ty];s+=t.k[0]+(t.k==='bed'?(t.lab?'L':'')+t.st[0]+(t.sp||'')+(t.st==='grow'?Math.floor(Math.min(1,t.p/.4)*8):''):t.k==='deco'?t.id:'')+'|'}return s}
 
 /* ---------------- particles, critters ---------------- */
 let PT=[],crit=[],clouds=[],stars=[];
 function initSky(){clouds=[];for(let i=0;i<5;i++)clouds.push({x:Math.random()*500,y:20+Math.random()*160,w:30+Math.random()*40,s:1+Math.random()*2});stars=[];for(let i=0;i<110;i++)stars.push({x:Math.random(),y:Math.random()*.75,p:Math.random()*6})}
 function burst(k,col){const[tx,ty]=k.split(',').map(Number);for(let i=0;i<14;i++)PT.push({t:'v',x:tx*V+4.5,y:ty*V+4.5,z:6,vx:(Math.random()-.5)*12,vy:(Math.random()-.5)*12,vz:8+Math.random()*8,life:.8,c:col})}
-function syncCrit(){while(crit.length<G.up.help)crit.push({x:12+Math.random()*40,y:12+Math.random()*40,tg:null,wx:null,wy:null,w:0,ph:Math.random()*6,mv:0});crit.length=Math.min(crit.length,G.up.help)}
-function updCrit(dt){for(const c of crit){
- if(c.tg&&!(G.tiles[c.tg]&&G.tiles[c.tg].st==='ready'))c.tg=null;
- if(!c.tg){let best=null,bd=1e9;for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||t.st!=='ready'||crit.some(o=>o!==c&&o.tg===k))continue;const[tx,ty]=k.split(',').map(Number);const d=Math.hypot(tx*V+4-c.x,ty*V+4-c.y);if(d<bd){bd=d;best=k}}c.tg=best}
- let gx,gy;if(c.tg){const[tx,ty]=c.tg.split(',').map(Number);gx=tx*V+3.5;gy=ty*V+3.5}else{if(c.wx===null){c.wx=11+Math.random()*44;c.wy=11+Math.random()*44}gx=c.wx;gy=c.wy}
- const dx=gx-c.x,dy=gy-c.y,d=Math.hypot(dx,dy),spd=c.tg?12:4;
+function syncCrit(){while(crit.length<G.up.help)crit.push({x:12+Math.random()*30,y:12+Math.random()*30,tg:null,wx:null,wy:null,w:0,ph:Math.random()*6,mv:0});crit.length=Math.min(crit.length,G.up.help)}
+function needsHelper(t){return t.k==='bed'&&(t.st==='ready'||(t.st==='contam'&&R('a2')))}
+function updCrit(dt){const lo=V+1,hi=(G.size+1)*V-2;for(const c of crit){
+ if(c.tg&&!(G.tiles[c.tg]&&needsHelper(G.tiles[c.tg])))c.tg=null;
+ if(!c.tg){let best=null,bd=1e9;for(const k in G.tiles){const t=G.tiles[k];if(!needsHelper(t)||crit.some(o=>o!==c&&o.tg===k))continue;const[tx,ty]=k.split(',').map(Number);const d=Math.hypot(tx*V+4-c.x,ty*V+4-c.y);if(d<bd){bd=d;best=k}}c.tg=best}
+ let gx,gy;if(c.tg){const[tx,ty]=c.tg.split(',').map(Number);gx=tx*V+3.5;gy=ty*V+3.5}else{if(c.wx===null){c.wx=lo+Math.random()*(hi-lo);c.wy=lo+Math.random()*(hi-lo)}gx=c.wx;gy=c.wy}
+ const dx=gx-c.x,dy=gy-c.y,d=Math.hypot(dx,dy),spd=(c.tg?12:4)*(R('a1')?1.5:1);
  if(d>.4){const m=Math.min(d,spd*dt);c.x+=dx/d*m;c.y+=dy/d*m;c.ph+=dt*(c.tg?14:8);c.mv=1}
- else{c.mv=0;if(c.tg){const k=c.tg;c.tg=null;const sp=SPM[G.tiles[k].sp];const val=harvest(k);if(val){popFx(k,val,true);if(sp)burst(k,sp.cap)}}else{c.w-=dt;if(c.w<=0){c.wx=null;c.w=1+Math.random()*3}}}}}
+ else{c.mv=0;if(c.tg){const k=c.tg,t=G.tiles[k];c.tg=null;if(t.st==='contam'){autoClean(k)}else{const sp=SPM[t.sp];const val=harvest(k);if(val){popFx(k,val,true);if(sp)burst(k,sp.cap)}}}else{c.w-=dt;if(c.w<=0){c.wx=null;c.w=1+Math.random()*3}}}}}
 function drawCrit(t,c){const X=Math.round(c.x),Y=Math.round(c.y),tl=G.tiles[(X/V|0)+','+(Y/V|0)],inBed=tl&&tl.k==='bed'&&X%V>0&&X%V<8&&Y%V>0&&Y%V<8,base=inBed?BZ:1;
+ CUR=tl?tid(X/V|0,Y/V|0):0;
  const hop=c.mv?Math.round(Math.abs(Math.sin(c.ph))*3):0,o=[],cap=0xb48cff;
  for(let a=0;a<3;a++)for(let b=0;b<3;b++){if(a!==1&&b!==1&&(a+b)%4===0)continue;v(o,X+a,Y+b,base,0xf6ead2);v(o,X+a,Y+b,base+1,0xf6ead2)}
  disc(o,X+1,Y+1,base+2,2.3,(x,y,d)=>h3(x-X+7,y-Y+7,3)<.2?0xffffff:d>1.6?lighten(cap,.88):cap);disc(o,X+1,Y+1,base+3,1.5,(x,y)=>h3(x-X+3,y-Y+3,4)<.25?0xffffff:cap);v(o,X+1,Y+1,base+4,cap);
  drawList(t,o,-hop);
  const sx=Math.round(t.ox+(X-(Y+2))*2)-2,sy=Math.round(t.oy+X+Y+2-(base+1)*2)-2-hop,k=(X+Y+6)*1000+60;
- put(t,sx+2,sy+2,0xff3c2b45,k);put(t,sx+2,sy+3,0xff3c2b45,k);put(t,sx+6,sy+4,0xff3c2b45,k);put(t,sx+6,sy+5,0xff3c2b45,k);put(t,sx+3,sy+5,0xffb0a0ff,k);put(t,sx+7,sy+7,0xffb0a0ff,k)}
+ put(t,sx+2,sy+2,0xff3c2b45,k);put(t,sx+2,sy+3,0xff3c2b45,k);put(t,sx+6,sy+4,0xff3c2b45,k);put(t,sx+6,sy+5,0xff3c2b45,k);put(t,sx+3,sy+5,0xffb0a0ff,k);put(t,sx+7,sy+7,0xffb0a0ff,k);CUR=0}
 
 /* ---------------- game logic ---------------- */
 const EVQ=[];let quiet=0;const ev=(a,b)=>{if(!quiet)EVQ.push([a,b])};
-function addXp(x){G.xp+=x;while(G.xp>=need(G.lvl)&&G.lvl<99){G.xp-=need(G.lvl);G.lvl++;ev('lvl',G.lvl)}}
-function newOrder(){const un=SP.filter(s=>s.l<=G.lvl),sp=rnd(un),n=3+Math.floor(Math.random()*4)+Math.floor(G.lvl/4);G.ord={sp:sp.id,n,have:0,r:Math.round(sp.p*n*1.7),who:rnd(NAMES)}}
-function plant(k,id){const t=G.tiles[k],sp=SPM[id];if(!t||t.k!=='bed'||t.st!=='empty'||!sp||sp.l>G.lvl||G.coins<sp.c)return false;
- G.coins-=sp.c;Object.assign(t,{sp:id,st:'grow',p:0,fl:0,cz:Math.random()<contamP()?.1+Math.random()*.28:-1});G.lastSp=id;bump();return true}
-function harvest(k){const t=G.tiles[k];if(!t||t.k!=='bed'||t.st!=='ready')return 0;const sp=SPM[t.sp],val=sell(sp);
+function addXp(x){G.xp+=x;while(G.xp>=need(G.lvl)&&G.lvl<99){G.xp-=need(G.lvl);G.lvl++;G.sp++;ev('lvl',G.lvl)}}
+function newOrder(){const un=SP.filter(spUnlocked),sp=rnd(un),n=3+Math.floor(Math.random()*4)+Math.floor(G.lvl/5);return{sp:sp.id,n,have:0,r:Math.round(sp.p*n*1.7),who:rnd(NAMES)}}
+function fillOrders(){const want=R('b3')?2:1;while(G.ords.length<want)G.ords.push(newOrder());if(G.ords.length>want)G.ords.length=want}
+function plant(k,id){const t=G.tiles[k],sp=SPM[id];if(!t||t.k!=='bed'||t.st!=='empty'||!sp||!spUnlocked(sp)||(sp.lab&&!t.lab)||G.coins<spawnCost(sp))return false;
+ G.coins-=spawnCost(sp);Object.assign(t,{sp:id,st:'grow',p:0,fl:0,cz:Math.random()<contamP(t)?.1+Math.random()*.28:-1});G.lastSp=id;bump();return true}
+function harvest(k){const t=G.tiles[k];if(!t||t.k!=='bed'||t.st!=='ready')return 0;const sp=SPM[t.sp],val=sell(sp,t);
  G.coins+=val;G.stats.earned+=val;G.stats.harv++;G.stats.bySp[sp.id]=(G.stats.bySp[sp.id]||0)+1;addXp(sp.xp);
- if(G.ord&&G.ord.sp===sp.id){G.ord.have++;if(G.ord.have>=G.ord.n){const r=Math.round(G.ord.r*priceM());G.coins+=r;G.stats.earned+=r;G.stats.orders++;addXp(Math.round(sp.xp*G.ord.n*.5));ev('order',[G.ord.who,r]);newOrder()}}
- t.fl++;if(t.fl<3){t.st='grow';t.p=.6;t.cz=-1}else{const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last)}
+ for(let i=0;i<G.ords.length;i++){const o=G.ords[i];if(o.sp!==sp.id)continue;o.have++;if(o.have>=o.n){const r=Math.round(o.r*priceM()*orderM());G.coins+=r;G.stats.earned+=r;G.stats.orders++;addXp(Math.round(sp.xp*o.n*.5));ev('order',[o.who,r]);G.ords[i]=newOrder()}break}
+ t.fl++;if(t.fl<flushes()){t.st='grow';t.p=.6;t.cz=-1}else{const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last)}
  bump();return val}
-function grow(dt){const sm=speedM();for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||t.st!=='grow')continue;t.p+=dt*sm/SPM[t.sp].t;
- if(t.cz>=0&&t.p>=t.cz){t.st='contam';t.p=t.cz;G.stats.contam++;ev('contam',k)}else if(t.p>=1){t.p=1;t.st='ready'}}}
-function simulate(sec){quiet=1;let left=sec,bank=0;const step=sec>36000?10:2;while(left>0){const d=Math.min(step,left);left-=d;grow(d);
- if(G.up.help){bank=Math.min(bank+d*G.up.help/2.5,G.up.help*4);for(const k in G.tiles){if(bank<1)break;if(G.tiles[k].k==='bed'&&G.tiles[k].st==='ready'){harvest(k);bank--}}}}quiet=0;bump()}
+function cleanCost(t){return R('s2')?0:Math.round(2+SPM[t.sp].c/2)}
+function autoClean(k){const t=G.tiles[k];if(!t||t.st!=='contam')return;const c=cleanCost(t);if(G.coins<c)return;G.coins-=c;const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last);bump()}
+function grow(dt){for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||t.st!=='grow')continue;const sp=SPM[t.sp];t.p+=dt*growRate(t,sp);
+  if(t.cz>=0&&t.p>=t.cz){t.st='contam';t.p=t.cz;G.stats.contam++;ev('contam',k)}else if(t.p>=1){t.p=1;t.st='ready'}}
+ const c=G.res.cur;if(c){c.left-=dt;if(c.left<=0){G.res.done[c.id]=1;G.res.cur=null;fillOrders();ev('res',c.id);bump()}}}
+function simulate(sec){quiet=1;let left=sec,bank=0;const step=sec>36000?10:2,rate=G.up.help/2.5*(R('a3')?2:1)*(R('a1')?1.5:1);
+ while(left>0){const d=Math.min(step,left);left-=d;grow(d);
+  if(G.up.help){bank=Math.min(bank+d*rate,G.up.help*4);for(const k in G.tiles){if(bank<1)break;const t=G.tiles[k];if(t.k!=='bed')continue;if(t.st==='ready'){harvest(k);bank--}else if(t.st==='contam'&&R('a2')){autoClean(k);bank--}}}}quiet=0;bump()}
 let lastWall=Date.now();
-function catchUp(show){const raw=(Date.now()-lastWall)/1000,dt=clamp(raw,0,OFFCAP);lastWall=Date.now();if(dt<1)return;const c0=G.coins,h0=G.stats.harv;simulate(dt);if(dt<15)return;
- if(show&&G.opt.intro)setTimeout(()=>welcome(raw,G.coins-c0,G.stats.harv-h0,readyCount()),300)}
+function catchUp(show){const raw=(Date.now()-lastWall)/1000,dt=clamp(raw,0,OFFCAP);lastWall=Date.now();if(dt<1)return;const c0=G.coins,h0=G.stats.harv,l0=G.lvl;simulate(dt);if(dt<15)return;
+ if(show&&G.opt.intro)setTimeout(()=>welcome(raw,G.coins-c0,G.stats.harv-h0,readyCount(),G.lvl-l0),300)}
 const readyCount=()=>Object.values(G.tiles).filter(t=>t.k==='bed'&&t.st==='ready').length;
-function adopt(g){G=g;lastWall=G.savedAt;catchUp(true);syncCrit();staticDirty=true;resize();hud();closeSheet()}
+function adopt(g){G=g;lastWall=G.savedAt;setupWorld();catchUp(true);syncCrit();fillOrders();resize();hud();closeSheet()}
 
 /* ---------------- sound ---------------- */
 let AC=null;
@@ -414,112 +519,139 @@ const ICONS={
  lock:['..kkkk..','.k....k.','.k....k.','yyyyyyyy','yyykkyyy','yyykkyyy','yyyyyyyy','........'],
  zoom:['.kkk....','k...k...','k.w.k...','k...k...','.kkkk...','....kk..','.....kk.','......kk'],
  star:['...yy...','...yy...','yyyyyyyy','.yyyyyy.','..yyyy..','.yy..yy.','yy....yy','........'],
- home:['...kk...','..kwwk..','.kwwwwk.','kwwwwwwk','.wnwwbw.','.wnwwww.','.wnwwww.','........']
+ home:['...kk...','..kwwk..','.kwwwwk.','kwwwwwwk','.wnwwbw.','.wnwwww.','.wnwwww.','........'],
+ move:['...k....','..kkk...','...k....','k..k..k.','kkkkkkkk','k..k..k.','...k....','..kkk...']
 };
 function pix(name,cls){const rows=ICONS[name];let r='';rows.forEach((row,y)=>{for(let x=0;x<8;x++){const c=PAL[row[x]];if(c)r+='<rect x="'+x+'" y="'+y+'" width="1.04" height="1.04" fill="'+c+'"/>'}});return'<svg viewBox="0 0 8 8" class="ico'+(cls?' '+cls:'')+'" shape-rendering="crispEdges" aria-hidden="true">'+r+'</svg>'}
 
 /* ---------------- thumbnails ---------------- */
 const TH={};
-function thumbFrom(fn,soil){const W=52,H=60,t=T(W,H);t.ox=26;t.oy=30;const o=[];for(let x=0;x<10;x++)for(let y=0;y<10;y++){v(o,x,y,0,h3(x,y,1)<.5?0x8acd6f:0x96d679);v(o,x,y,-1,0x9a6b45)}
+function thumbFrom(fn){const W=52,H=60,t=T(W,H);t.ox=26;t.oy=30;const o=[];for(let x=0;x<10;x++)for(let y=0;y<10;y++){v(o,x,y,0,h3(x,y,1)<.5?0x8acd6f:0x96d679);v(o,x,y,-1,0x9a6b45)}
  fn(o);drawList(t,o);const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),im=g.createImageData(W,H),u=new Uint32Array(im.data.buffer);
  for(let i=0;i<u.length;i++){let p=t.c[i];if(!p){const x=i%W,y=i/W|0;if((x>0&&t.c[i-1])||(x<W-1&&t.c[i+1])||(y>0&&t.c[i-W])||(y<H-1&&t.c[i+W]))p=0xff3c2b45}u[i]=p}
  g.putImageData(im,0,0);try{return c.toDataURL()}catch(e){return''}}
-function makeThumbs(){for(const s of SP)TH[s.id]=thumbFrom(o=>{for(let x=1;x<9;x++)for(let y=1;y<9;y++){v(o,x,y,1,0x8a5a36);v(o,x,y,2,s.soil?(h3(x,y,1)<.5?0x6b4a33:0x5a3e2b):(h3(x,y,1)<.5?0xe2c178:0xd6b268))}MOD[s.m](o,0,0,s,1)});
- for(const d of DECO)TH['d_'+d.id]=thumbFrom(o=>DMOD[d.id](o,0,0,false))}
+function makeThumbs(){for(const s of SP)TH[s.id]=thumbFrom(o=>{for(let x=1;x<9;x++)for(let y=1;y<9;y++){v(o,x,y,1,0x8a5a36);v(o,x,y,2,s.soil?(h3(x,y,1)<.5?0x6b4a33:0x5a3e2b):s.lab?0xc98a4a:(h3(x,y,1)<.5?0xe2c178:0xd6b268))}MOD[s.m](o,0,0,s,1)});
+ for(const d of DECO)TH['d_'+d.id]=thumbFrom(o=>DMOD[d.id](o,0,0,false));
+ TH.labbay=thumbFrom(o=>{labModel(o,0,0,{sp:'cordy',st:'ready',p:1},false);MOD.cordy(o,0,0,SPM.cordy,1)})}
 
 /* ---------------- HUD & UI ---------------- */
 $('#icoCoin').innerHTML=pix('coin');$('#hSet').innerHTML=pix('gear');$('#zoom').innerHTML=pix('zoom');
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=pix(e.dataset.i));
-let toastT=0;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2400)}
+let toastT=0;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
+let moveFrom=null;
 function hud(){$('#coins').textContent=fmt(G.coins);$('#lvl').textContent=G.lvl;$('#xpb').style.width=clamp(G.xp/need(G.lvl)*100,0,100)+'%';
- $('#dotUp').classList.toggle('on',UP.some(u=>G.up[u.id]<u.max&&G.coins>=upCost(u)));
+ $('#dotUp').classList.toggle('on',UP.some(u=>(!u.req||R(u.req))&&G.up[u.id]<u.max&&G.coins>=upCost(u)));
+ $('#dotRs').classList.toggle('on',!G.res.cur&&G.sp>0&&RES.some(canResearch));
  const chip=$('#chip');let h='';
- if(!G.stats.harv){const anyPlanted=Object.values(G.tiles).some(t=>t.k==='bed'&&t.st!=='empty');h=pix('farm')+'<span>'+(anyPlanted?'Tap a sparkling bed to harvest':'Tap an empty bed to plant')+'</span>'}
- else if(G.ord){const s=SPM[G.ord.sp];h='<img alt="" src="'+TH[s.id]+'"><span>'+esc(G.ord.who)+': '+G.ord.have+'/'+G.ord.n+' '+esc(s.n)+'</span><i class="mini"><i style="width:'+Math.round(G.ord.have/G.ord.n*100)+'%"></i></i>'}
+ if(moveFrom)h=pix('move')+'<span>Tap a plot to move it there · tap here to cancel</span>';
+ else if(!G.stats.harv){const anyPlanted=Object.values(G.tiles).some(t=>t.k==='bed'&&t.st!=='empty');h=pix('farm')+'<span>'+(anyPlanted?'Tap a sparkling bed to harvest':'Tap an empty bed to plant')+'</span>'}
+ else if(G.ords[0]){const o=G.ords[0],s=SPM[o.sp];h='<img alt="" src="'+TH[s.id]+'"><span>'+esc(o.who)+': '+o.have+'/'+o.n+' '+esc(s.n)+'</span><i class="mini"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></i>'}
  if(chip.dataset.h!==h){chip.innerHTML=h;chip.dataset.h=h}chip.style.display=h?'flex':'none'}
 const sheet=$('#sheet'),scrim=$('#scrim');let sheetTick=null,ctxTile=null,curSheet='',confirmK='';
-function openSheet(id,title,html,tick){curSheet=id;$('#sTitle').textContent=title;$('#sBody').innerHTML=html;sheet.classList.add('open');scrim.classList.add('on');sheetTick=tick||null;confirmK=''}
-function closeSheet(){sheet.classList.remove('open');scrim.classList.remove('on');sheetTick=null;curSheet='';ctxTile=null;setTab('farm')}
+function openSheet(id,title,html,tick){const same=curSheet===id;curSheet=id;$('#sTitle').textContent=title;$('#sBody').innerHTML=html;if(!same)sheet.scrollTop=0;sheet.classList.add('open');scrim.classList.add('on');sheetTick=tick||null;confirmK=''}
+function closeSheet(){sheet.classList.remove('open');scrim.classList.remove('on');sheetTick=null;curSheet='';if(!moveFrom)ctxTile=null;setTab('farm')}
 function setTab(t){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
-function pips(l,max){let s='<span class="pips">';for(let i=0;i<max;i++)s+='<i class="'+(i<l?'on':'')+'"></i>';return s+'</span>'}
-function spCard(s){const lock=s.l>G.lvl;return'<div class="card'+(lock?' lock':'')+'"><button style="display:contents" data-a="'+(lock?'locked':'plant')+'" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'"><b>'+esc(s.n)+'</b><small>'+(lock?'Unlocks at level '+s.l+'<br>sells $'+fmt(sell(s)):'$'+fmt(s.c)+' spawn · '+fmtT(s.t/speedM())+'<br>sells $'+fmt(sell(s))+' ×3 flushes')+'</small></button>'+(lock?'<span class="lk">'+pix('lock')+'</span>':'')+'<button class="inf" data-a="spinfo" data-id="'+s.id+'" aria-label="About '+esc(s.n)+'">i</button></div>'}
-function pickerSheet(k){ctxTile=k;openSheet('pick','Plant a bed','<p class="note">You have $'+fmt(G.coins)+'. Each bed fruits three times, then it is spent. Rare mushrooms unlock as you level up.</p><div class="grid">'+SP.map(spCard).join('')+'</div>')}
+function pips(l,max){if(max>12)return'<span class="pips"><i class="on" style="width:'+Math.max(4,l/max*100)+'%;flex:none"></i></span>';let s='<span class="pips">';for(let i=0;i<max;i++)s+='<i class="'+(i<l?'on':'')+'"></i>';return s+'</span>'}
+function spLockText(s){if(s.l>G.lvl)return'Unlocks at level '+s.l;if(s.res&&!R(s.res))return'Needs '+RM[s.res].n+' research';return''}
+function spCard(s,t){const lk=spLockText(s),labOnly=s.lab&&!(t&&t.lab),lock=!!lk||labOnly;return'<div class="card'+(lock?' lock':'')+'"><button style="display:contents" data-a="'+(lock?'locked':'plant')+'" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'"><b>'+esc(s.n)+'</b><small>'+(lk?lk+'<br>sells $'+fmt(sell(s,t)):labOnly?'Lab bays only<br>sells $'+fmt(sell(s,{lab:1})):'$'+fmt(spawnCost(s))+' spawn · '+fmtT(s.t/speedM()/(t&&t.lab?labS():1))+'<br>sells $'+fmt(sell(s,t))+' ×'+flushes()+' flushes')+'</small></button>'+(lock?'<span class="lk">'+pix('lock')+'</span>':'')+'<button class="inf" data-a="spinfo" data-id="'+s.id+'" aria-label="About '+esc(s.n)+'">i</button></div>'}
+function pickerSheet(k){ctxTile=k;const t=G.tiles[k];openSheet('pick',t.lab?'Plant a lab bay':'Plant a bed','<p class="note">You have $'+fmt(G.coins)+'. Each '+(t.lab?'lab bay':'bed')+' fruits '+flushes()+' times, then it is spent. Rare mushrooms unlock as you level up and research.</p><div class="grid">'+SP.map(s=>spCard(s,t)).join('')+'</div>'+tileActions(k))}
+function tileActions(k){const t=G.tiles[k];let h='<h3>This plot</h3><button class="btn ghost wide" data-a="move">Move '+(t.k==='deco'?'it':t.lab?'this lab bay':'this bed')+'</button>';
+ if(t.k==='bed'&&!t.lab&&t.st==='empty'&&R('l1'))h+='<button class="btn ghost wide" data-a="tolab" '+(G.coins<labCost()?'disabled':'')+'>Convert to lab bay · $'+fmt(labCost())+'</button>';return h}
 const STAGE=(p,s)=>p<.4?['Colonizing','Mycelium is spreading through the '+(s&&s.soil?'soil around the oak roots.':'substrate.')]:p<.6?['Pinning','Tiny pins are forming.']:p<1?['Fruiting',s&&s.soil?'Truffles are swelling underground.':'Caps are growing. Almost there.']:['Ready','Ready to harvest!'];
 function bedSheet(k){ctxTile=k;const t=G.tiles[k];
  if(t.st==='empty')return pickerSheet(k);
- if(t.st==='contam'){const sp=SPM[t.sp],cost=Math.round(2+sp.c/2);openSheet('bed','Contaminated bed','<div class="big"><img alt="" src="'+TH[sp.id]+'"><div class="tx"><b>Green mold</b><small>'+esc(sp.n)+' bed</small></div></div><p class="note">Trichoderma got into this bed. It usually means the spawn or substrate was not fully sterilized, so upgrading the Pressure Cooker cuts the odds (now '+Math.round(contamP()*100)+'%).</p><button class="btn red wide" data-a="clean" '+(G.coins<cost?'disabled':'')+'>Clean and sterilize · $'+fmt(cost)+'</button>');return}
+ if(t.st==='contam'){const sp=SPM[t.sp],cost=cleanCost(t);openSheet('bed','Contaminated bed','<div class="big"><img alt="" src="'+TH[sp.id]+'"><div class="tx"><b>Green mold</b><small>'+esc(sp.n)+' bed</small></div></div><p class="note">Trichoderma got into this bed. It usually means the spawn or substrate was not fully sterilized. Pressure Cooker upgrades and Sterile research cut the odds (now '+Math.round(contamP()*1000)/10+'%). Lab bays never get contaminated.</p><button class="btn red wide" data-a="clean" '+(G.coins<cost?'disabled':'')+'>Clean and sterilize'+(cost?' · $'+fmt(cost):' (free)')+'</button>'+tileActions(k));return}
  const sp=SPM[t.sp];
- const body=()=>{const st=STAGE(t.p,sp),left=(1-t.p)*sp.t/speedM();return'<div class="big"><img alt="" src="'+TH[sp.id]+'"><div class="tx"><b>'+esc(sp.n)+'</b><small>'+st[0]+' · flush '+(t.fl+1)+' of 3</small></div></div><div class="prog"><i id="pb" style="width:'+Math.round(t.p*100)+'%"></i></div><p class="note" id="pt">'+st[1]+(t.st==='grow'?' About '+fmtT(left)+' left. It keeps growing while the game is closed.':'')+'</p><div class="kv"><div><small>Sells for</small><b>$'+fmt(sell(sp))+'</b></div><div><small>Contamination</small><b>'+(t.fl?'Safe':t.p>.45?'Safe now':'Watching')+'</b></div></div><p class="note">'+esc(sp.f)+'</p>'};
- openSheet('bed',sp.n,body()+'<button class="btn wide" data-a="mist">Mist the bed (+5% growth)</button><button class="btn ghost wide" data-a="compost">Compost this bed</button>',
-  ()=>{if(G.tiles[k]!==t||t.st!=='grow'){if(t.st==='ready')closeSheet();return}const pb=$('#pb'),pt=$('#pt');if(pb)pb.style.width=Math.round(t.p*100)+'%';if(pt){const st=STAGE(t.p,sp);pt.textContent=st[1]+' About '+fmtT((1-t.p)*sp.t/speedM())+' left. It keeps growing while the game is closed.'}})}
+ const left=()=>(1-t.p)/growRate(t,sp);
+ const body=()=>{const st=STAGE(t.p,sp);return'<div class="big"><img alt="" src="'+(t.lab?TH.labbay:TH[sp.id])+'"><div class="tx"><b>'+esc(sp.n)+(t.lab?' · lab bay':'')+'</b><small>'+st[0]+' · flush '+(t.fl+1)+' of '+flushes()+'</small></div></div><div class="prog"><i id="pb" style="width:'+Math.round(t.p*100)+'%"></i></div><p class="note" id="pt">'+st[1]+(t.st==='grow'?' About '+fmtT(left())+' left. It keeps growing while the game is closed.':'')+'</p><div class="kv"><div><small>Sells for</small><b>$'+fmt(sell(sp,t))+'</b></div><div><small>Contamination</small><b>'+(t.lab?'None in the lab':t.fl?'Safe':t.p>.45?'Safe now':'Watching')+'</b></div></div><p class="note">'+esc(sp.f)+'</p>'};
+ openSheet('bed',sp.n,body()+'<button class="btn wide" data-a="mist">Mist the bed (+3% growth)</button><button class="btn ghost wide" data-a="compost">Compost this bed</button>'+tileActions(k),
+  ()=>{if(G.tiles[k]!==t||t.st!=='grow'){if(t.st==='ready')closeSheet();return}const pb=$('#pb'),pt=$('#pt');if(pb)pb.style.width=Math.round(t.p*100)+'%';if(pt){const st=STAGE(t.p,sp);pt.textContent=st[1]+' About '+fmtT(left())+' left. It keeps growing while the game is closed.'}})}
 function wildSheet(k){ctxTile=k;const c=bedCost(),own=DECO.filter(d=>G.deco[d.id]);
- openSheet('wild','Wild plot','<p class="note">Clover and a few weeds. Clear it to build a raised grow bed, or place decor here to make the farm more charming (charm raises prices).</p><button class="btn wide" data-a="build" '+(G.coins<c?'disabled':'')+'>Build grow bed · $'+fmt(c)+'</button>'+(own.length?'<h3>Place decor</h3>'+own.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100)+'% charm · you own '+G.deco[d.id]+'</small></div><button class="btn" data-a="place" data-id="'+d.id+'">Place</button></div>').join(''):'<p class="note">Decor you buy at the Market shows up here.</p>'))}
-function decoSheet(k){ctxTile=k;const d=DM[G.tiles[k].id];openSheet('deco',d.n,'<div class="big"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100)+'% charm on every sale</small></div></div><p class="note">'+esc(d.d)+'</p><button class="btn ghost wide" data-a="pickup">Pick up (keeps it in your inventory)</button>')}
-function spInfo(id){const s=SPM[id];openSheet('spinfo',s.n,'<div class="big"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(s.n)+'</b><small>'+(s.l>G.lvl?'Unlocks at level '+s.l:'Unlocked')+'</small></div></div><div class="kv"><div><small>Spawn cost</small><b>$'+fmt(s.c)+'</b></div><div><small>Grow time</small><b>'+fmtT(s.t/speedM())+'</b></div><div><small>Sells for</small><b>$'+fmt(sell(s))+'</b></div><div><small>XP per harvest</small><b>'+s.xp+'</b></div><div><small>Unlock level</small><b>'+s.l+'</b></div><div><small>Harvested</small><b>'+fmt(G.stats.bySp[s.id]||0)+'</b></div></div><p class="note">'+esc(s.f)+'</p>'+(ctxTile&&G.tiles[ctxTile]&&G.tiles[ctxTile].st==='empty'?'<button class="btn ghost wide" data-a="back">Back to planting</button>':''))}
-function upSheet(){const html=()=>UP.map(u=>{const l=G.up[u.id],mx=l>=u.max,c=upCost(u);return'<div class="row">'+pix(u.i)+'<div class="tx"><b>'+esc(u.n)+'</b><small>'+esc(u.d)+'</small><small><b style="display:inline;font-size:13px">'+esc(u.fx(l))+'</b></small>'+(u.max>1?pips(l,u.max):'')+'</div><button class="btn" data-a="upg" data-id="'+u.id+'" '+(mx||G.coins<c?'disabled':'')+'>'+(mx?'Max':'$'+fmt(c))+'</button></div>'}).join('');
- let last='';openSheet('up','Upgrades','<p class="note">Your shed of gear. Upgrades apply instantly to every bed.</p><div id="ul">'+html()+'</div>',()=>{const s=UP.map(u=>G.coins>=upCost(u)?1:0).join('')+JSON.stringify(G.up);if(s!==last){last=s;const e=$('#ul');if(e)e.innerHTML=html()}});setTab('up')}
-function mkSheet(){const html=()=>{const o=G.ord,s=o&&SPM[o.sp];return(o?'<h3>Current order</h3><div class="row"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(o.who)+'</b><small>Wants '+o.n+' harvests of '+esc(s.n)+' · '+o.have+' done</small><div class="prog"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></div><small>Reward $'+fmt(Math.round(o.r*priceM()))+' plus bonus XP</small></div></div><button class="btn ghost wide" data-a="skip">Skip this order</button>':'')+
- '<h3>Decor shop</h3>'+DECO.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>'+esc(d.d)+'</small><small>+'+Math.round(d.ch*100)+'% charm'+(G.deco[d.id]?' · '+G.deco[d.id]+' in inventory':'')+'</small></div><button class="btn" data-a="buydeco" data-id="'+d.id+'" '+(G.coins<d.c?'disabled':'')+'>$'+fmt(d.c)+'</button></div>').join('')+
- '<h3>Today’s prices</h3>'+SP.map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(s.l>G.lvl?'Level '+s.l+' · ':'')+'$'+fmt(sell(s))+' each</i></button>').join('')};
- let last='';openSheet('mk','Market','<p class="note">Fill orders for big bonuses. Decor adds charm, and charm raises every price.</p><div id="ml">'+html()+'</div>',()=>{const s=G.coins+'|'+JSON.stringify(G.ord)+JSON.stringify(G.deco);if(s!==last){last=s;const e=$('#ml');if(e)e.innerHTML=html()}});setTab('mk')}
-function stSheet(){const s=G.stats,beds=bedCount();openSheet('st','Farm stats','<div class="kv"><div><small>Level</small><b>'+G.lvl+'</b></div><div><small>Coins earned</small><b>$'+fmt(s.earned)+'</b></div><div><small>Harvests</small><b>'+fmt(s.harv)+'</b></div><div><small>Orders filled</small><b>'+fmt(s.orders)+'</b></div><div><small>Grow beds</small><b>'+beds+' of 25</b></div><div><small>Contaminations</small><b>'+fmt(s.contam)+'</b></div><div><small>Charm bonus</small><b>+'+Math.round(charm()*100)+'%</b></div><div><small>Play time</small><b>'+fmtT(s.play)+'</b></div></div><h3>Harvested by species</h3>'+SP.map(x=>'<button class="toggle" data-a="spinfo" data-id="'+x.id+'"><span>'+esc(x.n)+'</span><i>'+(x.l>G.lvl?'Level '+x.l:fmt(s.bySp[x.id]||0))+'</i></button>').join('')+'<p class="note">Farm started '+new Date(G.created).toLocaleDateString()+' · version '+APP_VER+'.</p>');setTab('st')}
-function coinSheet(){let rate=0;for(const k in G.tiles){const t=G.tiles[k];if(t.k==='bed'&&(t.st==='grow'||t.st==='ready')){const s=SPM[t.sp];rate+=sell(s)/(s.t*.4/speedM())}}
- openSheet('coin','Coins','<div class="big">'+pix('coin')+'<div class="tx"><b>$'+fmt(G.coins)+'</b><small>About $'+fmt(rate*60)+' a minute from your current beds</small></div></div><div class="kv"><div><small>Yield</small><b>×'+yieldM().toFixed(2)+'</b></div><div><small>Price</small><b>×'+priceM().toFixed(2)+'</b></div><div><small>Speed</small><b>×'+speedM().toFixed(2)+'</b></div><div><small>Contamination</small><b>'+Math.round(contamP()*100)+'%</b></div></div><p class="note">Coins come from harvests and orders. There are no real-money purchases in this game.</p>')}
-function lvlSheet(){const nx=SP.find(s=>s.l>G.lvl);openSheet('lvl','Level '+G.lvl,'<div class="prog"><i style="width:'+Math.round(G.xp/need(G.lvl)*100)+'%"></i></div><p class="note">'+fmt(G.xp)+' of '+fmt(need(G.lvl))+' XP to level '+(G.lvl+1)+'. Every harvest gives XP, and orders give a bonus.</p>'+(nx?'<div class="row"><img alt="" src="'+TH[nx.id]+'"><div class="tx"><b>Next unlock: '+esc(nx.n)+'</b><small>At level '+nx.l+'</small></div></div>':'<p class="note">Every species is unlocked. Keep going for bigger orders.</p>')+'<h3>Unlock path</h3>'+SP.filter(s=>s.l>1).map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(s.l<=G.lvl?'Unlocked':'Level '+s.l)+'</i></button>').join(''))}
+ openSheet('wild','Wild plot','<p class="note">Clover and a few weeds. Clear it to build a raised grow bed'+(R('l1')?' or an indoor lab bay':'')+', or place decor here (charm raises prices).</p><button class="btn wide" data-a="build" '+(G.coins<c?'disabled':'')+'>Build grow bed · $'+fmt(c)+'</button>'+(R('l1')?'<button class="btn wide" data-a="buildlab" '+(G.coins<labCost()+c?'disabled':'')+'>Build lab bay · $'+fmt(labCost()+c)+'</button>':'')+(own.length?'<h3>Place decor</h3>'+own.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100)+'% charm · you own '+G.deco[d.id]+'</small></div><button class="btn" data-a="place" data-id="'+d.id+'">Place</button></div>').join(''):'<p class="note">Decor you buy at the Market shows up here.</p>'))}
+function decoSheet(k){ctxTile=k;const d=DM[G.tiles[k].id];openSheet('deco',d.n,'<div class="big"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100*(R('e5')?2:1))+'% charm on every sale</small></div></div><p class="note">'+esc(d.d)+'</p><button class="btn ghost wide" data-a="pickup">Pick up (keeps it in your inventory)</button>'+tileActions(k))}
+function spInfo(id){const s=SPM[id],lk=spLockText(s);openSheet('spinfo',s.n,'<div class="big"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(s.n)+'</b><small>'+(lk||'Unlocked')+(s.lab?' · lab bays only':'')+'</small></div></div><div class="kv"><div><small>Spawn cost</small><b>$'+fmt(spawnCost(s))+'</b></div><div><small>Grow time</small><b>'+fmtT(s.t/speedM())+'</b></div><div><small>Sells for</small><b>$'+fmt(sell(s))+'</b></div><div><small>XP per harvest</small><b>'+s.xp+'</b></div><div><small>Unlock level</small><b>'+s.l+'</b></div><div><small>Harvested</small><b>'+fmt(G.stats.bySp[s.id]||0)+'</b></div></div><p class="note">'+esc(s.f)+'</p>'+(ctxTile&&G.tiles[ctxTile]&&G.tiles[ctxTile].st==='empty'?'<button class="btn ghost wide" data-a="back">Back to planting</button>':''))}
+function upSheet(){const html=()=>{const nr=nextSizeRes[G.size],can=nr&&R(nr),ec=expandCost();
+  const h='<div class="row">'+pix('home')+'<div class="tx"><b>Island · '+G.size+'×'+G.size+' plots</b><small>'+(G.size>=9?'Your island is as big as it gets.':can?'Adds a new row and column of plots. Trees move outward.':'Research '+RM[nr].n+' to expand to '+(G.size+1)+'×'+(G.size+1)+'.')+'</small></div>'+(G.size<9?'<button class="btn" data-a="expand" '+(!can||G.coins<ec?'disabled':'')+'>$'+fmt(ec)+'</button>':'')+'</div>';
+  return h+UP.map(u=>{const lockd=u.req&&!R(u.req),l=G.up[u.id],mx=l>=u.max,c=upCost(u);return'<div class="row'+(lockd?' lock':'')+'">'+pix(u.i)+'<div class="tx"><b>'+esc(u.n)+'</b><small>'+esc(u.d)+'</small><small><b style="display:inline;font-size:13px">'+(lockd?'Needs '+esc(RM[u.req].n)+' research':'Level '+l+' of '+u.max)+'</b></small>'+(lockd?'':pips(l,u.max))+'</div><button class="btn" data-a="upg" data-id="'+u.id+'" '+(lockd||mx||G.coins<c?'disabled':'')+'>'+(mx?'Max':lockd?'Locked':'$'+fmt(c))+'</button></div>'}).join('')};
+ let last='';openSheet('up','Upgrades','<p class="note">Your shed of gear. Upgrades apply instantly to every bed.</p><div id="ul">'+html()+'</div>',()=>{const s=UP.map(u=>G.coins>=upCost(u)?1:0).join('')+JSON.stringify(G.up)+G.size+Object.keys(G.res.done).length+(G.coins>=expandCost());if(s!==last){last=s;const e=$('#ul');if(e)e.innerHTML=html()}});setTab('up')}
+function canResearch(r){return!R(r.id)&&r.L<=G.lvl&&r.req.every(R)}
+function rsSheet(){const html=()=>{const c=G.res.cur;let h='<div class="kv"><div><small>Skill points</small><b>'+G.sp+'</b></div><div><small>Researched</small><b>'+Object.keys(G.res.done).length+' of '+RES.length+'</b></div></div><p class="note">You earn a skill point every level. Research costs a point plus coins and takes time, and it keeps going while the game is closed. One project at a time.</p>';
+  if(c){const r=RM[c.id];h+='<div class="row">'+pix('lab')+'<div class="tx"><b>Researching: '+esc(r.n)+'</b><small>'+esc(r.d)+'</small><div class="prog"><i id="rpb" style="width:'+Math.round((1-c.left/r.time)*100)+'%"></i></div><small id="rpt">'+fmtT(c.left)+' left</small></div></div>'}
+  for(const[b,name,ic]of RB){h+='<h3 class="br">'+pix(ic)+' '+esc(name)+'</h3>';for(const r of RES.filter(x=>x.b===b)){const done=R(r.id),ok=canResearch(r),cur=c&&c.id===r.id;
+   const why=done?'Done':cur?'In progress':r.L>G.lvl?'Needs level '+r.L:!r.req.every(R)?'Needs '+r.req.filter(x=>!R(x)).map(x=>RM[x].n).join(' and '):'';
+   h+='<div class="row node'+(done?' done':!ok&&!cur?' lock':'')+'"><div class="tx"><b>'+esc(r.n)+'</b><small>'+esc(r.d)+'</small><small>'+(why?'<b style="display:inline;font-size:13px">'+why+'</b>':'1 point · $'+fmt(r.coins)+' · '+fmtT(r.time))+'</small></div>'+(done||cur?'':'<button class="btn" data-a="research" data-id="'+r.id+'" '+(!ok||c||G.sp<1||G.coins<r.coins?'disabled':'')+'>Start</button>')+'</div>'}}return h};
+ let last='';openSheet('rs','Research','<div id="rl">'+html()+'</div>',()=>{const c=G.res.cur,s=G.sp+'|'+(c&&c.id)+'|'+Object.keys(G.res.done).length+'|'+G.lvl+'|'+RES.map(r=>G.coins>=r.coins?1:0).join('');if(s!==last){last=s;const e=$('#rl');if(e)e.innerHTML=html()}else if(c){const r=RM[c.id],pb=$('#rpb'),pt=$('#rpt');if(pb)pb.style.width=Math.round((1-c.left/r.time)*100)+'%';if(pt)pt.textContent=fmtT(c.left)+' left'}});setTab('rs')}
+function mkSheet(){const html=()=>G.ords.map(o=>{const s=SPM[o.sp];return'<h3>Order</h3><div class="row"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(o.who)+'</b><small>Wants '+o.n+' harvests of '+esc(s.n)+' · '+o.have+' done</small><div class="prog"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></div><small>Reward $'+fmt(Math.round(o.r*priceM()*orderM()))+' plus bonus XP</small></div></div>'}).join('')+'<button class="btn ghost wide" data-a="skip">Skip '+(G.ords.length>1?'the first order':'this order')+'</button>'+
+ '<h3>Decor shop</h3>'+DECO.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>'+esc(d.d)+'</small><small>+'+Math.round(d.ch*100*(R('e5')?2:1))+'% charm'+(G.deco[d.id]?' · '+G.deco[d.id]+' in inventory':'')+'</small></div><button class="btn" data-a="buydeco" data-id="'+d.id+'" '+(G.coins<d.c?'disabled':'')+'>$'+fmt(d.c)+'</button></div>').join('')+
+ '<h3>Today’s prices</h3>'+SP.map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(spUnlocked(s)?'':'Level '+s.l+' · ')+'$'+fmt(sell(s))+' each</i></button>').join('');
+ let last='';openSheet('mk','Market','<p class="note">Fill orders for big bonuses. Decor adds charm, and charm raises every price.</p><div id="ml">'+html()+'</div>',()=>{const s=G.coins+'|'+JSON.stringify(G.ords)+JSON.stringify(G.deco);if(s!==last){last=s;const e=$('#ml');if(e)e.innerHTML=html()}});setTab('mk')}
+function stSheet(){const s=G.stats;openSheet('st','Farm stats','<div class="kv"><div><small>Level</small><b>'+G.lvl+'</b></div><div><small>Coins earned</small><b>$'+fmt(s.earned)+'</b></div><div><small>Harvests</small><b>'+fmt(s.harv)+'</b></div><div><small>Orders filled</small><b>'+fmt(s.orders)+'</b></div><div><small>Grow beds</small><b>'+bedCount()+' of '+G.size*G.size+'</b></div><div><small>Lab bays</small><b>'+labCount()+'</b></div><div><small>Research</small><b>'+Object.keys(G.res.done).length+' of '+RES.length+'</b></div><div><small>Contaminations</small><b>'+fmt(s.contam)+'</b></div><div><small>Charm bonus</small><b>+'+Math.round(charm()*100)+'%</b></div><div><small>Play time</small><b>'+fmtT(s.play)+'</b></div></div><h3>Harvested by species</h3>'+SP.map(x=>'<button class="toggle" data-a="spinfo" data-id="'+x.id+'"><span>'+esc(x.n)+'</span><i>'+(spUnlocked(x)?fmt(s.bySp[x.id]||0):'Locked')+'</i></button>').join('')+'<button class="btn ghost wide" data-a="whatsnew">What’s new in '+APP_VER+'</button><p class="note">Farm started '+new Date(G.created).toLocaleDateString()+' · version '+APP_VER+'.</p>');setTab('st')}
+function coinSheet(){let rate=0;for(const k in G.tiles){const t=G.tiles[k];if(t.k==='bed'&&(t.st==='grow'||t.st==='ready')){const s=SPM[t.sp];rate+=sell(s,t)*growRate({lab:t.lab,p:.7},s)/.4}}
+ openSheet('coin','Coins','<div class="big">'+pix('coin')+'<div class="tx"><b>$'+fmt(G.coins)+'</b><small>About $'+fmt(rate*3600)+' an hour from your current beds</small></div></div><div class="kv"><div><small>Yield</small><b>×'+yieldM().toFixed(2)+'</b></div><div><small>Price</small><b>×'+priceM().toFixed(2)+'</b></div><div><small>Speed</small><b>×'+speedM().toFixed(2)+'</b></div><div><small>Contamination</small><b>'+Math.round(contamP()*1000)/10+'%</b></div></div><p class="note">Coins come from harvests and orders. There are no real-money purchases in this game.</p>')}
+function lvlSheet(){const nx=SP.find(s=>s.l>G.lvl);openSheet('lvl','Level '+G.lvl,'<div class="prog"><i style="width:'+Math.round(G.xp/need(G.lvl)*100)+'%"></i></div><p class="note">'+fmt(G.xp)+' of '+fmt(need(G.lvl))+' XP to level '+(G.lvl+1)+'. Every level gives a skill point for Research. You have '+G.sp+'.</p>'+(nx?'<div class="row"><img alt="" src="'+TH[nx.id]+'"><div class="tx"><b>Next mushroom: '+esc(nx.n)+'</b><small>At level '+nx.l+'</small></div></div>':'')+'<h3>Unlock path</h3>'+SP.filter(s=>s.l>1).map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(spUnlocked(s)?'Unlocked':spLockText(s))+'</i></button>').join(''))}
 function ringSheet(kind){if(kind==='shed')return upSheet();if(kind==='stall')return mkSheet();const r=RINFO[kind]||RINFO.grass;openSheet('ring',r[0],'<p class="note">'+esc(r[1])+'</p>')}
-function welcome(dt,earned,h,ready){openSheet('wb','Welcome back','<div class="big">'+pix('help')+'<div class="tx"><b>You were away '+fmtT(dt)+'</b><small>'+(h?'Your shroomlings harvested '+h+' times':'Your beds kept growing')+(ready?' · '+ready+' bed'+(ready===1?' is':'s are')+' ready now':'')+'</small></div></div>'+(earned?'<div class="kv"><div><small>Earned while away</small><b>$'+fmt(earned)+'</b></div></div>':'<p class="note">Hire a Shroomling Helper in Upgrades to harvest while you are gone.</p>')+(dt>OFFCAP?'<p class="note">Growth while closed counts up to 3 days.</p>':'')+'<button class="btn wide" data-a="close">Back to the farm</button>')}
+function welcome(dt,earned,h,ready,lv){openSheet('wb','Welcome back','<div class="big">'+pix('help')+'<div class="tx"><b>You were away '+fmtT(dt)+'</b><small>'+(h?'Your shroomlings harvested '+h+' times':'Your beds kept growing')+(ready?' · '+ready+' bed'+(ready===1?' is':'s are')+' ready now':'')+'</small></div></div>'+(earned||lv?'<div class="kv">'+(earned?'<div><small>Earned while away</small><b>$'+fmt(earned)+'</b></div>':'')+(lv?'<div><small>Levels gained</small><b>+'+lv+'</b></div>':'')+'</div>':'<p class="note">Hire a Shroomling Helper in Upgrades to harvest while you are gone.</p>')+(dt>OFFCAP?'<p class="note">Growth while closed counts up to 3 days.</p>':'')+'<button class="btn wide" data-a="close">Back to the farm</button>')}
 const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const HAS_SW=!!document.querySelector('link[rel=manifest]');
-function introSheet(){openSheet('intro','Welcome to Shroomstead','<div class="big"><img alt="" src="'+TH.pearl+'"><div class="tx"><b>Your own floating mushroom farm</b><small>Start with three beds, four oysters and $25</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>Tap an empty bed</b><small>Pick a mushroom and pay for the spawn. Pinch or use the magnifier to zoom.</small></div></div><div class="row">'+pix('star')+'<div class="tx"><b>Tap sparkling beds</b><small>Harvest to earn coins and XP. Rare species, up to truffles, unlock as you level.</small></div></div><div class="row">'+pix('up')+'<div class="tx"><b>Tap the shed or the stall</b><small>The shed has upgrades. The stall has orders and decor.</small></div></div><div class="row">'+pix('gear')+'<div class="tx"><b>Your save is protected</b><small>Saved on this device with rolling backups'+(IN_CLAUDE?', plus a private cloud copy only you can read':', plus a backup file you can keep in Files')+'.</small></div></div>'+(HAS_SW&&!STANDALONE?'<div class="row">'+pix('home')+'<div class="tx"><b>Put it on your Home Screen</b><small>In Safari tap Share, then Add to Home Screen. Then it opens like an app and works offline.</small></div></div>':'')+'<button class="btn wide" data-a="close">Start farming</button>');G.opt.intro=1;bump()}
-function setSheet(){const bk=getBackups(),cs={ok:'Private cloud copy saved '+(cloud.last?ago(cloud.last):'this session'),connecting:'Connecting to your private cloud save…',off:IN_CLAUDE?'Cloud save is not available in this view':'Cloud save is only in the Claude version. Keep a backup file instead',err:'Cloud save had a problem; your device save is fine',full:'Cloud storage is full'}[cloud.st];
+function newsSheet(){const c=CHANGELOG[0];openSheet('news','What’s new in '+c.v,'<div class="big"><img alt="" src="'+TH.labbay+'"><div class="tx"><b>Shroomstead '+c.v+'</b><small>Your farm and progress carried over.</small></div></div>'+c.items.map(x=>'<div class="row">'+pix('star')+'<div class="tx"><small style="color:var(--ink);font-size:15px">'+esc(x)+'</small></div></div>').join('')+'<button class="btn wide" data-a="close">Back to the farm</button>');G.seenVer=APP_VER;bump();saveLocal()}
+function introSheet(){openSheet('intro','Welcome to Shroomstead','<div class="big"><img alt="" src="'+TH.pearl+'"><div class="tx"><b>Your own floating mushroom farm</b><small>Start with three beds, two oysters and $25</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>Tap an empty bed</b><small>Pick a mushroom and pay for the spawn. Pinch or use the magnifier to zoom.</small></div></div><div class="row">'+pix('star')+'<div class="tx"><b>Tap sparkling beds</b><small>Harvest for coins and XP. Mushrooms keep growing while the game is closed.</small></div></div><div class="row">'+pix('lab')+'<div class="tx"><b>Research and upgrade</b><small>Each level gives a skill point for Research. The shed has upgrades, the stall has orders and decor.</small></div></div><div class="row">'+pix('gear')+'<div class="tx"><b>Your save is protected</b><small>Saved on this device with rolling backups'+(IN_CLAUDE?', plus a private cloud copy only you can read':', plus a backup file you can keep in Files')+'.</small></div></div>'+(HAS_SW&&!STANDALONE?'<div class="row">'+pix('home')+'<div class="tx"><b>Put it on your Home Screen</b><small>In Safari tap Share, then Add to Home Screen.</small></div></div>':'')+'<button class="btn wide" data-a="close">Start farming</button>');G.opt.intro=1;G.seenVer=APP_VER;bump()}
+function setSheet(){const bk=getBackups(),cs={ok:'Private cloud copy saved '+(cloud.last?ago(cloud.last):'this session'),connecting:'Connecting to your private cloud save…',off:IN_CLAUDE?'Cloud save is not available in this view':'This farm lives only on this device. Keep a backup file too',err:'Cloud save had a problem; your device save is fine',full:'Cloud storage is full'}[cloud.st];
  const tod=['Follows your clock','Always day','Always night'][G.opt.tod],canFile=!IN_CLAUDE;
- openSheet('set','Settings and backups','<button class="toggle" data-a="snd"><span>Sound</span><i>'+(G.opt.snd?'On':'Off')+'</i></button><button class="toggle" data-a="tod"><span>Time of day</span><i>'+tod+'</i></button><button class="toggle" data-a="zoom"><span>Zoom</span><i>'+['Whole island','Closer','Closer still','Very close','Closest'][zl]+'</i></button>'+
+ openSheet('set','Settings','<button class="toggle" data-a="snd"><span>Sound</span><i>'+(G.opt.snd?'On':'Off')+'</i></button><button class="toggle" data-a="tod"><span>Time of day</span><i>'+tod+'</i></button><button class="toggle" data-a="zoom"><span>Zoom</span><i>'+['Whole island','Closer','Closer still','Very close','Closest','Max'][zl]+'</i></button>'+
  (HAS_SW?'<button class="toggle" data-a="hs"><span>Home Screen app</span><i>'+(STANDALONE?'Installed · works offline':'How to install')+'</i></button>':'')+
+ '<button class="toggle" data-a="whatsnew"><span>What’s new</span><i>Version '+APP_VER+'</i></button>'+
  '<h3>Save protection</h3><div class="kv"><div><small>This device</small><b>'+(lsOK?'Saved':'Unavailable')+'</b></div><div><small>'+(IN_CLAUDE?'Cloud':'Backups')+'</small><b>'+(IN_CLAUDE?(cloud.st==='ok'?'Synced':cloud.st==='connecting'?'…':'Off'):bk.length)+'</b></div></div><p class="note">'+cs+'.</p>'+(IN_CLAUDE?'<button class="btn ghost wide" data-a="sync" '+(cloud.ref?'':'disabled')+'>Sync now</button>':'')+
  (canFile?'<button class="btn wide" data-a="file">Save a backup file</button><label class="btn ghost wide" style="display:grid;place-items:center">Restore from a backup file<input type="file" id="fileIn" accept=".txt,.json,text/plain" hidden></label>':'')+
- '<h3>Backups</h3>'+(bk.length?bk.map((b,i)=>'<div class="row"><div class="tx"><b>'+ago(b.t)+'</b><small>'+esc(b.why)+' · level '+(b.lvl|0)+' · $'+fmt(b.coins||0)+'</small></div><button class="btn ghost" data-a="restore" data-id="'+i+'">Restore</button></div>').join(''):'<p class="note">Backups are taken every few minutes and before any restore or import.</p>')+
+ '<h3>Backups</h3>'+(bk.length?bk.map((b,i)=>'<div class="row"><div class="tx"><b>'+ago(b.t)+'</b><small>'+esc(b.why)+' · level '+(b.lvl|0)+' · $'+fmt(b.coins||0)+'</small></div><button class="btn ghost" data-a="restore" data-id="'+i+'">Restore</button></div>').join(''):'<p class="note">Backups are taken every few minutes, before every update, and before any restore, import or reset.</p>')+
  '<h3>Move your farm</h3><p class="note">Copy this save code into Notes, then paste it into the other copy of the game. It is checksummed, so a damaged code is rejected.</p><textarea id="exp" readonly></textarea><button class="btn ghost wide" data-a="copy">Copy save code</button><textarea id="imp" placeholder="Paste a save code here"></textarea><button class="btn ghost wide" data-a="import">Import save code</button>'+
- '<h3>Privacy</h3><p class="note">No ads, trackers, accounts or purchases. '+(IN_CLAUDE?'The only network use is saving to your private cloud slot in Claude, which other viewers cannot read.':'The game only loads its own files; your farm never leaves this device unless you save a backup file or copy a code.')+'</p><button class="btn red wide" data-a="reset">Start a new farm</button><p class="note">Version '+APP_VER+'</p>');
+ '<h3>Reset farm</h3><p class="note">Starts a brand-new farm on this device only. A backup of your current farm is kept, so you can undo it from Backups.</p><button class="btn red wide" data-a="reset">Reset farm</button>'+
+ '<h3>Privacy</h3><p class="note">No ads, trackers, accounts or purchases. '+(IN_CLAUDE?'The only network use is saving to your private cloud slot in Claude, which other viewers cannot read.':'The game only loads its own files. Each phone keeps its own separate farm, so friends playing never share or overwrite saves.')+'</p><p class="note">Version '+APP_VER+'</p>');
  $('#exp').value='SHROOM1:'+btoa(unescape(encodeURIComponent(pack())));
- const fi=$('#fileIn');if(fi)fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;if(f.size>2e6)return fail('That file is too big to be a save');f.text().then(txt=>{txt=txt.trim();let g=null;try{g=txt.startsWith('SHROOM1:')?unpack(decodeURIComponent(escape(atob(txt.slice(8))))):unpack(txt)}catch(e){g=null}if(!g)return fail('That file is not a valid Shroomstead save');snapshot('Before file restore');G=g;G.savedAt=Date.now();lastWall=Date.now();syncCrit();staticDirty=true;bump();saveLocal();closeSheet();toast('Farm restored from file')})}}
-function hsSheet(){openSheet('hs','Home Screen app',STANDALONE?'<p class="note">You are playing the installed app. It works offline, keeps growing while closed (up to 3 days of catch-up), and updates itself the next time it opens with internet.</p>':'<div class="row">'+pix('home')+'<div class="tx"><b>1. Open this page in Safari</b><small>On your iPhone, not inside another app.</small></div></div><div class="row">'+pix('up')+'<div class="tx"><b>2. Tap the Share button</b><small>The square with an arrow at the bottom of Safari.</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>3. Add to Home Screen</b><small>Scroll down the share sheet if you do not see it. Then open Shroomstead from its icon.</small></div></div><p class="note">The Home Screen app keeps its own save, separate from Safari. Use Move your farm in Settings to bring progress across.</p>')}
+ const fi=$('#fileIn');if(fi)fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;if(f.size>2e6)return fail('That file is too big to be a save');f.text().then(txt=>{txt=txt.trim();let g=null;try{g=txt.startsWith('SHROOM1:')?unpack(decodeURIComponent(escape(atob(txt.slice(8))))):unpack(txt)}catch(e){g=null}if(!g)return fail('That file is not a valid Shroomstead save');snapshot('Before file restore');replaceFarm(g);toast('Farm restored from file')})}}
+function hsSheet(){openSheet('hs','Home Screen app',STANDALONE?'<p class="note">You are playing the installed app. It works offline, keeps growing while closed (up to 3 days of catch-up), and updates itself the next time it opens with internet. Updates never touch your save.</p>':'<div class="row">'+pix('home')+'<div class="tx"><b>1. Open this page in Safari</b><small>On your iPhone, not inside another app.</small></div></div><div class="row">'+pix('up')+'<div class="tx"><b>2. Tap the Share button</b><small>The square with an arrow at the bottom of Safari.</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>3. Add to Home Screen</b><small>Then open Shroomstead from its icon.</small></div></div><p class="note">The Home Screen app keeps its own save, separate from Safari. Use Move your farm in Settings to bring progress across.</p>')}
+function replaceFarm(g){G=g;G.savedAt=Date.now();lastWall=Date.now();moveFrom=null;setupWorld();syncCrit();fillOrders();bump();saveLocal();closeSheet()}
 
 /* ---------------- actions ---------------- */
 function fail(m){snd('x');toast(m)}
 $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,id=b.dataset.id,k=ctxTile;
  switch(a){
  case'plant':if(plant(k,id)){snd('b');closeSheet();toast('Planted '+SPM[id].n)}else fail('Not enough coins for that spawn');break;
- case'locked':fail(SPM[id].n+' unlocks at level '+SPM[id].l);break;
+ case'locked':{const s=SPM[id];fail(spLockText(s)||'Lab bays only');break}
  case'spinfo':spInfo(id);break;case'back':pickerSheet(k);break;
  case'build':{const c=bedCost();if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1};bump();snd('b');pickerSheet(k);break}
+ case'buildlab':{const c=bedCost()+labCost();if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k]={k:'bed',lab:1,sp:null,st:'empty',p:0,fl:0,cz:-1};bump();snd('l');toast('Lab bay built');pickerSheet(k);break}
+ case'tolab':{const c=labCost();if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k].lab=1;bump();snd('l');toast('Converted to a lab bay');pickerSheet(k);break}
  case'place':if(!G.deco[id])return;G.deco[id]--;if(!G.deco[id])delete G.deco[id];G.tiles[k]={k:'deco',id};bump();snd('b');closeSheet();toast(DM[id].n+' placed');break;
  case'pickup':{const d=G.tiles[k].id;G.deco[d]=(G.deco[d]||0)+1;G.tiles[k]={k:'wild'};bump();closeSheet();break}
- case'clean':{const t=G.tiles[k],c=Math.round(2+SPM[t.sp].c/2);if(G.coins<c)return fail('Not enough coins');G.coins-=c;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});bump();snd('b');pickerSheet(k);break}
- case'mist':{const t=G.tiles[k];if(t.st!=='grow')return;const now=performance.now();if(t._m&&now-t._m<8000)return fail('Already damp. Try again in a few seconds');t._m=now;t.p=Math.min(1,t.p+.05);if(t.cz>=0&&t.p>=t.cz)t.p=t.cz;bump();snd('s');toast('Misted');break}
+ case'move':moveFrom=k;ctxTile=k;closeSheet();hud();toast('Tap the plot to move it to');break;
+ case'clean':{const t=G.tiles[k],c=cleanCost(t);if(G.coins<c)return fail('Not enough coins');G.coins-=c;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});bump();snd('b');pickerSheet(k);break}
+ case'mist':{const t=G.tiles[k];if(t.st!=='grow')return;const now=performance.now();if(t._m&&now-t._m<20000)return fail('Already damp. Try again in a bit');t._m=now;t.p=Math.min(1,t.p+.03);if(t.cz>=0&&t.p>=t.cz)t.p=t.cz;bump();snd('s');toast('Misted');break}
  case'compost':if(confirmK!=='c'){confirmK='c';b.textContent='Tap again to compost (no refund)';b.classList.add('red');b.classList.remove('ghost');return}Object.assign(G.tiles[k],{st:'empty',sp:null,p:0,fl:0,cz:-1});bump();closeSheet();break;
- case'upg':{const u=UPM[id],c=upCost(u);if(G.up[id]>=u.max||G.coins<c)return fail('Not enough coins');G.coins-=c;G.up[id]++;bump();syncCrit();snd('b');toast(u.n+' upgraded');break}
+ case'upg':{const u=UPM[id],c=upCost(u);if((u.req&&!R(u.req))||G.up[id]>=u.max||G.coins<c)return fail('Not enough coins');G.coins-=c;G.up[id]++;bump();syncCrit();snd('b');toast(u.n+' is now level '+G.up[id]);break}
+ case'expand':{const nr=nextSizeRes[G.size],c=expandCost();if(!nr||!R(nr)||G.coins<c)return fail('Not yet');G.coins-=c;snapshot('Before island expansion');G.size++;for(let i=1;i<=G.size;i++){G.tiles[G.size+','+i]=G.tiles[G.size+','+i]||{k:'wild'};G.tiles[i+','+G.size]=G.tiles[i+','+G.size]||{k:'wild'}}setupWorld();bump();snd('l');closeSheet();toast('Island expanded to '+G.size+'×'+G.size);break}
+ case'research':{const r=RM[id];if(!canResearch(r)||G.res.cur||G.sp<1||G.coins<r.coins)return fail('Not available yet');G.sp--;G.coins-=r.coins;G.res.cur={id,left:r.time};bump();snd('b');toast('Researching '+r.n);break}
  case'buydeco':{const d=DM[id];if(G.coins<d.c)return fail('Not enough coins');G.coins-=d.c;G.deco[id]=(G.deco[id]||0)+1;bump();snd('b');toast(d.n+' bought. Tap a wild plot to place it');break}
- case'skip':newOrder();bump();toast('New order from '+G.ord.who);break;
+ case'skip':G.ords[0]=newOrder();bump();toast('New order from '+G.ords[0].who);break;
  case'snd':G.opt.snd^=1;bump();setSheet();break;
  case'tod':G.opt.tod=(G.opt.tod+1)%3;bump();setSheet();break;
  case'zoom':setZoom(zl>=ZL.length-1?0:zl+1);setSheet();break;
- case'hs':hsSheet();break;
+ case'hs':hsSheet();break;case'whatsnew':newsSheet();break;
  case'sync':cloud.rev=-1;cloudSave();toast('Syncing…');setTimeout(()=>curSheet==='set'&&setSheet(),1500);break;
  case'file':{const txt=pack(),name='shroomstead-backup-'+new Date().toISOString().slice(0,10)+'.txt';try{const f=new File([txt],name,{type:'text/plain'});
    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Shroomstead backup'}).then(()=>toast('Backup saved'),()=>{})}
    else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Backup file downloaded')}}catch(e){fail('Could not make the file. Use Copy save code instead')}break}
- case'restore':{const bk=getBackups()[+id],g=bk&&unpack(bk.env);if(!g)return fail('That backup is damaged');if(confirmK!=='r'+id){confirmK='r'+id;b.textContent='Tap to confirm';return}snapshot('Before restore');G=g;G.savedAt=Date.now();lastWall=Date.now();syncCrit();staticDirty=true;bump();saveLocal();closeSheet();toast('Backup restored');break}
+ case'restore':{const bk=getBackups()[+id],g=bk&&unpack(bk.env);if(!g)return fail('That backup is damaged');if(confirmK!=='r'+id){confirmK='r'+id;b.textContent='Tap to confirm';return}snapshot('Before restore');replaceFarm(g);toast('Backup restored');break}
  case'copy':{const v=$('#exp').value;if(navigator.clipboard)navigator.clipboard.writeText(v).then(()=>toast('Save code copied'),()=>{$('#exp').select();toast('Select the code and copy it')});else{$('#exp').select();toast('Select the code and copy it')}break}
- case'import':{const s=$('#imp').value.trim();let g=null;try{if(s.startsWith('SHROOM1:'))g=unpack(decodeURIComponent(escape(atob(s.slice(8)))))}catch(e){g=null}if(!g)return fail('That code is not a valid Shroomstead save');snapshot('Before import');G=g;G.savedAt=Date.now();lastWall=Date.now();syncCrit();staticDirty=true;bump();saveLocal();closeSheet();toast('Save imported');break}
- case'reset':if(confirmK!=='x'){confirmK='x';b.textContent='Tap again to start over (a backup is kept)';return}snapshot('Before new farm');G=fresh();newOrder();G.opt.intro=1;syncCrit();staticDirty=true;bump();saveLocal();closeSheet();toast('Fresh farm. Your old one is in Backups');break;
+ case'import':{const s=$('#imp').value.trim();let g=null;try{if(s.startsWith('SHROOM1:'))g=unpack(decodeURIComponent(escape(atob(s.slice(8)))))}catch(e){g=null}if(!g)return fail('That code is not a valid Shroomstead save');snapshot('Before import');replaceFarm(g);toast('Save imported');break}
+ case'reset':if(confirmK!=='x'){confirmK='x';b.textContent='Tap again to reset (a backup is kept)';return}snapshot('Before reset');{const f=fresh();f.opt.intro=1;f.opt.snd=G.opt.snd;f.opt.tod=G.opt.tod;replaceFarm(f)}toast('Fresh farm. Your old one is in Backups');break;
  case'close':closeSheet();break}
  hud()});
 $('#sClose').onclick=closeSheet;scrim.onclick=closeSheet;
 $('#hCoins').onclick=coinSheet;$('#hLvl').onclick=lvlSheet;$('#hSet').onclick=setSheet;
-$('#chip').onclick=()=>{if(G.stats.harv)mkSheet()};
-$('#zoom').onclick=()=>setZoom(zl>=ZL.length-1?0:zl+2>ZL.length-1?ZL.length-1:zl+2);
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.tab;if(t==='farm')return closeSheet();({up:upSheet,mk:mkSheet,st:stSheet})[t]()});
-addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+$('#chip').onclick=()=>{if(moveFrom){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}if(G.stats.harv)mkSheet()};
+$('#zoom').onclick=()=>setZoom(zl>=ZL.length-1?0:Math.min(ZL.length-1,zl+2));
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.tab;if(t==='farm')return closeSheet();({up:upSheet,rs:rsSheet,mk:mkSheet,st:stSheet})[t]()});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(moveFrom){moveFrom=null;ctxTile=null;hud()}closeSheet()}});
 
 /* ---------------- input: tap, drag, pinch, wheel ---------------- */
 const ptrs=new Map();let down=null,pinch=null;
@@ -532,10 +664,12 @@ function ptrEnd(e){const was=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(p
  if(e.type==='pointerup'&&was&&down&&!down.drag&&ptrs.size===0)tap(e.clientX/S,e.clientY/S);if(ptrs.size===0)down=null}
 cv.addEventListener('pointerup',ptrEnd);cv.addEventListener('pointercancel',ptrEnd);
 cv.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaY)<4)return;setZoom(zl+(e.deltaY<0?1:-1),e.clientX,e.clientY)},{passive:false});
-function pick(lx,ly){const ox=camX+ST.ox,oy=camY+ST.oy,ord=[];for(let tx=0;tx<7;tx++)for(let ty=0;ty<7;ty++)ord.push([tx,ty]);ord.sort((a,b)=>(b[0]+b[1])-(a[0]+a[1]));
- for(const[tx,ty]of ord){const H=tileH(tx,ty);for(let z=H;z>=0;z--){const u=lx-ox,w=ly-oy+z*2+1,X=(w+u/2)/2,Y=(w-u/2)/2;if(X>=tx*V&&X<tx*V+V&&Y>=ty*V&&Y<ty*V+V)return[tx,ty]}}return null}
-function tap(lx,ly){const p=pick(lx,ly);if(!p)return;const[tx,ty]=p,k=tx+','+ty;
- if(!FARM(tx,ty))return ringSheet(RING[k]||'grass');
+/* exact picking: read the tile id of the pixel under the finger (small search radius for edges) */
+function pick(lx,ly){const f=FR,x0=Math.floor(lx),y0=Math.floor(ly);for(let r=0;r<=3;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=f.w||y>=f.h)continue;const id=f.id[y*f.w+x];if(id)return[(id-1)>>4,(id-1)&15]}return null}
+function tap(lx,ly){const p=pick(lx,ly);
+ if(moveFrom){if(!p||!FARM(p[0],p[1])){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}const k=p[0]+','+p[1];if(k!==moveFrom){const a=G.tiles[moveFrom];G.tiles[moveFrom]=G.tiles[k];G.tiles[k]=a;bump();snd('b');toast('Moved')}moveFrom=null;ctxTile=null;hud();return}
+ if(!p)return;const[tx,ty]=p,k=tx+','+ty;
+ if(!FARM(tx,ty))return ringSheet(ringKind(tx,ty));
  const t=G.tiles[k];
  if(t.k==='wild')return wildSheet(k);if(t.k==='deco')return decoSheet(k);
  if(t.st==='ready'){const sp=SPM[t.sp],val=harvest(k);if(val){snd('h');popFx(k,val);burst(k,sp.cap)}hud();return}
@@ -546,31 +680,33 @@ function popFx(k,val,h){const[tx,ty]=k.split(',').map(Number),X=tx*V+5,Y=ty*V+5,
 const OL=0xff3c2b45,EMI=new Set();[LAMPON,SPORE,WINLIT].forEach(c=>shades(c).forEach(x=>EMI.add(x)));
 function nightLevel(){if(G.opt.tod===1)return 0;if(G.opt.tod===2)return 1;const d=new Date(),h=d.getHours()+d.getMinutes()/60;if(h>=20.5||h<5.5)return 1;if(h>=18.5)return(h-18.5)/2;if(h<7)return 1-(h-5.5)/1.5;return 0}
 function setSky(){const n=night,c=n>.75?'night':n>.15?'dusk':'day';if(document.body.className!==c)document.body.className=c}
-function selOutline(f,k){if(!k||!G.tiles[k])return;const[tx,ty]=k.split(',').map(Number),x0=tx*V,y0=ty*V,x1=x0+V,y1=y0+V,z=G.tiles[k].k==='bed'?2.5:0.5,col=(tm*3|0)%2?0xffffffff:0xff5ad8ff;
+function selOutline(f,k,col){if(!k||!G.tiles[k])return;const[tx,ty]=k.split(',').map(Number),x0=tx*V,y0=ty*V,x1=x0+V,y1=y0+V,z=G.tiles[k].k==='bed'?2.5:0.5;
  const seg=(ax,ay,bx,by)=>{for(let i=0;i<=40;i++){const X=ax+(bx-ax)*i/40,Y=ay+(by-ay)*i/40,sx=Math.round(f.ox+(X-Y)*2),sy=Math.round(f.oy+X+Y-z*2)-1;put(f,sx,sy,col,(X+Y)*1000+z+.4);put(f,sx,sy+1,col,(X+Y)*1000+z+.4)}};
  seg(x0,y0,x1,y0);seg(x1,y0,x1,y1);seg(x0,y1,x1,y1);seg(x0,y0,x0,y1)}
 let tm=0;
 function render(dt){tm+=dt;
  const n=nightLevel();night=n;if((n>.4)!==(lastNight>.4))staticDirty=true;lastNight=n;setSky();
  if(staticDirty)buildStatic();
- const f=FR,W=f.w,H=f.h;f.c.fill(0);f.d.fill(-1e9);
- camX=Math.round(W/2-150+panX);camY=Math.round(H*.5-112+panY);
+ const f=FR,W=f.w,H=f.h;f.c.fill(0);f.d.fill(-1e9);f.id.fill(0);
+ const[bx0,by0]=baseCam();camX=Math.round(bx0+panX);camY=Math.round(by0+panY);
  const y0=Math.max(0,-camY),y1=Math.min(ST.h,H-camY),x0=Math.max(0,-camX),x1=Math.min(ST.w,W-camX);
- for(let y=y0;y<y1;y++){const fr=(y+camY)*W+camX,sr=y*ST.w;for(let x=x0;x<x1;x++){const c=ST.c[sr+x];if(c){f.c[fr+x]=c;f.d[fr+x]=ST.d[sr+x]}}}
+ for(let y=y0;y<y1;y++){const fr=(y+camY)*W+camX,sr=y*ST.w;for(let x=x0;x<x1;x++){const c=ST.c[sr+x];if(c){f.c[fr+x]=c;f.d[fr+x]=ST.d[sr+x];f.id[fr+x]=ST.id[sr+x]}}}
  if(n>.3)for(const s of stars){const x=Math.floor(s.x*W),y=Math.floor(s.y*H),i=y*W+x;if(!f.c[i]&&Math.sin(tm*2+s.p)>-.3)f.c[i]=0xfefff6e0}
  for(const c of clouds){c.x+=dt*c.s;if(c.x>W+40)c.x=-c.w-10;const cx=Math.round(c.x),cy=Math.round(c.y),w=Math.round(c.w);
   for(let y=-Math.round(w*.35);y<=Math.round(w*.12);y++){const fy=cy+y;if(fy<0||fy>=H)continue;for(let x=0;x<=w;x++){const fx=cx+x;if(fx<0||fx>=W)continue;const a=Math.hypot((x-w*.3)/(w*.25),y/(w*.2))<1||Math.hypot((x-w*.55)/(w*.3),(y+w*.1)/(w*.26))<1||Math.hypot((x-w*.8)/(w*.2),y/(w*.16))<1;if(!a)continue;const i=fy*W+fx;if(!f.c[i])f.c[i]=y>w*.04?0xfef3e6e4:0xfeffffff}}}
  f.ox=camX+ST.ox;f.oy=camY+ST.oy;
- for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||!t.sp||t.st==='empty'||t.st==='contam')continue;const[tx,ty]=k.split(',').map(Number),bx=tx*V,by=ty*V,s=SPM[t.sp],o=[];
-  if(t.p<.4){if(s.m==='truf')MOD.truf(o,bx,by,s,0);else continue}else if(t.p<.6)(s.m==='truf'?MOD.truf(o,bx,by,s,0):pins(o,bx,by,s,(t.p-.4)/.2));else MOD[s.m](o,bx,by,s,t.st==='ready'?1:(t.p-.6)/.4);
+ for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||!t.sp||t.st==='empty'||t.st==='contam')continue;const[tx,ty]=k.split(',').map(Number),bx=tx*V,by=ty*V,s=SPM[t.sp],o=[];CUR=tid(tx,ty);
+  if(t.p<.4){if(s.m==='truf')MOD.truf(o,bx,by,s,0);else{CUR=0;continue}}else if(t.p<.6)(s.m==='truf'?MOD.truf(o,bx,by,s,0):pins(o,bx,by,s,(t.p-.4)/.2));else MOD[s.m](o,bx,by,s,t.st==='ready'?1:(t.p-.6)/.4);
   const bob=t.st==='ready'?(Math.sin(tm*5+tx+ty*2)>.4?-1:0):0;drawList(f,o,bob);
   if(t.st==='ready'){for(let i=0;i<3;i++){const ph=(tm*1.2+i*.33+h3(tx,ty,i))%1,X=bx+1.5+h3(tx,ty,i+3)*7,Y=by+1.5+h3(ty,tx,i+7)*7,Z=6+ph*8,sx=Math.round(f.ox+(X-Y)*2),sy=Math.round(f.oy+X+Y-Z*2),k2=(X+Y)*1000+500,c=ph<.5?0xffffffff:0xff7ae8ff;put(f,sx,sy,c,k2);if(ph<.6){put(f,sx-1,sy,c,k2);put(f,sx+1,sy,c,k2);put(f,sx,sy-1,c,k2);put(f,sx,sy+1,c,k2)}}
-   if(n>.4&&Math.random()<dt*1.5)PT.push({t:'p',x:bx+1+Math.random()*8,y:by+1+Math.random()*8,z:7,vx:0,vy:0,vz:2,life:2.5,c:SPORE})}}
+   if(n>.4&&Math.random()<dt*1.5)PT.push({t:'p',x:bx+1+Math.random()*8,y:by+1+Math.random()*8,z:7,vx:0,vy:0,vz:2,life:2.5,c:SPORE})}
+  CUR=0}
  for(const c of crit)drawCrit(f,c);
- selOutline(f,ctxTile);
- if(Math.random()<dt*1.4)PT.push({t:'v',x:2.5,y:32.5,z:14,vx:.6,vy:-.3,vz:3,life:2.4,c:0xe9e6ef,g:0});
- for(let i=0;i<2;i++){const a=tm*.6+i*Math.PI,X=64.5+Math.cos(a)*2,Y=24.5+Math.sin(a)*2;vox(f,Math.round(X),Math.round(Y),0,i?0xff9f5a:0xffffff,0);}
- for(let i=0;i<4;i++){const X=62+((tm*.5+i*.29)%1)*5,Y=22+h3(i,3,3)*5,sx=Math.round(f.ox+(X-Y)*2),sy=Math.round(f.oy+X+Y)-1;put(f,sx,sy,0xfffff2d9,(X+Y)*1000+.5)}
+ if(moveFrom)selOutline(f,moveFrom,(tm*4|0)%2?0xff5ad8ff:0xff4848e5);else if(curSheet&&ctxTile)selOutline(f,ctxTile,(tm*3|0)%2?0xffffffff:0xff5ad8ff);
+ const[sx0,sy0]=shedPos();if(Math.random()<dt*1.4)PT.push({t:'v',x:sx0,y:sy0,z:14,vx:.6,vy:-.3,vz:3,life:2.4,c:0xe9e6ef,g:0});
+ const[px0,py0]=pondPos();
+ for(let i=0;i<2;i++){const a=tm*.6+i*Math.PI,X=px0+Math.cos(a)*2,Y=py0+Math.sin(a)*2;vox(f,Math.round(X),Math.round(Y),0,i?0xff9f5a:0xffffff,0)}
+ for(let i=0;i<4;i++){const X=px0-2.5+((tm*.5+i*.29)%1)*5,Y=py0-2.5+h3(i,3,3)*5,sx=Math.round(f.ox+(X-Y)*2),sy=Math.round(f.oy+X+Y)-1;put(f,sx,sy,0xfffff2d9,(X+Y)*1000+.5)}
  PT=PT.filter(p=>(p.life-=dt)>0);
  for(const p of PT){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.g!==0&&p.t==='v')p.vz-=36*dt;if(p.t==='v')vox(f,Math.round(p.x),Math.round(p.y),Math.round(p.z),p.c,0);else{const sx=Math.round(f.ox+(p.x-p.y)*2),sy=Math.round(f.oy+p.x+p.y-p.z*2);put(f,sx,sy,shades(p.c)[0],(p.x+p.y)*1000+400)}}
  const c=f.c,d=f.d,o=OUT,tr=1-.42*n,tg=1-.34*n,tb=1-.1*n;
@@ -585,7 +721,7 @@ function render(dt){tm+=dt;
 let last=performance.now(),acc=0,uiAcc=0,saveAcc=0,bakAcc=0,cloudAcc=0;
 function loop(now){requestAnimationFrame(loop);let dt=(now-last)/1000;last=now;if(document.hidden)return;
  if(dt>3){catchUp(false);dt=0}else{grow(dt);updCrit(dt);G.stats.play+=dt;lastWall=Date.now()}
- for(const[a,b]of EVQ.splice(0)){if(a==='lvl'){const u=SP.filter(s=>s.l===b);snd('l');toast('Level '+b+'!'+(u.length?' Unlocked '+u.map(s=>s.n).join(' and '):''));snapshot('Reached level '+b)}else if(a==='contam'){snd('x');toast('A bed got contaminated. Tap it to clean')}else if(a==='order'){snd('l');toast(b[0]+' paid $'+fmt(b[1])+' for the order')}}
+ for(const[a,b]of EVQ.splice(0)){if(a==='lvl'){const u=SP.filter(s=>s.l===b);snd('l');toast('Level '+b+'! +1 skill point'+(u.length?' · Unlocked '+u.map(s=>s.n).join(' and '):''));snapshot('Reached level '+b)}else if(a==='contam'){snd('x');toast(R('a2')&&G.up.help?'A bed got moldy. A helper is on the way':'A bed got contaminated. Tap it to clean')}else if(a==='order'){snd('l');toast(b[0]+' paid $'+fmt(b[1])+' for the order')}else if(a==='res'){snd('l');toast('Research done: '+RM[b].n)}}
  acc+=dt;if(acc<1/30&&dt>0)return;acc=0;
  uiAcc+=dt;if(uiAcc>.25){uiAcc=0;hud();if(sheetTick)sheetTick();const s=sig();if(s!==sigLast){sigLast=s;staticDirty=true}}
  saveAcc+=dt;if(saveAcc>4){saveAcc=0;saveLocal()}
@@ -598,11 +734,12 @@ addEventListener('pagehide',flush);
 addEventListener('resize',resize);
 
 /* ---------------- boot ---------------- */
-const loaded=loadLocal();if(loaded){G=loaded;lastWall=G.savedAt}
-if(!G.ord)newOrder();
+const loaded=loadLocal();
+if(loaded){G=loaded.g;lastWall=G.savedAt;if(G.seenVer!==APP_VER)snapshot('Before update to '+APP_VER,loaded.raw)}
+fillOrders();setupWorld();
 initSky();makeThumbs();syncCrit();resize();hud();
-if(loaded)catchUp(true);
-if(!G.opt.intro)introSheet();
+if(loaded)catchUp(G.seenVer===APP_VER);
+if(!G.opt.intro)introSheet();else if(G.seenVer!==APP_VER)setTimeout(newsSheet,350);
 if(!getBackups().length)snapshot('First save');
 saveLocal();
 requestAnimationFrame(loop);
