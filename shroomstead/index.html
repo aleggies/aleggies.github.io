@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Shroomstead">
 <title>Shroomstead</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#9fd6ff">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -153,15 +153,15 @@ body.trip #cv{animation:tripcv 7.2s ease-in-out;transform-origin:50% 50%}
 <div id="toast" role="status"></div>
 <canvas id="cv" aria-label="Your mushroom farm. Tap beds to plant and harvest."></canvas>
 
+<script src="three.min.js"></script>
 <script>
 {
 'use strict';
-const APP_VER='3.2';
+const APP_VER='4.0';
 /* Feedback goes to this address (set by the owner). Empty = feedback form shows a not-set-up note. */
 const FEEDBACK_TO='';
-/* GoatCounter site code for anonymous counts (e.g. 'shroomstead'). Empty = no stats are ever sent. */
-const GC_CODE='';
 const CHANGELOG=[
+{v:'4.0',items:['Tasting a mushroom now costs what one mushroom sells for, not a whole harvest.','Lab bays now show their bonus, and building one explains what you get.','The island is now real 3D with a free camera. Drag to move, pinch to zoom, twist two fingers to turn to any angle, and drag two fingers up or down to tilt.','The camera glides smoothly and keeps drifting a little after you let go. Double-tap the sky or hold the rotate button to reset the view.','On a Mac: drag to move, right-drag or Shift-drag to orbit, scroll to zoom, and use Q/E to turn, W/S to tilt, the arrow keys to move and R to reset.','Lab walls follow the camera, so you can always see inside.','Real lighting: sunlight with shadows by day, and lanterns, windows and Mysterious Cultures light up the island at night.','Music should now start on iPhone after your first tap, even with the silent switch on.','Pick the pixel size in Settings, from chunky to fine.','The anonymous stats code was removed completely.']},
  {v:'3.2',items:['Rotate the island: tap the new rotate button, twist with two fingers, or press Q and E on a keyboard. Panning goes much farther, glides after you let go, and there are more zoom levels.','Swipe left and right on a menu to move between Upgrades, Research, Market and Cookbook.','New Cookbook tab: taste a mushroom you have harvested to fill in its flavor profile and give it a permanent +15% sale price.','A secret top unlock waits at the very end of the Lab research branch. Eat it if you dare.','Ascending restarts your farm with a permanent boost to everything. Your Cookbook stays.','Research questions are now trivia: guess first, then read the fun fact. Research costs much less.','Cozy music and gentler sound effects, with separate switches for each in Settings.','Lanterns, windows and fireflies glow at night.','Give feedback from Settings.','A new settings icon, and the magnifier button is gone (pinch or scroll to zoom).']},
  {v:'3.1',items:['Research is now a tree with one tab per branch, so there is far less scrolling.','Every research project teaches a real mushroom-growing lesson. Answer its quiz question correctly to research it 40% faster.','The game is slower: mushrooms take 50% longer, prices are a bit lower, and upgrades and levels cost more.','Orders pay about twice as much, Rush orders pay extra, and every 5 orders you fill earns a skill point.','Lab bays next to each other now join into one lab building. Build one somewhere else to start a second building.','Change what is growing in any bed: open it and tap Change mushroom. It starts over from colonizing.','Your farm was backed up before this update.']},
  {v:'3.0',items:['Tapping is pixel-accurate now, so you get exactly the bed you touch.','Mushrooms grow about 6 times slower, for a longer game.','New Research tab: every level gives a skill point to spend on 29 research projects across six branches.','Fourteen upgrades that go much higher, plus lab-only upgrades.','Move beds, decor and lab bays: open one and tap Move.','Expand the island from 5×5 up to 9×9 plots.','Indoor lab bays for the late game: zero contamination, faster and bigger harvests, and lab-only Cordyceps.','New mushrooms: Maitake and Cordyceps.','Reset farm now has its own spot in Settings.','Your farm was backed up before this update. Find the backup in Settings under Backups.']},
@@ -320,7 +320,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function emptyTiles(size){const tiles={};for(let x=1;x<=size;x++)for(let y=1;y<=size;y++)tiles[x+','+y]={k:'wild'};return tiles}
 function fresh(){const tiles=emptyTiles(5);['2,2','3,2','2,3'].forEach(k=>tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1});
  const up={};UP.forEach(u=>up[u.id]=0);
- return{v:3,coins:25,xp:0,lvl:1,sp:0,rep:0,asc:0,myst:0,cook:{},size:5,tiles,up,res:{done:{},cur:null,quiz:{},q:{}},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{}},opt:{snd:1,mus:1,tod:0,rot:0,stats:1,intro:0},seenVer:APP_VER,inst:0,savedAt:Date.now(),created:Date.now(),lastSp:'pearl'}}
+ return{v:3,coins:25,xp:0,lvl:1,sp:0,rep:0,asc:0,myst:0,cook:{},size:5,tiles,up,res:{done:{},cur:null,quiz:{},q:{}},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{}},opt:{snd:1,mus:1,tod:0,px:3,intro:0},seenVer:APP_VER,inst:0,savedAt:Date.now(),created:Date.now(),lastSp:'pearl'}}
 let G=fresh();
 const R=id=>!!G.res.done[id];
 const contamP=(t)=>t&&t.lab?0:.2*Math.pow(.7,G.up.cook)*Math.pow(.85,G.up.hood)*(R('s1')?.7:1)*(R('s2')?.7:1)*(R('s3')?.6:1)*(R('s4')?.3:1);
@@ -333,6 +333,7 @@ const priceM=()=>(1+.1*G.up.stall)*(1+.06*G.up.cold)*(1+charm())*(R('b1')?1.1:1)
 const orderM=()=>(1+.15*G.up.van)*(R('b2')?1.5:1)*(R('b5')?2:1);
 const costM=()=>1-.03*G.up.compost;
 const flushes=()=>3+(R('c3')?1:0)+(R('c5')?1:0);
+const tasteCost=s=>Math.max(1,Math.round(s.p*priceM()));
 const spawnCost=sp=>Math.max(1,Math.round(sp.c*costM()));
 const sell=(sp,t)=>Math.max(1,Math.round(sp.p*yieldM()*priceM()*ascM()*(G.cook[sp.id]?1.15:1)*(t&&t.lab?labY():1)*(R('l5')&&sp.l>=15?1.3:1)));
 const growRate=(t,sp)=>speedM()/sp.t*(t.lab?labS():1)*(R('c4')&&t.p<.4?1.3:1);
@@ -377,7 +378,7 @@ function sanitize(o){
  f.ords=(Array.isArray(o.ords)?o.ords:[o.ord]).map(okOrd).filter(Boolean).slice(0,2);for(const x of f.ords)if(x.v!==31){x.r=Math.round(SPM[x.sp].p*.85*x.n*3.5);x.v=31}
  const s=o.stats||{};for(const k of['harv','earned','contam','orders','play'])f.stats[k]=n(s[k],0,1e15,0);
  if(s.bySp&&typeof s.bySp==='object')for(const sp of SP){const c=n(s.bySp[sp.id],0,1e12,0);if(c)f.stats.bySp[sp.id]=c}
- const op=o.opt||{};f.opt={snd:op.snd===0?0:1,mus:op.mus===0?0:1,tod:[0,1,2].includes(op.tod)?op.tod:0,rot:[0,1,2,3].includes(op.rot)?op.rot:0,stats:op.stats===0?0:1,intro:op.intro?1:0};
+ const op=o.opt||{};f.opt={snd:op.snd===0?0:1,mus:op.mus===0?0:1,tod:[0,1,2].includes(op.tod)?op.tod:0,px:[2,3,4].includes(op.px)?op.px:3,intro:op.intro?1:0};
  f.seenVer=typeof o.seenVer==='string'?o.seenVer.slice(0,12):'';
  f.savedAt=n(o.savedAt,0,Date.now()+864e5,Date.now());f.created=n(o.created,0,Date.now()+864e5,Date.now());
  f.lastSp=SPM[o.lastSp]?o.lastSp:'pearl';
@@ -519,50 +520,184 @@ function ringKind(tx,ty){const N=NT,m=Math.floor(N/2);
  if((tx===N-1&&ty===N-1)||(tx===0&&ty===N-1))return'rock';
  if(tx===0||ty===0){const r=h3(tx,ty,5);return r<.45?'pine':r<.85?'oak':'flowers'}
  return h3(tx,ty,6)<.8?'flowers':'rock'}
-function setupWorld(){NT=G.size+2;WV=NT*V;ST=T(WV*4+12,WV*2+92);ST.ox=WV*2+6;ST.oy=48;ST.rot=1;
+function setupWorld(){NT=G.size+2;WV=NT*V;
  DEP=new Uint8Array(WV*WV);for(let X=0;X<WV;X++)for(let Y=0;Y<WV;Y++){const e=Math.min(X,Y,WV-1-X,WV-1-Y);DEP[X*WV+Y]=2+Math.min(16,Math.floor(e/2.1))+(h3(X,Y,7)<.3?1:0)}
- staticDirty=true;if(FR)resize()}
+ staticDirty=true;if(R3){resize();camReset()}}
 const dep=(X,Y)=>X>=WV||Y>=WV?0:DEP[X*WV+Y];
 const pondPos=()=>[(NT-1)*V+4.5,2*V+4.5],shedPos=()=>[2.5,Math.floor(NT/2)*V+2.5];
 
-/* ---------------- render targets ---------------- */
-const cv=$('#cv'),ctx=cv.getContext('2d');
-let LTR=null,LTG=null,LTB=null,velX=0,velY=0;
-let S=2,P=4,PB=4,zl=1,LW=200,LH=400,FR=null,IMG=null,OUT=null,camX=0,camY=0,panX=0,panY=0;
-let night=0,lastNight=-1,sigLast='',staticDirty=true;
-const ZL=[.7,1,1.35,1.75,2.25,2.9,3.6,4.5];
-const baseCam=()=>[Math.round(LW/2-ST.ox),Math.round(LH*.5-(ST.oy+WV)+6)];
-function resize(){const w=innerWidth,h=innerHeight,dpr=Math.max(1,Math.round(devicePixelRatio||1));
- PB=Math.max(2,Math.min(Math.floor(w*dpr/(WV*4+12)),Math.floor((h-150)*dpr/(WV*2+80))));P=Math.max(2,Math.round(PB*ZL[zl]));S=P/dpr;
- LW=Math.ceil(w/S);LH=Math.ceil(h/S);cv.width=LW;cv.height=LH;cv.style.width=LW*S+'px';cv.style.height=LH*S+'px';
- FR=T(LW,LH);FR.rot=1;LTR=new Float32Array(LW*LH);LTG=new Float32Array(LW*LH);LTB=new Float32Array(LW*LH);IMG=ctx.createImageData(LW,LH);OUT=new Uint32Array(IMG.data.buffer);clampPan()}
-function clampPan(){const mx=Math.max(60,ST.w/2+(ST.w-LW)/2),my=Math.max(60,WV+(WV*2+60-LH)/2);panX=clamp(panX,-mx,mx);panY=clamp(panY,-my,my)}
-function rotate(d){ROT=(ROT+d+4)%4;G.opt.rot=ROT;bump();staticDirty=true;panX=panY=0;velX=velY=0;snd('tick');toast('View rotated')}
-function setZoom(z,fx,fy){z=clamp(z,0,ZL.length-1);if(z===zl)return;const old=S;zl=z;
- const cx=fx!=null?fx:innerWidth/2,cy=fy!=null?fy:innerHeight/2;const wx=cx/old-camX,wy=cy/old-camY;resize();
- const[bx,by]=baseCam();panX=cx/S-wx-bx;panY=cy/S-wy-by;clampPan()}
-function buildStatic(){const t=ST;t.c.fill(0);t.d.fill(-1e9);t.id.fill(0);const o=[];
- for(let X=0;X<WV;X++)for(let Y=0;Y<WV;Y++){const tx=X/V|0,ty=Y/V|0,r=h3(X,Y,1);let col;
+/* ---------------- 3D world (three.js): free orbit camera, exact tapping, real lights ---------------- */
+const cv=$('#cv');
+let night=0,lastNight=-1,staticDirty=true,R3=null,FT=null,syncAcc=0,tm=0,PXD=3;
+const HAS3D=(()=>{try{const c=document.createElement('canvas');return !!(window.THREE&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}})();
+const GLOW=new Set([LAMPON,WINLIT,SPORE,0x9b6bff,0x7ff7ff]);
+const vk=(X,Y,Z)=>((X+256)*1024+(Y+256))*512+(Z+64);
+function faceTemplates(){const m=p=>[p[0],p[2],p[1]];const defs=[[[1,0,0],[[1,0,0],[1,1,0],[1,1,1],[1,0,1]],.9],[[-1,0,0],[[0,0,0],[0,0,1],[0,1,1],[0,1,0]],.9],[[0,1,0],[[0,1,0],[1,1,0],[1,1,1],[0,1,1]],.8],[[0,-1,0],[[0,0,0],[0,0,1],[1,0,1],[1,0,0]],.8],[[0,0,1],[[0,0,1],[1,0,1],[1,1,1],[0,1,1]],1],[[0,0,-1],[[0,0,0],[0,1,0],[1,1,0],[1,0,0]],.6]];
+ return defs.map(([d,q,s])=>{const n=m(d);let Q=q.map(m);const V3=THREE.Vector3,a=new V3(...Q[0]),b=new V3(...Q[1]),c=new V3(...Q[2]);if(b.clone().sub(a).cross(c.clone().sub(a)).dot(new V3(...n))<0)Q=Q.slice().reverse();return{d,n,q:Q,s}})}
+function toMap(list,m=new Map()){for(let i=0;i<list.length;i+=4)m.set(vk(list[i],list[i+1],list[i+2]),[list[i],list[i+1],list[i+2],list[i+3]]);return m}
+function buildGeo(m,solid){const A={p:[],n:[],c:[],i:[]},B={p:[],n:[],c:[],i:[]};
+ for(const vx of m.values()){const X=vx[0],Y=vx[1],Z=vx[2],col=vx[3],S=GLOW.has(col)?B:A,r=(col>>16&255)/255,g=(col>>8&255)/255,b=(col&255)/255;
+  for(const F of FT){const nk=vk(X+F.d[0],Y+F.d[1],Z+F.d[2]);if(m.has(nk)||(solid&&solid.has(nk)))continue;const base=S.p.length/3;
+   for(const q of F.q){S.p.push(X+q[0],Z+q[1],Y+q[2]);S.n.push(F.n[0],F.n[1],F.n[2]);S.c.push(r*F.s,g*F.s,b*F.s)}
+   S.i.push(base,base+1,base+2,base,base+2,base+3)}}
+ const mk=S=>{if(!S.i.length)return null;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(S.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(S.n,3));g.setAttribute('color',new THREE.Float32BufferAttribute(S.c,3));g.setIndex(S.p.length/3>65535?new THREE.Uint32BufferAttribute(S.i,1):new THREE.Uint16BufferAttribute(S.i,1));g.computeBoundingSphere();return g};
+ return{lit:mk(A),glow:mk(B)}}
+function grp(geo,t,shadow=true){const g=new THREE.Group();if(geo.lit){const m=new THREE.Mesh(geo.lit,R3.matLit);m.castShadow=shadow;m.receiveShadow=true;if(t)m.userData.t=t;g.add(m)}if(geo.glow){const m=new THREE.Mesh(geo.glow,R3.matGlow);if(t)m.userData.t=t;g.add(m)}return g}
+function drop(g){if(!g)return;g.traverse(o=>{if(o.geometry)o.geometry.dispose()});if(g.parent)g.parent.remove(g)}
+
+/* ---- what each tile looks like ---- */
+function labSides(tx,ty){const p=R3.cam.position,cx=tx*V+5,cz=ty*V+5;return[p.x>cx?0:9,p.z>cz?0:9]}
+function tileSig(tx,ty,nt){if(!FARM(tx,ty))return ringKind(tx,ty)+nt;const t=G.tiles[tx+','+ty];if(t.k==='wild')return'w';if(t.k==='deco')return'd'+t.id+nt;
+ let s='b'+(t.lab?'L'+labSides(tx,ty)+[isLab(tx-1,ty),isLab(tx+1,ty),isLab(tx,ty-1),isLab(tx,ty+1)].join(''):'')+t.st+(t.sp||'')+nt;if(t.st==='grow')s+=Math.floor(Math.min(1,t.p/.4)*8);return s}
+function tileList(tx,ty){const o=[],bx=tx*V,by=ty*V,nt=night>.4;
+ if(!FARM(tx,ty)){const k=ringKind(tx,ty);if(RMOD[k])RMOD[k](o,bx,by,nt);else for(let i=0;i<5;i++)v(o,bx+Math.floor(h3(bx,by,i)*10),by+Math.floor(h3(by,bx,i)*10),1,0x6aae55);return o}
+ const tl=G.tiles[tx+','+ty];
+ if(tl.k==='wild'){for(let i=0;i<9;i++){const x=Math.floor(h3(bx,by,i+3)*10),y=Math.floor(h3(by,bx,i+5)*10);v(o,bx+x,by+y,1,i===0?0xffffff:i===1?0xffd34d:0x6aae55)}}
+ else if(tl.k==='deco')DMOD[tl.id](o,bx,by,nt);
+ else if(tl.lab){const[xs,ys]=labSides(tx,ty);labModel(o,bx,by,tl,nt,!isLab(tx+(xs?1:-1),ty),!isLab(tx,ty+(ys?1:-1)),xs,ys)}
+ else{const sp=tl.sp&&SPM[tl.sp],soil=sp&&sp.soil;
+  for(let x=0;x<10;x++)for(let y=0;y<10;y++){const X=bx+x,Y=by+y;
+   if(x===0||y===0||x===9||y===9){v(o,X,Y,1,0x8a5a36);v(o,X,Y,2,(x+y)%3===0?0xb57a46:0xa8713f);if((x===0||x===9)&&(y===0||y===9))v(o,X,Y,3,0x7d5030);continue}
+   let c;if(tl.st==='empty')c=h3(X,Y,3)<.5?0x6b4a33:0x5e4030;
+   else if(soil){c=h3(X,Y,3)<.5?0x6b4a33:0x5a3e2b;if(tl.st==='grow'&&h3(X,Y,5)<Math.min(1,tl.p/.4)*.35)c=0xece6da}
+   else{c=h3(X,Y,3)<.5?0xe2c178:0xd6b268;const col=tl.st==='grow'?Math.min(1,tl.p/.4):1;if(h3(X,Y,5)<col)c=h3(X,Y,6)<.5?0xf7f4ec:0xece6da}
+   if(tl.st==='contam'&&h3(X>>1,Y>>1,9)<.6)c=h3(X,Y,8)<.5?0x3f9a4a:0x2f7a3a;
+   v(o,X,Y,1,0x7a5236);v(o,X,Y,2,c)}}
+ return o}
+function cropKey(t){if(t.k!=='bed'||!t.sp||t.st==='empty'||t.st==='contam')return'';const s=SPM[t.sp];if(t.p<.4)return s.m==='truf'?'T'+t.sp:'';if(t.p<.6)return'P'+t.sp+Math.floor((t.p-.4)/.2*8);return'F'+t.sp+(t.st==='ready'?'R':Math.floor((t.p-.6)/.4*10))}
+function cropList(t,tx,ty){const o=[],bx=tx*V,by=ty*V,s=SPM[t.sp];if(t.p<.4){if(s.m==='truf')MOD.truf(o,bx,by,s,0)}else if(t.p<.6){if(s.m==='truf')MOD.truf(o,bx,by,s,0);else pins(o,bx,by,s,(t.p-.4)/.2)}else MOD[s.m](o,bx,by,s,t.st==='ready'?1:Math.floor((t.p-.6)/.4*10)/10);return o}
+
+/* ---- build / rebuild the island ---- */
+const CH={},CROP={};let GROUND=null,GSET=null,LIGHTS=[];
+function rebuildWorld(){for(const k in CH){drop(CH[k].g);delete CH[k]}for(const k in CROP){drop(CROP[k].g);delete CROP[k]}drop(GROUND);
+ const nt=night>.4,over=new Map(),ring={};
+ for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++)if(!FARM(tx,ty)){const l=tileList(tx,ty),keep=[];for(let i=0;i<l.length;i+=4){if(l[i+2]<=0)over.set(vk(l[i],l[i+1],l[i+2]),l[i+3]);else keep.push(l[i],l[i+1],l[i+2],l[i+3])}ring[tx+','+ty]=keep}
+ const gm=new Map();for(let X=0;X<WV;X++)for(let Y=0;Y<WV;Y++){const tx=X/V|0,ty=Y/V|0,r=h3(X,Y,1);let col;
   if(FARM(tx,ty)){col=((tx+ty)&1)?0x84c66a:0x79bc60;if(r<.1)col=0x8fd174;else if(r<.16)col=0x70b357}else col=r<.3?0x96d679:r<.6?0x8acd6f:r<.66?0x7fc366:0x90d374;
-  CUR=tid(tx,ty);vox(t,X,Y,0,col,0);const D=dep(X,Y);CUR=0;
-  for(let z=1;z<=D;z++){if(!(z===D||X===WV-1||Y===WV-1||dep(X+1,Y)<z||dep(X,Y+1)<z))continue;const q=h3(X,Y,z+20);vox(t,X,Y,-z,z===1?0x9a6b45:q<.05?0x8d8a96:q<.08?0x5a8fd0:z%3===0?0x6a4630:0x7a5236,0)}}
- for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const bx=tx*V,by=ty*V;o.length=0;CUR=tid(tx,ty);
-  if(!FARM(tx,ty)){const k=ringKind(tx,ty);if(RMOD[k])RMOD[k](o,bx,by,night>.4);drawList(t,o);continue}
-  const tl=G.tiles[tx+','+ty];
-  if(tl.k==='wild'){for(let i=0;i<9;i++){const x=Math.floor(h3(bx,by,i+3)*10),y=Math.floor(h3(by,bx,i+5)*10);v(o,bx+x,by+y,1,i===0?0xffffff:i===1?0xffd34d:0x6aae55)}}
-  else if(tl.k==='deco')DMOD[tl.id](o,bx,by,night>.4);
-  else if(tl.lab){const[xs,ys]=LABBACK[ROT];labModel(o,bx,by,tl,night>.4,!isLab(tx+(xs?1:-1),ty),!isLab(tx,ty+(ys?1:-1)),xs,ys)}
-  else{const sp=tl.sp&&SPM[tl.sp],soil=sp&&sp.soil;
-   for(let x=0;x<10;x++)for(let y=0;y<10;y++){const X=bx+x,Y=by+y;
-    if(x===0||y===0||x===9||y===9){v(o,X,Y,1,0x8a5a36);v(o,X,Y,2,(x+y)%3===0?0xb57a46:0xa8713f);if((x===0||x===9)&&(y===0||y===9))v(o,X,Y,3,0x7d5030);continue}
-    let c;if(tl.st==='empty')c=h3(X,Y,3)<.5?0x6b4a33:0x5e4030;
-    else if(soil){c=h3(X,Y,3)<.5?0x6b4a33:0x5a3e2b;if(tl.st==='grow'&&h3(X,Y,5)<Math.min(1,tl.p/.4)*.35)c=0xece6da}
-    else{c=h3(X,Y,3)<.5?0xe2c178:0xd6b268;const col=tl.st==='grow'?Math.min(1,tl.p/.4):1;if(h3(X,Y,5)<col)c=h3(X,Y,6)<.5?0xf7f4ec:0xece6da}
-    if(tl.st==='contam'&&h3(X>>1,Y>>1,9)<.6)c=h3(X,Y,8)<.5?0x3f9a4a:0x2f7a3a;
-    v(o,X,Y,2,c)}}
-  drawList(t,o)}
- CUR=0;staticDirty=false}
-function sig(){let s=(night>.4?'n':'d')+G.size+'r'+ROT;for(let tx=1;tx<=G.size;tx++)for(let ty=1;ty<=G.size;ty++){const t=G.tiles[tx+','+ty];s+=t.k[0]+(t.k==='bed'?(t.lab?'L':'')+t.st[0]+(t.sp||'')+(t.st==='grow'?Math.floor(Math.min(1,t.p/.4)*8):''):t.k==='deco'?t.id:'')+'|'}return s}
+  const k0=vk(X,Y,0);gm.set(k0,[X,Y,0,over.has(k0)?over.get(k0):col]);const D=dep(X,Y);
+  for(let z=1;z<=D;z++){const q=h3(X,Y,z+20),k=vk(X,Y,-z);gm.set(k,[X,Y,-z,over.has(k)?over.get(k):z===1?0x9a6b45:q<.05?0x8d8a96:q<.08?0x5a8fd0:z%3===0?0x6a4630:0x7a5236])}}
+ GSET=gm;GROUND=grp(buildGeo(gm),null);GROUND.children.forEach(m=>{m.castShadow=false});R3.world.add(GROUND);
+ for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const k=tx+','+ty,l=FARM(tx,ty)?tileList(tx,ty):ring[k],g=grp(buildGeo(toMap(l),GSET),[tx,ty]);R3.world.add(g);CH[k]={g,sig:tileSig(tx,ty,nt)}}
+ for(const k in G.tiles)syncCrop(k);
+ LIGHTS=[];for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const bx=tx*V,by=ty*V;if(!FARM(tx,ty)){const kd=ringKind(tx,ty);if(kd==='lamp')LIGHTS.push([bx+5.5,8,by+5.5,0xffc870,1.3]);if(kd==='shed')LIGHTS.push([bx+9,4,by+4.5,0xffb860,.9])}}
+ const s=WV*.75,c=WV/2,sh=R3.sun.shadow.camera;sh.left=-s;sh.right=s;sh.top=s;sh.bottom=-s;sh.near=1;sh.far=WV*5;sh.updateProjectionMatrix();R3.sun.position.set(c+WV*.55,WV*1.4,c+WV*.3);R3.sun.target.position.set(c,0,c);
+ buildClouds();buildStars();R3.dirtyLights=true}
+function syncCrop(k){const t=G.tiles[k],key=t?cropKey(t):'',cur=CROP[k];if(cur&&cur.key===key)return;if(cur){drop(cur.g);delete CROP[k]}if(!key)return;const[tx,ty]=k.split(',').map(Number),g=grp(buildGeo(toMap(cropList(t,tx,ty))),[tx,ty]);R3.world.add(g);CROP[k]={g,key}}
+function sync3d(){if(!R3)return;if(staticDirty){staticDirty=false;rebuildWorld();return}const nt=night>.4;
+ for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const k=tx+','+ty,s=tileSig(tx,ty,nt),c=CH[k];if(c&&c.sig===s)continue;if(c)drop(c.g);const g=grp(buildGeo(toMap(tileList(tx,ty)),GSET),[tx,ty]);R3.world.add(g);CH[k]={g,sig:s};R3.dirtyLights=true}
+ for(const k in CROP)if(!G.tiles[k])syncCrop(k);for(const k in G.tiles)syncCrop(k)}
+
+/* ---- sky: clouds, stars ---- */
+function buildClouds(){if(R3.clouds)R3.clouds.forEach(drop);R3.clouds=[];for(let i=0;i<7;i++){const o=[],n=3+Math.floor(h3(i,2,3)*3);for(let j=0;j<n;j++){const cx=j*4+h3(i,j,1)*3,cz=h3(i,j,2)*4,r=2.5+h3(i,j,4)*2.5;ball(o,cx,cz,0,r,r*.7,(x,y,z)=>z<-1?0xe6ecf6:0xffffff)}
+ const g=grp(buildGeo(toMap(o)),null,false);g.scale.set(1.6,1.6,1.6);g.userData={a:i/7*Math.PI*2,r:WV*(1.9+h3(i,9,9)*.9),y:WV*.15+h3(i,8,8)*WV*.4,s:.008+h3(i,7,7)*.012};R3.scene.add(g);R3.clouds.push(g)}}
+function buildStars(){if(R3.stars){R3.scene.remove(R3.stars);R3.stars.geometry.dispose()}const n=260,p=new Float32Array(n*3),c=WV/2;for(let i=0;i<n;i++){const a=h3(i,1,1)*Math.PI*2,e=.15+h3(i,2,2)*1.3,R=WV*6;p[i*3]=c+Math.cos(a)*Math.cos(e)*R;p[i*3+1]=Math.sin(e)*R;p[i*3+2]=c+Math.sin(a)*Math.cos(e)*R}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));R3.stars=new THREE.Points(g,new THREE.PointsMaterial({color:0xfff6e0,size:2,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false}));R3.scene.add(R3.stars)}
+
+/* ---- init ---- */
+const MAXP=500,MAXC=240;
+function init3d(){if(!HAS3D){toast('This device cannot show the 3D island');return}
+ const r=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true,powerPreference:'high-performance'});r.setClearColor(0x000000,0);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,1,.5,6000),hemi=new THREE.HemisphereLight(0xfff4e0,0x6a7a4a,.85),sun=new THREE.DirectionalLight(0xffffff,.75);
+ sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;scene.add(hemi,sun,sun.target);
+ const pls=[];for(let i=0;i<8;i++){const p=new THREE.PointLight(0xffc870,0,30,2);scene.add(p);pls.push(p)}
+ const world=new THREE.Group();scene.add(world);
+ R3={r,scene,cam,hemi,sun,pls,world,matLit:new THREE.MeshLambertMaterial({vertexColors:true}),matGlow:new THREE.MeshBasicMaterial({vertexColors:true})};
+ FT=faceTemplates();
+ const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(MAXP*3),3));pg.setAttribute('color',new THREE.BufferAttribute(new Float32Array(MAXP*3),3));
+ R3.pts=new THREE.Points(pg,new THREE.PointsMaterial({size:2,sizeAttenuation:false,vertexColors:true,depthWrite:false,transparent:true}));R3.pts.frustumCulled=false;scene.add(R3.pts);
+ R3.cubes=new THREE.InstancedMesh(new THREE.BoxGeometry(.8,.8,.8),new THREE.MeshLambertMaterial({color:0xffffff}),MAXC);R3.cubes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);R3.cubes.frustumCulled=false;R3.cubes.setColorAt(0,new THREE.Color(1,1,1));scene.add(R3.cubes);
+ const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(15),3));R3.sel=new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xffffff,depthTest:false,transparent:true}));R3.sel.renderOrder=9;R3.sel.frustumCulled=false;scene.add(R3.sel);
+ const co=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++){if(a!==1&&b!==1&&(a+b)%4===0)continue;v(co,a,b,0,0xf6ead2);v(co,a,b,1,0xf6ead2)}const cap=0xb48cff;
+ disc(co,1,1,2,2.3,(x,y,d)=>h3(x+7,y+7,3)<.2?0xffffff:d>1.6?lighten(cap,.88):cap);disc(co,1,1,3,1.5,(x,y)=>h3(x+3,y+3,4)<.25?0xffffff:cap);v(co,1,1,4,cap);v(co,0,3,1,0x3c2b45);v(co,2,3,1,0x3c2b45);
+ R3.critGeo=buildGeo(toMap(co));for(const k of['lit','glow'])if(R3.critGeo[k])R3.critGeo[k].translate(-1.5,0,-1.5);R3.crits=[];
+ const ko=[];v(ko,0,0,0,0xff9f5a);v(ko,1,0,0,0xff9f5a);v(ko,2,0,0,0xffffff);R3.koiGeo=buildGeo(toMap(ko));R3.koi=[0,1].map(()=>{const g=grp(R3.koiGeo,null,false);g.scale.set(.6,.6,.6);scene.add(g);return g});
+ resize();camReset(true)}
+function resize(){if(!R3)return;const w=innerWidth,h=innerHeight,dpr=devicePixelRatio||1,px=Math.max(1,PXD/dpr);R3.r.setPixelRatio(1);R3.r.setSize(Math.max(1,Math.ceil(w/px)),Math.max(1,Math.ceil(h/px)),false);cv.style.width=w+'px';cv.style.height=h+'px';R3.cam.aspect=w/h;R3.cam.updateProjectionMatrix();R3.pts.material.size=Math.max(2,Math.round(2*3/PXD));clampCT()}
+
+/* ---- camera: smooth orbit, tilt, zoom, glide ---- */
+const CAM={yaw:Math.PI/4,pitch:.62,dist:300,x:35,z:35},CT={...CAM},VEL={x:0,z:0,yaw:0};let dragging=false;
+function fitDist(){const c=R3.cam,vh=Math.tan(c.fov*Math.PI/360),hh=vh*c.aspect,Rr=WV*.66;return Math.max(Rr/hh,Rr*.9/vh)}
+function clampCT(){if(!R3)return;const fd=fitDist();CT.pitch=clamp(CT.pitch,.18,1.48);CT.dist=clamp(CT.dist,fd*.12,fd*1.7);CT.x=clamp(CT.x,-WV*.1,WV*1.1);CT.z=clamp(CT.z,-WV*.1,WV*1.1)}
+function camReset(instant){CT.yaw=Math.round((CT.yaw-Math.PI/4)/(Math.PI/2))*Math.PI/2+Math.PI/4;CT.pitch=.62;CT.dist=fitDist();CT.x=WV/2;CT.z=WV/2;VEL.x=VEL.z=VEL.yaw=0;if(instant)Object.assign(CAM,CT)}
+function rotate(d){CT.yaw+=d*Math.PI/2;VEL.yaw=0;snd('tick')}
+function camUpdate(dt){if(!dragging){CT.x+=VEL.x*dt;CT.z+=VEL.z*dt;CT.yaw+=VEL.yaw*dt;const f=Math.exp(-dt*3.5);VEL.x*=f;VEL.z*=f;VEL.yaw*=f}
+ if(keys.size){const s=dt*60;if(keys.has('q'))CT.yaw-=.03*s;if(keys.has('e'))CT.yaw+=.03*s;if(keys.has('w'))CT.pitch+=.02*s;if(keys.has('s'))CT.pitch-=.02*s;if(keys.has('=')||keys.has('+'))CT.dist*=1-.02*s;if(keys.has('-'))CT.dist*=1+.02*s;
+  const pv=6*s;if(keys.has('arrowleft'))panBy(pv,0);if(keys.has('arrowright'))panBy(-pv,0);if(keys.has('arrowup'))panBy(0,pv);if(keys.has('arrowdown'))panBy(0,-pv)}
+ clampCT();const k=1-Math.exp(-dt*12);CAM.yaw+=(CT.yaw-CAM.yaw)*k;CAM.pitch+=(CT.pitch-CAM.pitch)*k;CAM.dist*=Math.pow(CT.dist/CAM.dist,k);CAM.x+=(CT.x-CAM.x)*k;CAM.z+=(CT.z-CAM.z)*k;
+ const hz=CAM.dist*Math.cos(CAM.pitch);R3.cam.position.set(CAM.x+hz*Math.sin(CAM.yaw),CAM.dist*Math.sin(CAM.pitch)+2,CAM.z+hz*Math.cos(CAM.yaw));R3.cam.lookAt(CAM.x,2,CAM.z)}
+function panBy(dx,dy){const wpp=2*CAM.dist*Math.tan(R3.cam.fov*Math.PI/360)/innerHeight,sp=Math.max(.35,Math.sin(CAM.pitch)),c=Math.cos(CAM.yaw),s=Math.sin(CAM.yaw);CT.x+=(-c*dx-s*dy/sp)*wpp;CT.z+=(s*dx-c*dy/sp)*wpp}
+
+/* ---- input ---- */
+const PTR=new Map(),keys=new Set();let g1=null,g2=null,lastTap=0;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('touchend',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
+cv.addEventListener('pointerdown',e=>{PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});try{cv.setPointerCapture(e.pointerId)}catch(_){}VEL.x=VEL.z=VEL.yaw=0;
+ if(PTR.size===1)g1={x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,t:performance.now(),t0:performance.now(),moved:false,orbit:e.pointerType==='mouse'&&(e.button===2||e.shiftKey||e.altKey||e.metaKey||e.ctrlKey)};
+ else if(PTR.size===2){const[a,b]=[...PTR.values()];g2={d:Math.hypot(a.x-b.x,a.y-b.y),a:Math.atan2(b.y-a.y,b.x-a.x),my:(a.y+b.y)/2,t:performance.now()};if(g1)g1.moved=true;dragging=true}});
+cv.addEventListener('pointermove',e=>{if(!PTR.has(e.pointerId))return;PTR.set(e.pointerId,{x:e.clientX,y:e.clientY});const now=performance.now();
+ if(PTR.size>=2&&g2){const[a,b]=[...PTR.values()],d=Math.hypot(a.x-b.x,a.y-b.y),an=Math.atan2(b.y-a.y,b.x-a.x),my=(a.y+b.y)/2;let da=an-g2.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;
+  CT.dist*=g2.d/Math.max(10,d);CT.yaw+=da;const dtw=Math.max(8,now-g2.t)/1000;VEL.yaw=VEL.yaw*.5+da/dtw*.5;CT.pitch+=(my-g2.my)*.006;g2.d=Math.max(10,d);g2.a=an;g2.my=my;g2.t=now;return}
+ if(!g1)return;const dx=e.clientX-g1.lx,dy=e.clientY-g1.ly;if(!g1.moved&&Math.hypot(e.clientX-g1.x,e.clientY-g1.y)>7){g1.moved=true;dragging=true}
+ if(g1.moved){const dtw=Math.max(8,now-g1.t)/1000;if(g1.orbit){CT.yaw-=dx*.008;CT.pitch+=dy*.006;VEL.yaw=VEL.yaw*.5+(-dx*.008/dtw)*.5}else{const ox=CT.x,oz=CT.z;panBy(dx,dy);VEL.x=VEL.x*.4+(CT.x-ox)/dtw*.6;VEL.z=VEL.z*.4+(CT.z-oz)/dtw*.6}}
+ g1.lx=e.clientX;g1.ly=e.clientY;g1.t=now});
+function ptrUp(e){const had=PTR.has(e.pointerId);PTR.delete(e.pointerId);const now=performance.now();
+ if(e.type==='pointerup'&&had&&g1&&!g1.moved&&PTR.size===0&&now-g1.t0<600){const hit=pick(e.clientX,e.clientY);if(!hit&&now-lastTap<380){camReset();toast('View reset')}lastTap=now;tap(e.clientX,e.clientY)}
+ if(g1&&now-g1.t>90){VEL.x=VEL.z=0;if(!g2)VEL.yaw=0}if(g2&&now-g2.t>90)VEL.yaw=0;
+ if(PTR.size<2)g2=null;if(PTR.size===1){const p=[...PTR.values()][0];g1={x:p.x,y:p.y,lx:p.x,ly:p.y,t:now,t0:now,moved:true,orbit:false}}if(PTR.size===0){g1=null;dragging=false}}
+cv.addEventListener('pointerup',ptrUp);cv.addEventListener('pointercancel',ptrUp);
+cv.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey)CT.dist*=Math.exp(e.deltaY*.012);else{CT.dist*=Math.exp(e.deltaY*.0016);CT.yaw-=e.deltaX*.004}},{passive:false});
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;const K=e.key.toLowerCase();if(K==='escape'){if(moveFrom){moveFrom=null;ctxTile=null;hud()}closeSheet();return}if(K==='r'){camReset();return}if(['q','e','w','s','=','+','-','arrowleft','arrowright','arrowup','arrowdown'].includes(K)){keys.add(K);if(K.startsWith('arrow'))e.preventDefault()}});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>keys.clear());
+(()=>{const b=$('#hRot');let lp=null;b.addEventListener('pointerdown',()=>{lp=setTimeout(()=>{lp='done';camReset();snd('tick');toast('View reset')},550)});b.addEventListener('pointerup',()=>{if(lp!=='done'){clearTimeout(lp);rotate(1)}lp=null});b.addEventListener('pointerleave',()=>{if(lp&&lp!=='done')clearTimeout(lp);lp=null});b.onclick=null})();
+
+/* exact picking: cast a ray into the 3D scene */
+let RC=null;const NDC={x:0,y:0};
+function pick(cx,cy){if(!R3)return null;RC=RC||new THREE.Raycaster();RC.setFromCamera(new THREE.Vector2(cx/innerWidth*2-1,-(cy/innerHeight)*2+1),R3.cam);const objs=[];R3.world.traverse(o=>{if(o.isMesh)objs.push(o)});
+ for(const h of RC.intersectObjects(objs,false)){const t=h.object.userData.t;if(t)return t;const p=h.point,n=h.face?h.face.normal:{x:0,z:0},tx=Math.floor((p.x-n.x*.05)/V),ty=Math.floor((p.z-n.z*.05)/V);return tx>=0&&ty>=0&&tx<NT&&ty<NT?[tx,ty]:null}return null}
+function tap(cx,cy){const p=pick(cx,cy);
+ if(moveFrom){if(!p||!FARM(p[0],p[1])){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}const k=p[0]+','+p[1];if(k!==moveFrom){const a=G.tiles[moveFrom];G.tiles[moveFrom]=G.tiles[k];G.tiles[k]=a;bump();snd('b');toast('Moved')}moveFrom=null;ctxTile=null;hud();return}
+ if(!p)return;const[tx,ty]=p,k=tx+','+ty;
+ if(!FARM(tx,ty))return ringSheet(ringKind(tx,ty));
+ const t=G.tiles[k];
+ if(t.k==='wild')return wildSheet(k);if(t.k==='deco')return decoSheet(k);
+ if(t.st==='ready'){const sp=SPM[t.sp],val=harvest(k);if(val){snd('h');popFx(k,val);burst(k,sp.cap)}hud();return}
+ bedSheet(k)}
+let _pv=null;function scr(x,y,z){_pv=_pv||new THREE.Vector3();_pv.set(x,y,z).project(R3.cam);return[(_pv.x+1)/2*innerWidth,(1-_pv.y)/2*innerHeight]}
+function popFx(k,val,h){const[tx,ty]=k.split(',').map(Number),[sx,sy]=R3?scr(tx*V+5,8,ty*V+5):[innerWidth/2,innerHeight/2];const d=document.createElement('div');d.className='fly'+(h?' h':'');d.textContent='+$'+fmt(val);d.style.left=sx+'px';d.style.top=sy+'px';$('#fx').appendChild(d);setTimeout(()=>d.remove(),1150)}
+
+/* ---------------- frame ---------------- */
+function nightLevel(){if(G.opt.tod===1)return 0;if(G.opt.tod===2)return 1;const d=new Date(),h=d.getHours()+d.getMinutes()/60;if(h>=20.5||h<5.5)return 1;if(h>=18.5)return(h-18.5)/2;if(h<7)return 1-(h-5.5)/1.5;return 0}
+function setSky(){const n=night,c=n>.75?'night':n>.15?'dusk':'day';if(document.body.className!==c&&!document.body.classList.contains('trip'))document.body.className=c}
+let FF=[];const _m4=()=>new THREE.Matrix4(),_c=()=>new THREE.Color();let M4=null,CC=null;
+function lightsFrame(n){const L=[...LIGHTS];for(const k in G.tiles){const t=G.tiles[k],[tx,ty]=k.split(',').map(Number),bx=tx*V,by=ty*V;if(t.k==='deco'&&t.id==='lamp')L.push([bx+5.5,8,by+5.5,0xffc870,1.3]);else if(t.k==='bed'&&t.lab)L.push([bx+5,7,by+5,t.sp==='myst'?0xb48cff:0xcfe6ff,.8]);else if(t.k==='bed'&&t.sp==='myst'&&t.st!=='empty')L.push([bx+5,6,by+5,0xb48cff,1])}
+ const cx=CAM.x,cz=CAM.z;L.sort((a,b)=>Math.hypot(a[0]-cx,a[2]-cz)-Math.hypot(b[0]-cx,b[2]-cz));
+ R3.pls.forEach((p,i)=>{const l=L[i];if(!l||n<.25){p.intensity=0;return}p.position.set(l[0],l[1],l[2]);p.color.setHex(l[3]);p.intensity=l[4]*Math.min(1,(n-.25)/.4)*(1+.06*Math.sin(tm*7+i))})}
+function render(dt){tm+=dt;const n=nightLevel();night=n;if((n>.4)!==(lastNight>.4)&&lastNight>=0)staticDirty=true;lastNight=n;setSky();if(!R3)return;
+ camUpdate(dt);syncAcc+=dt;if(staticDirty||syncAcc>.25){syncAcc=0;sync3d()}
+ const H=R3.hemi,S=R3.sun;H.intensity=.85-.48*n;H.color.setRGB(1-.45*n,.96-.38*n,.88-.05*n);H.groundColor.setRGB(.42-.25*n,.48-.25*n,.29-.05*n);S.intensity=.75-.55*n;S.color.setRGB(1-.4*n,1-.32*n,1);lightsFrame(n);
+ R3.stars.material.opacity=clamp((n-.3)/.4,0,1);
+ for(const g of R3.clouds){const u=g.userData;u.a+=u.s*dt;g.position.set(WV/2+Math.cos(u.a)*u.r,u.y,WV/2+Math.sin(u.a)*u.r)}
+ const[px0,py0]=pondPos();R3.koi.forEach((g,i)=>{const a=tm*.6+i*Math.PI;g.position.set(px0+Math.cos(a)*2,.4,py0+Math.sin(a)*2);g.rotation.y=-a})
+ for(const k in CROP){const t=G.tiles[k];CROP[k].g.position.y=t&&t.st==='ready'?Math.max(0,Math.sin(tm*5+k.length*1.7+k.charCodeAt(0)))*.5:0}
+ while(R3.crits.length<crit.length){const g=grp(R3.critGeo,null);R3.world.add(g);R3.crits.push(g)}while(R3.crits.length>crit.length)R3.world.remove(R3.crits.pop());
+ crit.forEach((c,i)=>{const g=R3.crits[i],X=c.x,Y=c.y,tl=G.tiles[(Math.round(X)/V|0)+','+(Math.round(Y)/V|0)],inBed=tl&&tl.k==='bed'&&Math.round(X)%V>0&&Math.round(X)%V<8&&Math.round(Y)%V>0&&Math.round(Y)%V<8,base=inBed?BZ:1,hop=c.mv?Math.abs(Math.sin(c.ph))*1.6:0;
+  if(c.px!=null){const mx=X-c.px,mz=Y-c.py;if(Math.abs(mx)+Math.abs(mz)>.001){const tgt=Math.atan2(mx,mz);let d=tgt-(c.hd||0);while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;c.hd=(c.hd||0)+d*Math.min(1,dt*10)}}c.px=X;c.py=Y;
+  g.position.set(X+1.5,base+hop,Y+1.5);g.rotation.y=c.hd||0});
+ // particles
+ const P=R3.pts.geometry.attributes.position.array,C=R3.pts.geometry.attributes.color.array;let np=0;const pt=(x,y,z,r,g,b)=>{if(np>=MAXP)return;P[np*3]=x;P[np*3+1]=y;P[np*3+2]=z;C[np*3]=r;C[np*3+1]=g;C[np*3+2]=b;np++};
+ for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||t.st!=='ready')continue;const[tx,ty]=k.split(',').map(Number),bx=tx*V,by=ty*V;for(let i=0;i<3;i++){const ph=(tm*1.2+i*.33+h3(tx,ty,i))%1;if(ph>.75)continue;pt(bx+1.5+h3(tx,ty,i+3)*7,6+ph*8,by+1.5+h3(ty,tx,i+7)*7,1,ph<.4?1:.95,ph<.4?1:.55)}
+  if(n>.4&&Math.random()<dt*1.5)PT.push({t:'p',x:bx+1+Math.random()*8,y:by+1+Math.random()*8,z:7,vx:0,vy:0,vz:2,life:2.5,c:SPORE})}
+ for(let i=0;i<4;i++)pt(px0-2.5+((tm*.5+i*.29)%1)*5,.6,py0-2.5+h3(i,3,3)*5,.85,.95,1);
+ if(n>.3){const want=Math.round(22*n);while(FF.length<want)FF.push({x:Math.random()*WV,y:Math.random()*WV,z:2+Math.random()*7,a:Math.random()*6,s:.5+Math.random(),ph:Math.random()*6});FF.length=Math.min(FF.length,want);
+  for(const f of FF){f.a+=(Math.random()-.5)*dt*3;f.x+=Math.cos(f.a)*f.s*dt*2;f.y+=Math.sin(f.a)*f.s*dt*2;f.z+=Math.sin(tm*1.3+f.ph)*dt*.6;if(f.x<0||f.y<0||f.x>WV||f.y>WV){f.x=Math.random()*WV;f.y=Math.random()*WV}const on=(Math.sin(tm*2.2+f.ph)+1)/2;if(on>.35)pt(f.x,f.z,f.y,.6+on*.4,1,.45)}}else FF.length=0;
+ const[sx0,sy0]=shedPos();if(Math.random()<dt*1.4)PT.push({t:'v',x:sx0,y:sy0,z:14,vx:.6,vy:-.3,vz:3,life:2.4,c:0xe9e6ef,g:0});
+ PT=PT.filter(p=>(p.life-=dt)>0);M4=M4||_m4();CC=CC||_c();let nc=0;
+ for(const p of PT){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.g!==0&&p.t==='v')p.vz-=36*dt;
+  if(p.t==='v'){if(nc>=MAXC)continue;const s=p.g===0?.6+(2.4-p.life)*.5:1;M4.makeScale(s,s,s);M4.setPosition(p.x,p.z,p.y);R3.cubes.setMatrixAt(nc,M4);CC.setHex(p.c);R3.cubes.setColorAt(nc,CC);nc++}else{const c=shades(p.c)[0];pt(p.x,p.z,p.y,(c&255)/255,(c>>8&255)/255,(c>>16&255)/255)}}
+ R3.cubes.count=nc;R3.cubes.instanceMatrix.needsUpdate=true;if(R3.cubes.instanceColor)R3.cubes.instanceColor.needsUpdate=true;
+ R3.pts.geometry.setDrawRange(0,np);R3.pts.geometry.attributes.position.needsUpdate=true;R3.pts.geometry.attributes.color.needsUpdate=true;
+ const sk=moveFrom||(curSheet&&ctxTile);if(sk&&G.tiles[sk]){const[tx,ty]=sk.split(',').map(Number),y=(G.tiles[sk].k==='bed'?3:1)+.05,x0=tx*V,z0=ty*V,a=R3.sel.geometry.attributes.position.array;[[x0,z0],[x0+V,z0],[x0+V,z0+V],[x0,z0+V],[x0,z0]].forEach(([x,z],i)=>{a[i*3]=x;a[i*3+1]=y;a[i*3+2]=z});R3.sel.geometry.attributes.position.needsUpdate=true;R3.sel.material.color.setHex(moveFrom?((tm*4|0)%2?0xffd85a:0xe54848):((tm*3|0)%2?0xffffff:0xffd85a));R3.sel.visible=true}else R3.sel.visible=false;
+ R3.r.render(R3.scene,R3.cam)}
 
 /* ---------------- particles, critters ---------------- */
 let PT=[],crit=[],clouds=[],stars=[];
@@ -621,13 +756,13 @@ function audio(){if(AC)return AC;try{const A=window.AudioContext||window.webkitA
  const dl=AC.createDelay(1),fb=AC.createGain(),wet=AC.createGain();dl.delayTime.value=.34;fb.gain.value=.3;wet.gain.value=.25;dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(m);
  MG=AC.createGain();MG.connect(m);MG.connect(dl);SG=AC.createGain();SG.connect(m);musicGain();
  const len=AC.sampleRate*.4,buf=AC.createBuffer(1,len,AC.sampleRate),dt=buf.getChannelData(0);for(let i=0;i<len;i++)dt[i]=Math.random()*2-1;NZ=buf}catch(e){AC=null}return AC}
-function musicGain(){if(MG)MG.gain.value=G.opt.mus?.5:0;if(SG)SG.gain.value=G.opt.snd?1:0}
+function musicGain(){if(MG)MG.gain.value=G.opt.mus?.7:0;if(SG)SG.gain.value=G.opt.snd?1:0}
 function tone(dest,t,f,dur,type,vol,att=.006,vib=0,f2=0){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur*.8);
  if(vib){const l=AC.createOscillator(),lg=AC.createGain();l.frequency.value=5.2;lg.gain.value=vib;l.connect(lg);lg.connect(o.frequency);l.start(t);l.stop(t+dur+.1)}
  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(dest);o.start(t);o.stop(t+dur+.05)}
 const mtof=m=>440*Math.pow(2,(m-69)/12);
 const PROG_DAY=[[60,64,67],[57,60,64],[53,57,60],[55,59,62]],PROG_NIGHT=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],PENTA=[60,62,64,67,69,72,74,76,79];
-function musicTick(){if(!AC||!G.opt.mus||AC.state!=='running')return;const nightMode=night>.5,bpm=nightMode?66:82,e8=60/bpm/2,prog=nightMode?PROG_NIGHT:PROG_DAY;
+function musicTick(){if(!AC||!G.opt.mus)return;if(AC.state!=='running')return;const nightMode=night>.5,bpm=nightMode?66:82,e8=60/bpm/2,prog=nightMode?PROG_NIGHT:PROG_DAY;
  if(nextT<AC.currentTime)nextT=AC.currentTime+.06;
  while(nextT<AC.currentTime+.45){const st=mstep,t=nextT,bar=Math.floor(st/8),pos=st%8,ch=prog[bar%4],phrase=Math.floor(bar/2),seed=Math.floor(bar/16);
   if(pos===0)for(const n of ch)tone(MG,t,mtof(n-12),e8*8,'triangle',.012,.5);
@@ -647,12 +782,14 @@ function snd(kind){if(!G.opt.snd)return;if(!audio())return;if(AC.state!=='runnin
  case'trip':[60,64,67,71,74,79,83,86].forEach((n,i)=>tone(SG,t+i*.5,mtof(n),1.6,'sine',.045,.3,6));break;
  case's':{const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NZ;f.type='bandpass';f.frequency.value=3200;f.Q.value=.8;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+.35);s.connect(f);f.connect(g);g.connect(SG);s.start(t);s.stop(t+.4);break}
  default:tone(SG,t,600,.1,'triangle',.05)}}
-const unlockAudio=()=>{if(audio()&&AC.state!=='running')AC.resume()};
-addEventListener('pointerdown',unlockAudio,{passive:true});addEventListener('keydown',unlockAudio);
-/* ---------------- optional anonymous counts (only if GC_CODE is set, never in Claude, and switchable off) ---------------- */
-function track(p){if(!GC_CODE||IN_CLAUDE||!G.opt.stats)return;try{const i=new Image();i.referrerPolicy='no-referrer';i.src='https://'+GC_CODE+'.goatcounter.com/count?p='+encodeURIComponent(p)+'&t=Shroomstead&rnd='+Math.random().toString(36).slice(2)}catch(e){}}
-function trackOpen(){track(STANDALONE?'/open/home-screen':'/open/browser');if(STANDALONE&&!G.inst){G.inst=1;bump();track('/install')}}
-let sessSent=false;function sessionEnd(){if(sessSent)return;const m=(Date.now()-sessStart)/60000;if(m<.5)return;sessSent=true;track('/play/'+(m<5?'under-5-min':m<15?'5-15-min':m<30?'15-30-min':m<60?'30-60-min':'over-60-min'));setTimeout(()=>{sessSent=false},2000)}
+let silentEl=null;
+function silentLoop(){/* a silent looping <audio> puts iOS into media playback, so the ring/silent switch no longer mutes the game */
+ if(silentEl)return;try{const sr=8000,n=sr/2,b=new ArrayBuffer(44+n*2),d=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');d.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,sr*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,n*2,true);
+  silentEl=document.createElement('audio');silentEl.setAttribute('playsinline','');silentEl.loop=true;silentEl.preload='auto';silentEl.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));silentEl.volume=.01;silentEl.play().catch(()=>{silentEl=null})}catch(e){silentEl=null}}
+function unlockAudio(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
+ if(G.opt.mus||G.opt.snd)silentLoop();if(audio()&&AC.state!=='running')AC.resume().then(()=>{nextT=0}).catch(()=>{})}
+for(const ev of['touchend','pointerup','click','keydown'])addEventListener(ev,unlockAudio,{passive:true,capture:true});
 /* ---------------- pixel icons ---------------- */
 const PAL={l:'#c9b8f0',L:'#efe7ff',m:'#9d86d8',k:'#3c2b45',r:'#e5484d',w:'#fff8ee',c:'#f3e3c3',y:'#f5c542',Y:'#ffe9a3',o:'#c98a1e',g:'#3f9a5a',G:'#8fd68a',b:'#5b8fd6',B:'#a9c9f5',s:'#b9b4c7',S:'#8a8698',p:'#c77ddb',P:'#ecc3f5',n:'#9a6a43',v:'#b48cff'};
 const ICONS={
@@ -692,7 +829,7 @@ function makeThumbs(){for(const s of SP)TH[s.id]=thumbFrom(o=>{for(let x=1;x<9;x
  TH.labbay=thumbFrom(o=>{labModel(o,0,0,{sp:'cordy',st:'ready',p:1},false,1,1,0,0);MOD.cordy(o,0,0,SPM.cordy,1)})}
 
 /* ---------------- HUD & UI ---------------- */
-$('#icoCoin').innerHTML=pix('coin');$('#hSet').innerHTML=pix('gear','big');$('#hRot').innerHTML=pix('rot','big');$('#hRot').onclick=()=>rotate(1);
+$('#icoCoin').innerHTML=pix('coin');$('#hSet').innerHTML=pix('gear','big');$('#hRot').innerHTML=pix('rot','big');
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=pix(e.dataset.i));
 let toastT=0;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
 let moveFrom=null;
@@ -705,7 +842,8 @@ function hud(){$('#coins').textContent=fmt(G.coins);{const lv=$('#lvl'),h=G.lvl+
  else if(G.ords[0]){const o=G.ords[0],s=SPM[o.sp];h='<img alt="" src="'+TH[s.id]+'"><span>'+(o.rush?'Rush · ':'')+esc(o.who)+': '+o.have+'/'+o.n+' '+esc(s.n)+'</span><i class="mini"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></i>'}
  if(chip.dataset.h!==h){chip.innerHTML=h;chip.dataset.h=h}chip.style.display=h?'flex':'none'}
 const sheet=$('#sheet'),scrim=$('#scrim');let sheetTick=null,ctxTile=null,curSheet='',confirmK='';
-function openSheet(id,title,html,tick){const same=curSheet===id;curSheet=id;$('#sTitle').textContent=title;$('#sBody').innerHTML=html;if(!same)sheet.scrollTop=0;sheet.classList.add('open');scrim.classList.add('on');sheetTick=tick||null;confirmK=''}
+let sheetOpenedAt=0;
+function openSheet(id,title,html,tick){if(!sheet.classList.contains('open'))sheetOpenedAt=performance.now();const same=curSheet===id;curSheet=id;$('#sTitle').textContent=title;$('#sBody').innerHTML=html;if(!same)sheet.scrollTop=0;sheet.classList.add('open');scrim.classList.add('on');sheetTick=tick||null;confirmK=''}
 function closeSheet(){replantMode=false;sheet.classList.remove('open');scrim.classList.remove('on');sheetTick=null;curSheet='';if(!moveFrom)ctxTile=null;setTab('farm')}
 let curTab='farm';function setTab(t){curTab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
 const TABS=['farm','up','rs','mk','cb'],TABOF={up:'up',rs:'rs',rn:'rs',mk:'mk',cb:'cb',cbsp:'cb',st:'cb'};
@@ -725,11 +863,11 @@ function bedSheet(k){ctxTile=k;const t=G.tiles[k];
  if(t.st==='contam'){const sp=SPM[t.sp],cost=cleanCost(t);openSheet('bed','Contaminated bed','<div class="big"><img alt="" src="'+TH[sp.id]+'"><div class="tx"><b>Green mold</b><small>'+esc(sp.n)+' bed</small></div></div><p class="note">Trichoderma got into this bed. It usually means the spawn or substrate was not fully sterilized. Pressure Cooker upgrades and Sterile research cut the odds (now '+Math.round(contamP()*1000)/10+'%). Lab bays never get contaminated.</p><button class="btn red wide" data-a="clean" '+(G.coins<cost?'disabled':'')+'>Clean and sterilize'+(cost?' · $'+fmt(cost):' (free)')+'</button>'+tileActions(k));return}
  const sp=SPM[t.sp];
  const left=()=>(1-t.p)/growRate(t,sp);
- const body=()=>{const st=STAGE(t.p,sp);return'<div class="big"><img alt="" src="'+(t.lab?TH.labbay:TH[sp.id])+'"><div class="tx"><b>'+esc(sp.n)+(t.lab?' · lab building '+(labBuildings().id[k]+1):'')+'</b><small>'+st[0]+' · flush '+(t.fl+1)+' of '+flushes()+'</small></div></div><div class="prog"><i id="pb" style="width:'+Math.round(t.p*100)+'%"></i></div><p class="note" id="pt">'+st[1]+(t.st==='grow'?' About '+fmtT(left())+' left. It keeps growing while the game is closed.':'')+'</p><div class="kv"><div><small>Sells for</small><b>$'+fmt(sell(sp,t))+'</b></div><div><small>Contamination</small><b>'+(t.lab?'None in the lab':t.fl?'Safe':t.p>.45?'Safe now':'Watching')+'</b></div></div><p class="note">'+esc(sp.f)+'</p>'};
+ const body=()=>{const st=STAGE(t.p,sp);return'<div class="big"><img alt="" src="'+(t.lab?TH.labbay:TH[sp.id])+'"><div class="tx"><b>'+esc(sp.n)+(t.lab?' · lab building '+(labBuildings().id[k]+1):'')+'</b><small>'+st[0]+' · flush '+(t.fl+1)+' of '+flushes()+'</small></div></div><div class="prog"><i id="pb" style="width:'+Math.round(t.p*100)+'%"></i></div><p class="note" id="pt">'+st[1]+(t.st==='grow'?' About '+fmtT(left())+' left. It keeps growing while the game is closed.':'')+'</p><div class="kv"><div><small>Sells for</small><b>$'+fmt(sell(sp,t))+'</b></div>'+(t.lab?'<div><small>Lab bonus</small><b>×'+labY().toFixed(2)+' harvest · ×'+labS().toFixed(2)+' speed</b></div>':'')+'<div><small>Contamination</small><b>'+(t.lab?'None in the lab':t.fl?'Safe':t.p>.45?'Safe now':'Watching')+'</b></div></div><p class="note">'+esc(sp.f)+'</p>'};
  openSheet('bed',sp.n,body()+'<button class="btn wide" data-a="mist">Mist the bed (+3% growth)</button><button class="btn ghost wide" data-a="change">Change mushroom</button><button class="btn ghost wide" data-a="compost">Compost this bed</button>'+tileActions(k),
   ()=>{if(G.tiles[k]!==t||t.st!=='grow'){if(t.st==='ready')closeSheet();return}const pb=$('#pb'),pt=$('#pt');if(pb)pb.style.width=Math.round(t.p*100)+'%';if(pt){const st=STAGE(t.p,sp);pt.textContent=st[1]+' About '+fmtT(left())+' left. It keeps growing while the game is closed.'}})}
 function wildSheet(k){ctxTile=k;const c=bedCost(),own=DECO.filter(d=>G.deco[d.id]);
- openSheet('wild','Wild plot','<p class="note">Clover and a few weeds. Clear it to build a raised grow bed'+(R('l1')?' or an indoor lab bay':'')+', or place decor here (charm raises prices).</p><button class="btn wide" data-a="build" '+(G.coins<c?'disabled':'')+'>Build grow bed · $'+fmt(c)+'</button>'+(R('l1')?'<button class="btn wide" data-a="buildlab" '+(G.coins<newLabCost(k)+c?'disabled':'')+'>'+(!labCount()?'Build your first lab':nextToLab(k)?'Expand the lab building here':'Start a new lab building here')+' · $'+fmt(newLabCost(k)+c)+'</button><p class="note">Lab bays next to each other join into one building. A new building somewhere else costs double.</p>':'')+(own.length?'<h3>Place decor</h3>'+own.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100)+'% charm · you own '+G.deco[d.id]+'</small></div><button class="btn" data-a="place" data-id="'+d.id+'">Place</button></div>').join(''):'<p class="note">Decor you buy at the Market shows up here.</p>'))}
+ openSheet('wild','Wild plot','<p class="note">Clover and a few weeds. Clear it to build a raised grow bed'+(R('l1')?' or an indoor lab bay':'')+', or place decor here (charm raises prices).</p><button class="btn wide" data-a="build" '+(G.coins<c?'disabled':'')+'>Build grow bed · $'+fmt(c)+'</button>'+(R('l1')?'<button class="btn wide" data-a="buildlab" '+(G.coins<newLabCost(k)+c?'disabled':'')+'>'+(!labCount()?'Build your first lab':nextToLab(k)?'Expand the lab building here':'Start a new lab building here')+' · $'+fmt(newLabCost(k)+c)+'</button><p class="note">Why a lab? A lab bay is a bed that never gets mold and grows '+labS().toFixed(2)+'× faster with '+labY().toFixed(2)+'× bigger harvests, on top of every normal upgrade. Climate Chamber research and the lab upgrades push that to about 4 to 5 times. Only labs can grow Cordyceps and the Mysterious Culture. Bays next to each other join into one building; a new building somewhere else costs double.</p>':'')+(own.length?'<h3>Place decor</h3>'+own.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100)+'% charm · you own '+G.deco[d.id]+'</small></div><button class="btn" data-a="place" data-id="'+d.id+'">Place</button></div>').join(''):'<p class="note">Decor you buy at the Market shows up here.</p>'))}
 function decoSheet(k){ctxTile=k;const d=DM[G.tiles[k].id];openSheet('deco',d.n,'<div class="big"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100*(R('e5')?2:1))+'% charm on every sale</small></div></div><p class="note">'+esc(d.d)+'</p><button class="btn ghost wide" data-a="pickup">Pick up (keeps it in your inventory)</button>'+tileActions(k))}
 function spInfo(id){const s=SPM[id],lk=spLockText(s);openSheet('spinfo',s.n,'<div class="big"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(s.n)+'</b><small>'+(lk||'Unlocked')+(s.lab?' · lab bays only':'')+'</small></div></div><div class="kv"><div><small>Spawn cost</small><b>$'+fmt(spawnCost(s))+'</b></div><div><small>Grow time</small><b>'+fmtT(s.t/speedM())+'</b></div><div><small>Sells for</small><b>$'+fmt(sell(s))+'</b></div><div><small>XP per harvest</small><b>'+s.xp+'</b></div><div><small>Unlock level</small><b>'+s.l+'</b></div><div><small>Harvested</small><b>'+fmt(G.stats.bySp[s.id]||0)+'</b></div></div><p class="note">'+esc(s.f)+'</p>'+(ctxTile&&G.tiles[ctxTile]&&G.tiles[ctxTile].st==='empty'?'<button class="btn ghost wide" data-a="back">Back to planting</button>':''))}
 function upSheet(){const html=()=>{const nr=nextSizeRes[G.size],can=nr&&R(nr),ec=expandCost();
@@ -768,12 +906,12 @@ const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.sta
 const HAS_SW=!!document.querySelector('link[rel=manifest]');
 function cbSheet(){const html=()=>'<div class="kv"><div><small>Tasted</small><b>'+SP.filter(s=>G.cook[s.id]).length+' of '+SP.length+'</b></div><div><small>Ascensions</small><b>'+G.asc+(G.asc?' · ×'+ascM().toFixed(1):'')+'</b></div></div><p class="note">Taste a mushroom you have harvested to fill in its page. Each one you taste sells for 15% more from then on.</p><div class="grid">'+SP.map(s=>{const t=!!G.cook[s.id],can=(G.stats.bySp[s.id]||0)>0,hide=!spUnlocked(s)&&!can&&!t;return'<button class="card'+(t?' tasted':'')+(hide?' lock':'')+'" data-a="cbsp" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'" style="'+(hide?'filter:brightness(0) opacity(.35)':'')+'"><b>'+(hide?'???':esc(s.n))+'</b><small>'+(t?'Tasted · +15% price':s.id==='myst'&&G.myst?'Something strange is waiting…':can?'Ready to taste':hide?'Not discovered yet':'Harvest one first')+'</small></button>'}).join('')+'</div><button class="btn ghost wide" data-a="stats">Farm stats</button>';
  let last='';openSheet('cb','Cookbook','<div id="cbl">'+html()+'</div>',()=>{const s=JSON.stringify(G.cook)+G.myst+Object.keys(G.stats.bySp).length;if(s!==last){last=s;const e=$('#cbl');if(e)e.innerHTML=html()}});setTab('cb')}
-function cbSpSheet(id){const s=SPM[id],f=FL[id],t=!!G.cook[id],have=(G.stats.bySp[id]||0)>0,cost=sell(s),hide=!spUnlocked(s)&&!have&&!t;
+function cbSpSheet(id){const s=SPM[id],f=FL[id],t=!!G.cook[id],have=(G.stats.bySp[id]||0)>0,cost=tasteCost(s),hide=!spUnlocked(s)&&!have&&!t;
  let h='<div class="big"><img alt="" src="'+TH[id]+'" style="'+(hide?'filter:brightness(0) opacity(.35)':'')+'"><div class="tx"><b>'+(hide?'???':esc(s.n))+'</b><small>'+(t?'Tasted · sells for 15% more':hide?'Not discovered yet':'Not tasted yet')+'</small></div></div>';
  h+='<h3>Flavor profile</h3><div class="flv">'+FLAX.map((a,i)=>'<div><span>'+a+'</span><i><b style="width:'+(t?f[i]*20:0)+'%"></b></i><em>'+(t?f[i]+'/5':'?')+'</em></div>').join('')+'</div>';
  h+=t?'<h3>Tasting notes</h3><p class="lesson">'+esc(f[5])+'</p><h3>Kitchen tip</h3><p class="lesson">'+esc(f[6])+'</p>':'<p class="note">Taste it to fill in this page.</p>';
  if(id==='myst'){h+=G.myst?'<button class="btn wide myst" data-a="eat">Eat the Mysterious Culture ('+G.myst+' in the pantry)</button><p class="note">Something tells you this is a big decision.</p>':'<p class="note">Harvest a Mysterious Culture from a lab bay to try it.</p>'}
- else if(!t)h+='<button class="btn wide" data-a="taste" data-id="'+id+'" '+(!have||G.coins<cost?'disabled':'')+'>Taste one · $'+fmt(cost)+'</button><p class="note">'+(have?'You keep one harvest for the kitchen instead of selling it.':'Harvest at least one first.')+'</p>';
+ else if(!t)h+='<button class="btn wide" data-a="taste" data-id="'+id+'" '+(!have||G.coins<cost?'disabled':'')+'>Taste one · $'+fmt(cost)+'</button><p class="note">'+(have?'It costs what a single mushroom sells for at market, not a whole harvest.':'Harvest at least one first.')+'</p>';
  h+='<button class="btn ghost wide" data-a="cbback">Back to the cookbook</button>';openSheet('cbsp',hide?'???':s.n,h);setTab('cb')}
 function tripFx(done){const el=$('#trip'),lines=['the mycelium is everywhere…','every spore says hi','you can hear the mushrooms growing','the island is breathing','everything is connected'];document.body.classList.add('trip');el.innerHTML='';el.classList.add('on');snd('trip');
  lines.forEach((l,i)=>setTimeout(()=>{const p=document.createElement('p');p.textContent=l;p.style.left=(10+Math.random()*44)+'%';p.style.top=(18+i*13)+'%';el.appendChild(p)},500+i*1150));
@@ -782,10 +920,10 @@ function ascendSheet(){const nx=G.asc+1;openSheet('asc','Ascend?','<div class="b
 function doAscend(){snapshot('Before ascending');const f=fresh();f.asc=G.asc+1;f.cook=G.cook;f.stats=G.stats;f.created=G.created;f.opt=G.opt;f.inst=G.inst;f.seenVer=APP_VER;replaceFarm(f);fillOrders();snd('l');toast('Ascended! Everything is boosted for good')}
 function fbSheet(){openSheet('fb','Give feedback',FEEDBACK_TO?'<p class="note">Found a bug or have an idea? Write a short summary and your email so Alex can write back. Send opens your Mail app with everything filled in.</p><label class="lbl" for="fbText">What happened? A short summary</label><textarea id="fbText" maxlength="1000" placeholder="For example: the Research tab froze after I…"></textarea><label class="lbl" for="fbMail">Your email</label><input id="fbMail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="you@example.com"><button class="toggle" data-a="fbinfo"><span>Include game version and device type</span><i id="fbInfo">On</i></button><button class="btn wide" data-a="fbsend">Send feedback</button><p class="note">It goes to '+esc(FEEDBACK_TO)+'. If your Mail app does not open, copy the address and email it yourself.</p><button class="btn ghost wide" data-a="fbcopy">Copy the address</button>':'<p class="note">Feedback is not set up in this copy of the game yet.</p>')}
 function newsSheet(){const c=CHANGELOG[0];openSheet('news','What’s new in '+c.v,'<div class="big"><img alt="" src="'+TH.labbay+'"><div class="tx"><b>Shroomstead '+c.v+'</b><small>Your farm and progress carried over.</small></div></div>'+c.items.map(x=>'<div class="row">'+pix('star')+'<div class="tx"><small style="color:var(--ink);font-size:15px">'+esc(x)+'</small></div></div>').join('')+'<button class="btn wide" data-a="close">Back to the farm</button>');G.seenVer=APP_VER;bump();saveLocal()}
-function introSheet(){openSheet('intro','Welcome to Shroomstead','<div class="big"><img alt="" src="'+TH.pearl+'"><div class="tx"><b>Your own floating mushroom farm</b><small>Start with three beds, two oysters and $25</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>Tap an empty bed</b><small>Pick a mushroom and pay for the spawn. Pinch or use the magnifier to zoom.</small></div></div><div class="row">'+pix('star')+'<div class="tx"><b>Tap sparkling beds</b><small>Harvest for coins and XP. Mushrooms keep growing while the game is closed.</small></div></div><div class="row">'+pix('lab')+'<div class="tx"><b>Research and upgrade</b><small>Each level gives a skill point for Research. The shed has upgrades, the stall has orders and decor.</small></div></div><div class="row">'+pix('gear')+'<div class="tx"><b>Your save is protected</b><small>Saved on this device with rolling backups'+(IN_CLAUDE?', plus a private cloud copy only you can read':', plus a backup file you can keep in Files')+'.</small></div></div>'+(HAS_SW&&!STANDALONE?'<div class="row">'+pix('home')+'<div class="tx"><b>Put it on your Home Screen</b><small>In Safari tap Share, then Add to Home Screen.</small></div></div>':'')+'<button class="btn wide" data-a="close">Start farming</button>');G.opt.intro=1;G.seenVer=APP_VER;bump()}
+function introSheet(){openSheet('intro','Welcome to Shroomstead','<div class="big"><img alt="" src="'+TH.pearl+'"><div class="tx"><b>Your own floating mushroom farm</b><small>Start with three beds, two oysters and $25</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>Tap an empty bed</b><small>Pick a mushroom and pay for the spawn. Drag to move, pinch to zoom, and twist two fingers to turn the island.</small></div></div><div class="row">'+pix('star')+'<div class="tx"><b>Tap sparkling beds</b><small>Harvest for coins and XP. Mushrooms keep growing while the game is closed.</small></div></div><div class="row">'+pix('lab')+'<div class="tx"><b>Research and upgrade</b><small>Each level gives a skill point for Research. The shed has upgrades, the stall has orders and decor.</small></div></div><div class="row">'+pix('gear')+'<div class="tx"><b>Your save is protected</b><small>Saved on this device with rolling backups'+(IN_CLAUDE?', plus a private cloud copy only you can read':', plus a backup file you can keep in Files')+'.</small></div></div>'+(HAS_SW&&!STANDALONE?'<div class="row">'+pix('home')+'<div class="tx"><b>Put it on your Home Screen</b><small>In Safari tap Share, then Add to Home Screen.</small></div></div>':'')+'<button class="btn wide" data-a="close">Start farming</button>');G.opt.intro=1;G.seenVer=APP_VER;bump()}
 function setSheet(){const bk=getBackups(),cs={ok:'Private cloud copy saved '+(cloud.last?ago(cloud.last):'this session'),connecting:'Connecting to your private cloud save…',off:IN_CLAUDE?'Cloud save is not available in this view':'This farm lives only on this device. Keep a backup file too',err:'Cloud save had a problem; your device save is fine',full:'Cloud storage is full'}[cloud.st];
  const tod=['Follows your clock','Always day','Always night'][G.opt.tod],canFile=!IN_CLAUDE;
- openSheet('set','Settings','<button class="btn wide" data-a="fb" style="margin:0 0 10px">Give feedback</button><button class="toggle" data-a="mus"><span>Music</span><i>'+(G.opt.mus?'On':'Off')+'</i></button><button class="toggle" data-a="snd"><span>Sound effects</span><i>'+(G.opt.snd?'On':'Off')+'</i></button><button class="toggle" data-a="tod"><span>Time of day</span><i>'+tod+'</i></button><button class="toggle" data-a="rot"><span>Rotate view</span><i>'+ROT*90+'°</i></button>'+(GC_CODE&&!IN_CLAUDE?'<button class="toggle" data-a="gst"><span>Share anonymous play stats</span><i>'+(G.opt.stats?'On':'Off')+'</i></button>':'')+
+ openSheet('set','Settings','<button class="btn wide" data-a="fb" style="margin:0 0 10px">Give feedback</button><button class="toggle" data-a="mus"><span>Music</span><i>'+(G.opt.mus?'On':'Off')+'</i></button><button class="toggle" data-a="snd"><span>Sound effects</span><i>'+(G.opt.snd?'On':'Off')+'</i></button><button class="toggle" data-a="tod"><span>Time of day</span><i>'+tod+'</i></button><button class="toggle" data-a="rot"><span>Reset camera</span><i>Back to the starting view</i></button><button class="toggle" data-a="px"><span>Pixel size</span><i>'+({4:'Chunky',3:'Normal',2:'Fine'})[G.opt.px]+'</i></button>'+
  (HAS_SW?'<button class="toggle" data-a="hs"><span>Home Screen app</span><i>'+(STANDALONE?'Installed · works offline':'How to install')+'</i></button>':'')+
  '<button class="toggle" data-a="whatsnew"><span>What’s new</span><i>Version '+APP_VER+'</i></button>'+
  '<h3>Save protection</h3><div class="kv"><div><small>This device</small><b>'+(lsOK?'Saved':'Unavailable')+'</b></div><div><small>'+(IN_CLAUDE?'Cloud':'Backups')+'</small><b>'+(IN_CLAUDE?(cloud.st==='ok'?'Synced':cloud.st==='connecting'?'…':'Off'):bk.length)+'</b></div></div><p class="note">'+cs+'.</p>'+(IN_CLAUDE?'<button class="btn ghost wide" data-a="sync" '+(cloud.ref?'':'disabled')+'>Sync now</button>':'')+
@@ -793,7 +931,7 @@ function setSheet(){const bk=getBackups(),cs={ok:'Private cloud copy saved '+(cl
  '<h3>Backups</h3>'+(bk.length?bk.map((b,i)=>'<div class="row"><div class="tx"><b>'+ago(b.t)+'</b><small>'+esc(b.why)+' · level '+(b.lvl|0)+' · $'+fmt(b.coins||0)+'</small></div><button class="btn ghost" data-a="restore" data-id="'+i+'">Restore</button></div>').join(''):'<p class="note">Backups are taken every few minutes, before every update, and before any restore, import or reset.</p>')+
  '<h3>Move your farm</h3><p class="note">Copy this save code into Notes, then paste it into the other copy of the game. It is checksummed, so a damaged code is rejected.</p><textarea id="exp" readonly></textarea><button class="btn ghost wide" data-a="copy">Copy save code</button><textarea id="imp" placeholder="Paste a save code here"></textarea><button class="btn ghost wide" data-a="import">Import save code</button>'+
  '<h3>Reset farm</h3><p class="note">Starts a brand-new farm on this device only. A backup of your current farm is kept, so you can undo it from Backups.</p><button class="btn red wide" data-a="reset">Reset farm</button>'+
- '<h3>Privacy</h3><p class="note">No ads, trackers, accounts or purchases. '+(IN_CLAUDE?'The only network use is saving to your private cloud slot in Claude, which other viewers cannot read.':(GC_CODE?'If anonymous play stats are on, the game sends a count of app opens and a rough play-time range (like 5 to 15 minutes) with no name, ID or save data. You can turn it off above. ':'The game only loads its own files. ')+'Each phone keeps its own separate farm, so friends playing never share or overwrite saves.')+'</p><p class="note">Version '+APP_VER+'</p>');
+ '<h3>Privacy</h3><p class="note">No ads, trackers, accounts or purchases. '+(IN_CLAUDE?'The only network use is saving to your private cloud slot in Claude, which other viewers cannot read.':'The game only loads its own files and never tracks you. Each phone keeps its own separate farm, so friends playing never share or overwrite saves.')+'</p><p class="note">Version '+APP_VER+'</p>');
  $('#exp').value='SHROOM1:'+btoa(unescape(encodeURIComponent(pack())));
  const fi=$('#fileIn');if(fi)fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;if(f.size>2e6)return fail('That file is too big to be a save');f.text().then(txt=>{txt=txt.trim();let g=null;try{g=txt.startsWith('SHROOM1:')?unpack(decodeURIComponent(escape(atob(txt.slice(8))))):unpack(txt)}catch(e){g=null}if(!g)return fail('That file is not a valid Shroomstead save');snapshot('Before file restore');replaceFarm(g);toast('Farm restored from file')})}}
 function hsSheet(){openSheet('hs','Home Screen app',STANDALONE?'<p class="note">You are playing the installed app. It works offline, keeps growing while closed (up to 3 days of catch-up), and updates itself the next time it opens with internet. Updates never touch your save.</p>':'<div class="row">'+pix('home')+'<div class="tx"><b>1. Open this page in Safari</b><small>On your iPhone, not inside another app.</small></div></div><div class="row">'+pix('up')+'<div class="tx"><b>2. Tap the Share button</b><small>The square with an arrow at the bottom of Safari.</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>3. Add to Home Screen</b><small>Then open Shroomstead from its icon.</small></div></div><p class="note">The Home Screen app keeps its own save, separate from Safari. Use Move your farm in Settings to bring progress across.</p>')}
@@ -836,12 +974,12 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
  case'import':{const s=$('#imp').value.trim();let g=null;try{if(s.startsWith('SHROOM1:'))g=unpack(decodeURIComponent(escape(atob(s.slice(8)))))}catch(e){g=null}if(!g)return fail('That code is not a valid Shroomstead save');snapshot('Before import');replaceFarm(g);toast('Save imported');break}
  case'reset':if(confirmK!=='x'){confirmK='x';b.textContent='Tap again to reset (a backup is kept)';return}snapshot('Before reset');{const f=fresh();f.opt.intro=1;f.opt.snd=G.opt.snd;f.opt.tod=G.opt.tod;replaceFarm(f)}toast('Fresh farm. Your old one is in Backups');break;
  case'cbsp':cbSpSheet(id);break;case'cbback':cbSheet();break;case'stats':stSheet();break;
- case'taste':{const s=SPM[id],c=sell(s);if(G.cook[id]||!(G.stats.bySp[id]>0)||G.coins<c)return fail('Not yet');G.coins-=c;G.cook[id]=1;bump();snd('yum');toast('Yum! '+s.n+' now sells for 15% more');cbSpSheet(id);break}
+ case'taste':{const s=SPM[id],c=tasteCost(s);if(G.cook[id]||!(G.stats.bySp[id]>0)||G.coins<c)return fail('Not yet');G.coins-=c;G.cook[id]=1;bump();snd('yum');toast('Yum! '+s.n+' now sells for 15% more');cbSpSheet(id);break}
  case'eat':if(!G.myst)return;G.myst--;bump();saveLocal();closeSheet();tripFx(()=>ascendSheet());break;
  case'ascend':if(confirmK!=='asc'){confirmK='asc';b.textContent='Tap again to ascend';return}doAscend();break;
  case'mus':G.opt.mus^=1;bump();musicGain();setSheet();break;
- case'rot':rotate(1);setSheet();break;
- case'gst':G.opt.stats^=1;bump();setSheet();break;
+ case'rot':camReset();closeSheet();toast('View reset');break;
+ case'px':G.opt.px=G.opt.px===4?3:G.opt.px===3?2:4;PXD=G.opt.px;bump();resize();setSheet();break;
  case'fb':fbSheet();break;
  case'fbinfo':{const i=$('#fbInfo');i.textContent=i.textContent==='On'?'Off':'On';break}
  case'fbcopy':{if(navigator.clipboard)navigator.clipboard.writeText(FEEDBACK_TO).then(()=>toast('Address copied'),()=>toast(FEEDBACK_TO));else toast(FEEDBACK_TO);break}
@@ -851,128 +989,39 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
    location.href='mailto:'+FEEDBACK_TO+'?subject='+encodeURIComponent('Shroomstead feedback')+'&body='+encodeURIComponent(body);toast('Opening Mail…');break}
  case'close':closeSheet();break}
  hud()});
-$('#sClose').onclick=closeSheet;scrim.onclick=closeSheet;
+$('#sClose').onclick=closeSheet;scrim.onclick=()=>{if(performance.now()-sheetOpenedAt>450)closeSheet()};
 $('#hCoins').onclick=coinSheet;$('#hLvl').onclick=lvlSheet;$('#hSet').onclick=setSheet;
 $('#chip').onclick=()=>{if(moveFrom){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}if(G.stats.harv)mkSheet()};
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.tab;if(t==='farm')return closeSheet();snd('tick');({up:upSheet,rs:rsSheet,mk:mkSheet,cb:cbSheet})[t]()});
-addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;const K=e.key;if(K==='q'||K==='Q')rotate(-1);else if(K==='e'||K==='E')rotate(1);else if(K==='+'||K==='=')setZoom(zl+1);else if(K==='-')setZoom(zl-1);else if(K.startsWith('Arrow')){const s=12;if(K==='ArrowLeft')panX+=s;if(K==='ArrowRight')panX-=s;if(K==='ArrowUp')panY+=s;if(K==='ArrowDown')panY-=s;clampPan()}
- if(K==='Escape'){if(moveFrom){moveFrom=null;ctxTile=null;hud()}closeSheet()}});
 
-/* ---------------- input: tap, drag, pinch, wheel ---------------- */
-const ptrs=new Map();let down=null,pinch=null;
-cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});try{cv.setPointerCapture(e.pointerId)}catch(_){}
- velX=velY=0;if(ptrs.size===2){const[a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:zl,a:Math.atan2(b.y-a.y,b.x-a.x)};down=null}else if(ptrs.size===1)down={x:e.clientX,y:e.clientY,px:panX,py:panY,drag:false,lx:e.clientX,ly:e.clientY,lt:performance.now()}});
-cv.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(pinch&&ptrs.size>=2){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y),r=d/pinch.d;let da=Math.atan2(b.y-a.y,b.x-a.x)-pinch.a;if(da>Math.PI)da-=2*Math.PI;if(da<-Math.PI)da+=2*Math.PI;if(Math.abs(da)>.85){rotate(da>0?-1:1);pinch.a+=da;pinch.d=d;pinch.z=zl;return}const target=pinch.z+Math.round(Math.log(r)/Math.log(1.3));if(target!==zl)setZoom(target,(a.x+b.x)/2,(a.y+b.y)/2);return}
- if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down.y;if(!down.drag&&Math.hypot(dx,dy)>8)down.drag=true;if(down.drag){panX=down.px+dx/S;panY=down.py+dy/S;clampPan();const now=performance.now(),dt=Math.max(1,now-down.lt);velX=velX*.5+(e.clientX-down.lx)/S/dt*16*.5;velY=velY*.5+(e.clientY-down.ly)/S/dt*16*.5;down.lx=e.clientX;down.ly=e.clientY;down.lt=now}});
-function ptrEnd(e){const was=ptrs.has(e.pointerId);ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;
- if(e.type==='pointerup'&&was&&down&&!down.drag&&ptrs.size===0)tap(e.clientX/S,e.clientY/S);if(down&&!down.drag)velX=velY=0;if(down&&down.drag&&performance.now()-down.lt>90)velX=velY=0;if(ptrs.size===0)down=null}
-cv.addEventListener('pointerup',ptrEnd);cv.addEventListener('pointercancel',ptrEnd);
-cv.addEventListener('wheel',e=>{e.preventDefault();if(Math.abs(e.deltaY)<4)return;setZoom(zl+(e.deltaY<0?1:-1),e.clientX,e.clientY)},{passive:false});
-/* exact picking: read the tile id of the pixel under the finger (small search radius for edges) */
-function pick(lx,ly){const f=FR,x0=Math.floor(lx),y0=Math.floor(ly);for(let r=0;r<=3;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;const x=x0+dx,y=y0+dy;if(x<0||y<0||x>=f.w||y>=f.h)continue;const id=f.id[y*f.w+x];if(id)return[(id-1)>>4,(id-1)&15]}return null}
-function tap(lx,ly){const p=pick(lx,ly);
- if(moveFrom){if(!p||!FARM(p[0],p[1])){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}const k=p[0]+','+p[1];if(k!==moveFrom){const a=G.tiles[moveFrom];G.tiles[moveFrom]=G.tiles[k];G.tiles[k]=a;bump();snd('b');toast('Moved')}moveFrom=null;ctxTile=null;hud();return}
- if(!p)return;const[tx,ty]=p,k=tx+','+ty;
- if(!FARM(tx,ty))return ringSheet(ringKind(tx,ty));
- const t=G.tiles[k];
- if(t.k==='wild')return wildSheet(k);if(t.k==='deco')return decoSheet(k);
- if(t.st==='ready'){const sp=SPM[t.sp],val=harvest(k);if(val){snd('h');popFx(k,val);burst(k,sp.cap)}hud();return}
- bedSheet(k)}
-function popFx(k,val,h){const[tx,ty]=k.split(',').map(Number),[sx,sy]=proj(FR,tx*V+5,ty*V+5,8);const d=document.createElement('div');d.className='fly'+(h?' h':'');d.textContent='+$'+fmt(val);d.style.left=sx*S+'px';d.style.top=sy*S+'px';$('#fx').appendChild(d);setTimeout(()=>d.remove(),1150)}
-
-/* ---------------- frame ---------------- */
-const OL=0xff3c2b45,EMI=new Set();[LAMPON,SPORE,WINLIT,0x9b6bff,0x7ff7ff,0xd8ff7a].forEach(c=>shades(c).forEach(x=>EMI.add(x)));
-function nightLevel(){if(G.opt.tod===1)return 0;if(G.opt.tod===2)return 1;const d=new Date(),h=d.getHours()+d.getMinutes()/60;if(h>=20.5||h<5.5)return 1;if(h>=18.5)return(h-18.5)/2;if(h<7)return 1-(h-5.5)/1.5;return 0}
-function setSky(){const n=night,c=n>.75?'night':n>.15?'dusk':'day';if(document.body.className!==c)document.body.className=c}
-/* ---------------- night lights: warm pools of light + fireflies ---------------- */
-let FF=[];
-function addLight(f,sx,sy,R,r,g,b,I){const W=f.w,H=f.h,x0=Math.max(0,sx-R),x1=Math.min(W-1,sx+R),y0=Math.max(0,sy-R),y1=Math.min(H-1,sy+R);
- for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const dx=x-sx,dy=(y-sy)*1.4,d=Math.sqrt(dx*dx+dy*dy);if(d>=R)continue;let k=(1-d/R);k=Math.floor(k*k*5+((x+y)&1)*.5)/5*I;if(k<=0)continue;const i=y*W+x;LTR[i]+=r*k;LTG[i]+=g*k;LTB[i]+=b*k}}
-function buildLights(f,n){LTR.fill(0);LTG.fill(0);LTB.fill(0);const I=n,Rs=Math.round(18);let any=false;
- for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const bx=tx*V,by=ty*V;let kind=null;
-  if(!FARM(tx,ty))kind=ringKind(tx,ty);else{const t=G.tiles[tx+','+ty];kind=t.k==='deco'?(t.id==='lamp'?'lamp':null):t.k==='bed'&&t.lab?'lab':t.k==='bed'&&t.sp==='myst'&&t.st!=='empty'?'myst':t.k==='bed'&&t.st==='ready'?'ready':null;if(t.k==='bed'&&t.lab&&t.sp==='myst')kind='labmyst'}
-  if(!kind)continue;
-  if(kind==='lamp'){const[sx,sy]=proj(f,bx+5.5,by+5.5,7.5);addLight(f,sx,sy,Rs+4,.75,.55,.25,I);any=true}
-  else if(kind==='shed'){const[sx,sy]=proj(f,bx+5,by+5,4);addLight(f,sx,sy,Rs,.6,.42,.18,I*.8);any=true}
-  else if(kind==='lab'||kind==='labmyst'){const[sx,sy]=proj(f,bx+5,by+5,6);addLight(f,sx,sy,Rs,kind==='labmyst'?.5:.45,kind==='labmyst'?.3:.5,kind==='labmyst'?.7:.55,I*.8);any=true}
-  else if(kind==='myst'){const[sx,sy]=proj(f,bx+5,by+5,6);addLight(f,sx,sy,Rs,.5,.3,.75,I);any=true}
-  else if(kind==='ready'){const[sx,sy]=proj(f,bx+5,by+5,5);addLight(f,sx,sy,10,.2,.45,.3,I*.7);any=true}}
- for(const p of FF){if(p.on>.5){const[sx,sy]=proj(f,p.x,p.y,p.z);addLight(f,sx,sy,5,.35,.45,.1,I);any=true}}
- return any}
-function fireflies(f,dt,n){const want=Math.round(18*n);while(FF.length<want)FF.push({x:Math.random()*WV,y:Math.random()*WV,z:2+Math.random()*7,a:Math.random()*6,s:.4+Math.random()*.8,ph:Math.random()*6,on:0});if(FF.length>want)FF.length=want;
- for(const p of FF){p.a+=(h3(p.x*10|0,p.y*10|0,7)-.5)*dt*2;p.x+=Math.cos(p.a)*p.s*dt*2;p.y+=Math.sin(p.a)*p.s*dt*2;p.z+=Math.sin(tm*1.3+p.ph)*dt*.6;if(p.x<0||p.y<0||p.x>WV||p.y>WV){p.x=Math.random()*WV;p.y=Math.random()*WV}
-  p.on=(Math.sin(tm*2.2+p.ph)+1)/2;if(p.on>.35){const[sx,sy,k]=proj(f,p.x,p.y,p.z);const c=p.on>.7?0xff7affd8:0xff5ad8b4;put(f,sx,sy,c,k+800);if(p.on>.8){put(f,sx+1,sy,0xff4fc79e,k+800);put(f,sx,sy-1,0xff4fc79e,k+800)}}}}
-function selOutline(f,k,col){if(!k||!G.tiles[k])return;const[tx,ty]=k.split(',').map(Number),x0=tx*V,y0=ty*V,x1=x0+V,y1=y0+V,z=G.tiles[k].k==='bed'?2.5:0.5;
- const seg=(ax,ay,bx,by)=>{for(let i=0;i<=40;i++){const X=ax+(bx-ax)*i/40,Y=ay+(by-ay)*i/40,[sx,sy0,k0]=proj(f,X,Y,z),sy=sy0-1;put(f,sx,sy,col,k0+.4);put(f,sx,sy+1,col,k0+.4)}};
- seg(x0,y0,x1,y0);seg(x1,y0,x1,y1);seg(x0,y1,x1,y1);seg(x0,y0,x0,y1)}
-let tm=0;
-function render(dt){tm+=dt;
- if(!down&&(Math.abs(velX)>.05||Math.abs(velY)>.05)){panX+=velX*dt*60;panY+=velY*dt*60;velX*=Math.pow(.9,dt*60);velY*=Math.pow(.9,dt*60);clampPan()}
- const n=nightLevel();night=n;if((n>.4)!==(lastNight>.4))staticDirty=true;lastNight=n;setSky();
- if(staticDirty)buildStatic();
- const f=FR,W=f.w,H=f.h;f.c.fill(0);f.d.fill(-1e9);f.id.fill(0);
- const[bx0,by0]=baseCam();camX=Math.round(bx0+panX);camY=Math.round(by0+panY);
- const y0=Math.max(0,-camY),y1=Math.min(ST.h,H-camY),x0=Math.max(0,-camX),x1=Math.min(ST.w,W-camX);
- for(let y=y0;y<y1;y++){const fr=(y+camY)*W+camX,sr=y*ST.w;for(let x=x0;x<x1;x++){const c=ST.c[sr+x];if(c){f.c[fr+x]=c;f.d[fr+x]=ST.d[sr+x];f.id[fr+x]=ST.id[sr+x]}}}
- if(n>.3)for(const s of stars){const x=Math.floor(s.x*W),y=Math.floor(s.y*H),i=y*W+x;if(!f.c[i]&&Math.sin(tm*2+s.p)>-.3)f.c[i]=0xfefff6e0}
- for(const c of clouds){c.x+=dt*c.s;if(c.x>W+40)c.x=-c.w-10;const cx=Math.round(c.x),cy=Math.round(c.y),w=Math.round(c.w);
-  for(let y=-Math.round(w*.35);y<=Math.round(w*.12);y++){const fy=cy+y;if(fy<0||fy>=H)continue;for(let x=0;x<=w;x++){const fx=cx+x;if(fx<0||fx>=W)continue;const a=Math.hypot((x-w*.3)/(w*.25),y/(w*.2))<1||Math.hypot((x-w*.55)/(w*.3),(y+w*.1)/(w*.26))<1||Math.hypot((x-w*.8)/(w*.2),y/(w*.16))<1;if(!a)continue;const i=fy*W+fx;if(!f.c[i])f.c[i]=y>w*.04?0xfef3e6e4:0xfeffffff}}}
- f.ox=camX+ST.ox;f.oy=camY+ST.oy;
- for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||!t.sp||t.st==='empty'||t.st==='contam')continue;const[tx,ty]=k.split(',').map(Number),bx=tx*V,by=ty*V,s=SPM[t.sp],o=[];CUR=tid(tx,ty);
-  if(t.p<.4){if(s.m==='truf')MOD.truf(o,bx,by,s,0);else{CUR=0;continue}}else if(t.p<.6)(s.m==='truf'?MOD.truf(o,bx,by,s,0):pins(o,bx,by,s,(t.p-.4)/.2));else MOD[s.m](o,bx,by,s,t.st==='ready'?1:(t.p-.6)/.4);
-  const bob=t.st==='ready'?(Math.sin(tm*5+tx+ty*2)>.4?-1:0):0;drawList(f,o,bob);
-  if(t.st==='ready'){for(let i=0;i<3;i++){const ph=(tm*1.2+i*.33+h3(tx,ty,i))%1,X=bx+1.5+h3(tx,ty,i+3)*7,Y=by+1.5+h3(ty,tx,i+7)*7,Z=6+ph*8,[sx,sy,k0]=proj(f,X,Y,Z),k2=k0+500,c=ph<.5?0xffffffff:0xff7ae8ff;put(f,sx,sy,c,k2);if(ph<.6){put(f,sx-1,sy,c,k2);put(f,sx+1,sy,c,k2);put(f,sx,sy-1,c,k2);put(f,sx,sy+1,c,k2)}}
-   if(n>.4&&Math.random()<dt*1.5)PT.push({t:'p',x:bx+1+Math.random()*8,y:by+1+Math.random()*8,z:7,vx:0,vy:0,vz:2,life:2.5,c:SPORE})}
-  CUR=0}
- for(const c of crit)drawCrit(f,c);
- if(n>.3)fireflies(f,dt,n);
- if(moveFrom)selOutline(f,moveFrom,(tm*4|0)%2?0xff5ad8ff:0xff4848e5);else if(curSheet&&ctxTile)selOutline(f,ctxTile,(tm*3|0)%2?0xffffffff:0xff5ad8ff);
- const[sx0,sy0]=shedPos();if(Math.random()<dt*1.4)PT.push({t:'v',x:sx0,y:sy0,z:14,vx:.6,vy:-.3,vz:3,life:2.4,c:0xe9e6ef,g:0});
- const[px0,py0]=pondPos();
- for(let i=0;i<2;i++){const a=tm*.6+i*Math.PI,X=px0+Math.cos(a)*2,Y=py0+Math.sin(a)*2;vox(f,Math.round(X),Math.round(Y),0,i?0xff9f5a:0xffffff,0)}
- for(let i=0;i<4;i++){const X=px0-2.5+((tm*.5+i*.29)%1)*5,Y=py0-2.5+h3(i,3,3)*5,[sx,sy,k0]=proj(f,X,Y,.5);put(f,sx,sy,0xfffff2d9,k0+.5)}
- PT=PT.filter(p=>(p.life-=dt)>0);
- for(const p of PT){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.g!==0&&p.t==='v')p.vz-=36*dt;if(p.t==='v')vox(f,Math.round(p.x),Math.round(p.y),Math.round(p.z),p.c,0);else{const[sx,sy,k0]=proj(f,p.x,p.y,p.z);put(f,sx,sy,shades(p.c)[0],k0+400)}}
- const lit=n>.3&&buildLights(f,n);
- const c=f.c,d=f.d,o=OUT,tr=1-.42*n,tg=1-.34*n,tb=1-.1*n;
- for(let y=0;y<H;y++){const row=y*W;for(let x=0;x<W;x++){const i=row+x;let p=c[i];
-  if(p>>>24!==255){if((x>0&&c[i-1]>>>24===255)||(x<W-1&&c[i+1]>>>24===255)||(y>0&&c[i-W]>>>24===255)||(y<H-1&&c[i+W]>>>24===255))p=OL}
-  else if(y>0&&c[i-W]>>>24===255&&d[i]-d[i-W]>2500)p=(0xff000000|((p>>16&255)*.8)<<16|((p>>8&255)*.8)<<8|((p&255)*.8))>>>0;
-  if(n>0&&p&&!EMI.has(p)){let fr=tr,fg=tg,fb=tb;if(lit&&p>>>24===255){fr+=LTR[i];fg+=LTG[i];fb+=LTB[i];if(fr>1.25)fr=1.25;if(fg>1.2)fg=1.2;if(fb>1.2)fb=1.2}p=((p>>>24)<<24|Math.min(255,(p>>16&255)*fb)<<16|Math.min(255,(p>>8&255)*fg)<<8|Math.min(255,(p&255)*fr))>>>0}
-  o[i]=p}}
- ctx.putImageData(IMG,0,0)}
 
 /* ---------------- loop ---------------- */
 let last=performance.now(),acc=0,uiAcc=0,saveAcc=0,bakAcc=0,cloudAcc=0;
 function loop(now){requestAnimationFrame(loop);let dt=(now-last)/1000;last=now;if(document.hidden)return;
  if(dt>3){catchUp(false);dt=0}else{grow(dt);updCrit(dt);G.stats.play+=dt;lastWall=Date.now()}
  for(const[a,b]of EVQ.splice(0)){if(a==='lvl'){const u=SP.filter(s=>s.l===b);snd('l');toast('Level '+b+'! +1 skill point'+(u.length?' · Unlocked '+u.map(s=>s.n).join(' and '):''));snapshot('Reached level '+b)}else if(a==='contam'){snd('x');toast(R('a2')&&G.up.help?'A bed got moldy. A helper is on the way':'A bed got contaminated. Tap it to clean')}else if(a==='order'){snd('l');toast(b[0]+' paid $'+fmt(b[1])+' for the order')}else if(a==='res'){snd('l');toast('Research done: '+RM[b].n)}else if(a==='rep'){toast('Reputation '+b+'! +1 skill point')}else if(a==='myst'){snd('trip');toast('Something strange is in your pantry. Check the Cookbook…')}}
- acc+=dt;if(acc<1/30&&dt>0)return;acc=0;
- uiAcc+=dt;if(uiAcc>.25){uiAcc=0;hud();if(sheetTick)sheetTick();const s=sig();if(s!==sigLast){sigLast=s;staticDirty=true}}
+ uiAcc+=dt;if(uiAcc>.25){uiAcc=0;hud();if(sheetTick)sheetTick()}
  saveAcc+=dt;if(saveAcc>4){saveAcc=0;saveLocal()}
  bakAcc+=dt;if(bakAcc>180){bakAcc=0;snapshot('Auto backup')}
  cloudAcc+=dt;if(cloudAcc>45){cloudAcc=0;cloudSave()}
  musicTick();
  render(Math.min(dt,.1))}
 function flush(){saveLocal();cloudSave()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();sessionEnd();if(AC&&AC.state==='running')AC.suspend()}else{last=performance.now();sessStart=Date.now();catchUp(true);staticDirty=true;hud();if(AC)AC.resume()}});
-addEventListener('pagehide',()=>{flush();sessionEnd()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(AC&&AC.state==='running')AC.suspend()}else{last=performance.now();catchUp(true);hud();if(AC&&G.opt.mus)AC.resume().catch(()=>{})}});
+addEventListener('pagehide',flush);
 addEventListener('resize',resize);
 
 /* ---------------- boot ---------------- */
 const loaded=loadLocal();
-let sessStart=Date.now();
 if(loaded){G=loaded.g;lastWall=G.savedAt;if(G.seenVer!==APP_VER)snapshot('Before update to '+APP_VER,loaded.raw)}
-ROT=G.opt.rot||0;fillOrders();setupWorld();
-initSky();makeThumbs();syncCrit();resize();hud();
+PXD=G.opt.px||3;fillOrders();setupWorld();
+makeThumbs();syncCrit();init3d();hud();
 if(loaded)catchUp(G.seenVer===APP_VER);
 if(!G.opt.intro)introSheet();else if(G.seenVer!==APP_VER)setTimeout(newsSheet,350);
 if(!getBackups().length)snapshot('First save');
 saveLocal();
 requestAnimationFrame(loop);
 setTimeout(cloudInit,0);
-trackOpen();
 sheet.addEventListener('touchstart',swStart,{passive:true});sheet.addEventListener('touchend',swEnd);$('#tabs').addEventListener('touchstart',swStart,{passive:true});$('#tabs').addEventListener('touchend',swEnd);
 if(HAS_SW&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
 
