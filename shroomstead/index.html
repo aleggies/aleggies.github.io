@@ -39,12 +39,23 @@ button:focus-visible{outline:3px solid #7cc2ff;outline-offset:2px}
 .pill b{font-size:18px}
 .lvl{flex:1;max-width:200px}.lvl .lv{white-space:nowrap;font-size:14px;color:var(--sub)}.lvl .lv b{font-size:16px;color:var(--ink)}
 .bar{flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:block}.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8fd68a,#3f9a5a);border-radius:5px;transition:width .4s}
-.sp{flex:1}.iconbtn{width:44px;padding:0;justify-content:center}
+.sp{flex:1}.iconbtn{width:44px;padding:0;display:grid;place-items:center}.iconbtn>svg{display:block;margin:0}
+.hud{padding-top:calc(env(safe-area-inset-top) + 18px)}
+.bnav{display:flex;align-items:center;gap:8px;margin:0 0 10px}.bnav button{width:48px;height:48px;border-radius:24px;background:var(--card);font-size:30px;line-height:1;font-weight:700;color:var(--ink);box-shadow:0 2px 0 var(--line)}.bnav span{flex:1;text-align:center;font-weight:800}.bnav small{display:block;font-weight:600;font-size:12px;color:var(--sub)}
+.sw{display:flex;flex-wrap:wrap;gap:8px}.sw button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:22px;background:var(--card);font-weight:700;border:2px solid transparent}.sw button.on{border-color:var(--moss)}.sw button i{width:26px;height:26px;border-radius:13px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.08)}.sw.kinds button{padding:0 14px}
+.swatch{flex:none;width:44px;height:44px;border-radius:12px;background:var(--isle,var(--moss));box-shadow:inset 0 -6px 0 rgba(0,0,0,.12)}
+.meth{background:#a8713f}.m-bucket{background:#f0f0f4}.m-bags{background:#e6e2ee}.m-jars{background:#b8dce8}.m-tub{background:#c6cdd8}.m-straw{background:#e6c35c}.m-logs{background:#6e4630}.m-tent{background:#cfe6d2}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
+.bonus{color:var(--moss)}.ico.s{width:16px;height:16px;vertical-align:-3px;display:inline-block}.rw{flex:none;font-weight:800;color:var(--sub);white-space:nowrap}
+.row.isle .lk{flex:none}
+svg.ico.s{width:16px!important;height:16px!important;vertical-align:-3px;display:inline-block;margin:0 0 0 2px}
+#fname{display:block;width:100%;min-height:48px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:17px}
 </style>
 <header class="hud">
   <button class="pill" id="hCoins" aria-label="Coins"><span id="icoCoin"></span><b id="coins">0</b></button>
   <button class="pill lvl" id="hLvl" aria-label="Level"><span class="lv">Lv <b id="lvl">1</b></span><i class="bar"><i id="xpb"></i></i></button>
   <span class="sp"></span>
+  <button class="pill iconbtn" id="hMap" aria-label="World map"></button>
   <button class="pill iconbtn" id="hRot" aria-label="Rotate view"></button>
   <button class="pill iconbtn" id="hSet" aria-label="Settings and backups"></button>
 </header>
@@ -84,7 +95,7 @@ button:focus-visible{outline:3px solid #7cc2ff;outline-offset:2px}
 .row .ico{width:36px;height:36px}.row img{width:52px;height:60px;image-rendering:pixelated;flex:none}
 .row .tx{flex:1}.row .tx b{display:block;font-size:16px}.row .tx small{display:block;color:var(--sub);font-size:13px;line-height:1.35}
 .pips{display:flex;gap:3px;margin-top:5px}.pips i{width:10px;height:6px;border-radius:2px;background:var(--line)}.pips i.on{background:var(--moss)}
-.btn{min-height:44px;padding:0 16px;border-radius:14px;background:var(--moss);color:#fff;font-weight:800;white-space:nowrap;box-shadow:0 3px 0 #2c6e40}
+.btn{min-height:44px;padding:0 16px;border-radius:14px;background:var(--moss);color:#fff;font-weight:800;white-space:nowrap;box-shadow:0 3px 0 var(--moss2,#2c6e40)}
 .btn.red{background:var(--red);box-shadow:0 3px 0 #a3282c}.btn.ghost{background:var(--line);color:var(--ink);box-shadow:none}
 .btn:disabled{opacity:.45;box-shadow:none}.btn:active:not(:disabled){transform:translateY(2px);box-shadow:none}
 .wide{width:100%;margin-top:10px}
@@ -135,7 +146,7 @@ textarea{font-size:16px}
 body.trip #cv{animation:tripcv 7.2s ease-in-out;transform-origin:50% 50%}
 @keyframes tripcv{0%{filter:none;transform:none}20%{filter:hue-rotate(90deg) saturate(1.6);transform:scale(1.04) rotate(-1deg)}45%{filter:hue-rotate(200deg) saturate(2);transform:scale(1.09) rotate(1.5deg) skewX(2deg)}70%{filter:hue-rotate(300deg) saturate(1.7);transform:scale(1.05) rotate(-1deg) skewX(-2deg)}100%{filter:none;transform:none}}
 @media (prefers-reduced-motion:reduce){body.trip #cv{animation:none;filter:hue-rotate(180deg) saturate(1.5)}}
-#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 66px);transform:translate(-50%,-20px);opacity:0;transition:.3s;z-index:60;padding:10px 16px;border-radius:20px;background:var(--plum);color:#fff;font-weight:800;font-size:14px;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
+#toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 76px);transform:translate(-50%,-20px);opacity:0;transition:.3s;z-index:60;padding:10px 16px;border-radius:20px;background:var(--plum);color:#fff;font-weight:800;font-size:14px;pointer-events:none;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:20}
 .fly{position:absolute;transform:translate(-50%,-50%);font-weight:900;font-size:18px;color:#fff;text-shadow:0 2px 0 var(--plum),2px 0 0 var(--plum),-2px 0 0 var(--plum),0 -2px 0 var(--plum);animation:fly 1.1s ease-out forwards;white-space:nowrap}
@@ -157,10 +168,11 @@ body.trip #cv{animation:tripcv 7.2s ease-in-out;transform-origin:50% 50%}
 <script>
 {
 'use strict';
-const APP_VER='4.0';
+const APP_VER='5.0';
 /* Feedback goes to this address (set by the owner). Empty = feedback form shows a not-set-up note. */
 const FEEDBACK_TO='';
 const CHANGELOG=[
+{v:'5.0',items:['Six islands to explore. Each one has its own look, bonuses and beds. Reach a new island by growing and eating a strange relic culture on the one before it. Open the world map with the new map button at the top.','Eight grow methods: raised beds, buckets, grow bags, jars, monotubs, straw columns, hardwood logs and a Martha tent. Each one changes speed, harvest size and mold risk, and some mushrooms love certain methods.','Flip between your beds with the arrows at the top of a bed, or swipe left and right.','Ascending now gives Star Spores. Spend them in the Mycelial Network (Cookbook, Spores tab) on permanent perks.','28 feats to unlock, including some secrets hidden around the island.','A daily gift that grows with your streak, three daily tasks, a special mushroom of the day that sells for double, and golden shroomlings that visit while you play.','Beds that sit ready for more than 8 hours go overripe and sell for less, so check in!','Customize your farm: name it, and pick the menu color, shroomling caps, bed wood, shed roof and market awning.','Move the trees, shed, stall and pond around the edge of the island, or swap any scenery for something else.','Shroomlings now walk around decor and lab walls instead of through them.','The top buttons sit a little lower.']},
 {v:'4.0',items:['Tasting a mushroom now costs what one mushroom sells for, not a whole harvest.','Lab bays now show their bonus, and building one explains what you get.','The island is now real 3D with a free camera. Drag to move, pinch to zoom, twist two fingers to turn to any angle, and drag two fingers up or down to tilt.','The camera glides smoothly and keeps drifting a little after you let go. Double-tap the sky or hold the rotate button to reset the view.','On a Mac: drag to move, right-drag or Shift-drag to orbit, scroll to zoom, and use Q/E to turn, W/S to tilt, the arrow keys to move and R to reset.','Lab walls follow the camera, so you can always see inside.','Real lighting: sunlight with shadows by day, and lanterns, windows and Mysterious Cultures light up the island at night.','Music should now start on iPhone after your first tap, even with the silent switch on.','Pick the pixel size in Settings, from chunky to fine.','The anonymous stats code was removed completely.']},
  {v:'3.2',items:['Rotate the island: tap the new rotate button, twist with two fingers, or press Q and E on a keyboard. Panning goes much farther, glides after you let go, and there are more zoom levels.','Swipe left and right on a menu to move between Upgrades, Research, Market and Cookbook.','New Cookbook tab: taste a mushroom you have harvested to fill in its flavor profile and give it a permanent +15% sale price.','A secret top unlock waits at the very end of the Lab research branch. Eat it if you dare.','Ascending restarts your farm with a permanent boost to everything. Your Cookbook stays.','Research questions are now trivia: guess first, then read the fun fact. Research costs much less.','Cozy music and gentler sound effects, with separate switches for each in Settings.','Lanterns, windows and fireflies glow at night.','Give feedback from Settings.','A new settings icon, and the magnifier button is gone (pinch or scroll to zoom).']},
  {v:'3.1',items:['Research is now a tree with one tab per branch, so there is far less scrolling.','Every research project teaches a real mushroom-growing lesson. Answer its quiz question correctly to research it 40% faster.','The game is slower: mushrooms take 50% longer, prices are a bit lower, and upgrades and levels cost more.','Orders pay about twice as much, Rush orders pay extra, and every 5 orders you fill earns a skill point.','Lab bays next to each other now join into one lab building. Build one somewhere else to start a second building.','Change what is growing in any bed: open it and tap Change mushroom. It starts over from colonizing.','Your farm was backed up before this update.']},
@@ -192,6 +204,12 @@ const SP=[
  {id:'wtruf',n:'White Truffle',t:21600,c:3000,p:11000,l:30,xp:300,m:'truf',cap:0xddcca8,st:0xb59f7a,soil:1,f:'The Alba truffle almost never grows on farms, which is why it is one of the priciest foods on Earth. Your oak saplings are very lucky.'},
  {id:'myst',n:'Mysterious Culture',t:19200,c:8000,p:40000,l:35,xp:600,m:'myst',cap:0x9b6bff,st:0xe8e0ff,sp:0x7ff7ff,lab:1,res:'l6',f:'Nobody knows where it came from. It hums faintly at night and seems to be looking at you.'}
 ];
+SP.push(
+ {id:'moonlit',n:'Moonlit Culture',t:6000,c:2500,p:400,l:12,xp:150,m:'myst',cap:0xbfd4ff,st:0xeef3ff,sp:0x7ff7ff,relic:'forest',isl:'home',f:'A pale glowing culture that only fruits under Meadow Isle’s sky. Eating it shows the way to Mossy Hollow.'},
+ {id:'ember',n:'Ember Culture',t:8000,c:6000,p:900,l:18,xp:260,m:'myst',cap:0xff7a3a,st:0xffe0c8,sp:0xffd85a,relic:'desert',isl:'forest',f:'Warm to the touch and smells like a campfire. Only Mossy Hollow’s damp logs can grow it.'},
+ {id:'frost',n:'Frost Culture',t:10000,c:14000,p:2000,l:24,xp:420,m:'myst',cap:0x9fe8ff,st:0xf0fbff,sp:0xffffff,relic:'snow',isl:'desert',f:'Somehow it only grows in the desert heat, and it is always cold. Eat it to find Frostpeak.'},
+ {id:'abyss',n:'Abyssal Culture',t:12000,c:30000,p:4500,l:30,xp:640,m:'myst',cap:0x4a3aa8,st:0xd8d0ff,sp:0x7ff7ff,relic:'grotto',isl:'snow',f:'A deep violet culture that glows in the snow. It hums like a cave.'},
+ {id:'star',n:'Starlit Culture',t:14000,c:60000,p:9000,l:36,xp:900,m:'myst',cap:0xfff0a0,st:0xfffbe6,sp:0xffd85a,relic:'sky',isl:'grotto',f:'Speckled like the night sky. It only fruits in the grotto’s glow, and it floats a little.'});
 SP.forEach(s=>{s.t=Math.round(s.t*1.5);s.p=Math.round(s.p*.85)});
 const SPM={};SP.forEach(s=>SPM[s.id]=s);
 const UP=[
@@ -318,71 +336,90 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 
 /* ---------------- state ---------------- */
 function emptyTiles(size){const tiles={};for(let x=1;x<=size;x++)for(let y=1;y<=size;y++)tiles[x+','+y]={k:'wild'};return tiles}
-function fresh(){const tiles=emptyTiles(5);['2,2','3,2','2,3'].forEach(k=>tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1});
+function fresh(){const home=newIsl();
  const up={};UP.forEach(u=>up[u.id]=0);
- return{v:3,coins:25,xp:0,lvl:1,sp:0,rep:0,asc:0,myst:0,cook:{},size:5,tiles,up,res:{done:{},cur:null,quiz:{},q:{}},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{}},opt:{snd:1,mus:1,tod:0,px:3,intro:0},seenVer:APP_VER,inst:0,savedAt:Date.now(),created:Date.now(),lastSp:'pearl'}}
+ return{v:5,coins:25,xp:0,lvl:1,sp:0,rep:0,asc:0,myst:0,cook:{},isl:{home},cur:'home',unl:{home:1},size:5,tiles:home.tiles,up,res:{done:{},cur:null,quiz:{},q:{}},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{},gold:0,quests:0,boop:0,mused:{}},opt:{snd:1,mus:1,tod:0,px:3,intro:0},seenVer:APP_VER,inst:0,savedAt:Date.now(),created:Date.now(),lastSp:'pearl',
+  star:0,perk:{},ach:{},eggs:{},relic:{},runEarned:0,daily:null,style:{accent:'moss',cap:'lav',wood:'oak',roof:'red',awn:'red',name:''}}}
 let G=fresh();
 const R=id=>!!G.res.done[id];
-const contamP=(t)=>t&&t.lab?0:.2*Math.pow(.7,G.up.cook)*Math.pow(.85,G.up.hood)*(R('s1')?.7:1)*(R('s2')?.7:1)*(R('s3')?.6:1)*(R('s4')?.3:1);
+const contamP=(t)=>t&&t.lab?0:(t&&meth(t)?meth(t).c:1)*ISLM[ISL].cz*.2*Math.pow(.7,G.up.cook)*Math.pow(.85,G.up.hood)*(R('s1')?.7:1)*(R('s2')?.7:1)*(R('s3')?.6:1)*(R('s4')?.3:1);
 const ascM=()=>1+.5*G.asc;
-const speedM=()=>(1+.25*G.asc)*(1+.08*G.up.hum)*(1+.05*G.up.lights)*(R('c2')?1.1:1)*(R('a4')?1.15:1)*(R('c6')?1.25:1);
+const speedM=()=>(1+.25*G.asc)*(1+.1*pk('swift'))*(1+.08*G.up.hum)*(1+.05*G.up.lights)*(R('c2')?1.1:1)*(R('a4')?1.15:1)*(R('c6')?1.25:1);
 const yieldM=()=>(1+.08*G.up.fan)*(1+.06*G.up.mixer)*(R('c1')?1.1:1)*(R('c6')?1.25:1)*(R('l4')?1.2:1);
 const labS=()=>1.5*(R('l3')?1.25:1)*(1+.06*G.up.lauto),labY=()=>1.5*(R('l3')?1.25:1)*(1+.08*G.up.lbot);
 function charm(){let c=0;for(const k in G.tiles){const t=G.tiles[k];if(t.k==='deco')c+=DM[t.id].ch}return c*(R('e5')?2:1)}
 const priceM=()=>(1+.1*G.up.stall)*(1+.06*G.up.cold)*(1+charm())*(R('b1')?1.1:1)*(R('b4')?1.2:1)*(R('b5')?1.3:1);
 const orderM=()=>(1+.15*G.up.van)*(R('b2')?1.5:1)*(R('b5')?2:1);
 const costM=()=>1-.03*G.up.compost;
-const flushes=()=>3+(R('c3')?1:0)+(R('c5')?1:0);
+const flushes=t=>3+(R('c3')?1:0)+(R('c5')?1:0)+(t&&meth(t)?meth(t).fl:0);
 const tasteCost=s=>Math.max(1,Math.round(s.p*priceM()));
 const spawnCost=sp=>Math.max(1,Math.round(sp.c*costM()));
-const sell=(sp,t)=>Math.max(1,Math.round(sp.p*yieldM()*priceM()*ascM()*(G.cook[sp.id]?1.15:1)*(t&&t.lab?labY():1)*(R('l5')&&sp.l>=15?1.3:1)));
-const growRate=(t,sp)=>speedM()/sp.t*(t.lab?labS():1)*(R('c4')&&t.p<.4?1.3:1);
+const sell=(sp,t)=>Math.max(1,Math.round(sp.p*yieldM()*priceM()*ascM()*(G.cook[sp.id]?1.15+.05*pk('chef'):1)*(t&&t.lab?labY():1)*(R('l5')&&sp.l>=15?1.3:1)*(t&&meth(t)?meth(t).y*methGood(t,sp):1)*islBonus(sp)*(1+.15*pk('gold'))*(G.daily&&G.daily.feat===sp.id?2:1)*(t&&!t.lab&&t.ov>28800?.6:1)));
+const growRate=(t,sp)=>speedM()/sp.t*(t.lab?labS():1)*(R('c4')&&t.p<.4?1.3:1)*(meth(t)?meth(t).sp:1)*ISLM[ISL].sp*(Date.now()<BOOST_UNTIL?3:1);
 const upCost=u=>Math.round(u.b*Math.pow(u.g,G.up[u.id]));
 const bedCount=()=>Object.values(G.tiles).filter(t=>t.k==='bed').length;
 const labCount=()=>Object.values(G.tiles).filter(t=>t.k==='bed'&&t.lab).length;
-const bedCost=()=>Math.round(20*Math.pow(1.5,Math.max(0,bedCount()-3)));
+const bedCost=()=>Math.round(20*Math.pow(1.5,Math.max(0,bedCount()-3))*Math.pow(6,Math.max(0,islIdx(ISL))));
 const labCost=()=>Math.round(8000*Math.pow(1.7,labCount()));
 const isLab=(tx,ty)=>{const t=G.tiles[tx+','+ty];return!!(t&&t.k==='bed'&&t.lab)};
 const nextToLab=k=>{const[x,y]=k.split(',').map(Number);return isLab(x-1,y)||isLab(x+1,y)||isLab(x,y-1)||isLab(x,y+1)};
 const newLabCost=k=>labCount()&&!nextToLab(k)?labCost()*2:labCost();
 function labBuildings(){const id={},sizes=[];let n=0;for(const k in G.tiles){if(!isLab(...k.split(',').map(Number))||id[k]!=null)continue;const st=[k];id[k]=n;let c=0;while(st.length){const q=st.pop();c++;const[x,y]=q.split(',').map(Number);for(const nk of[(x-1)+','+y,(x+1)+','+y,x+','+(y-1),x+','+(y+1)])if(id[nk]==null&&G.tiles[nk]&&isLab(...nk.split(',').map(Number))){id[nk]=n;st.push(nk)}}sizes.push(c);n++}return{id,sizes}}
 const need=l=>Math.round(18*Math.pow(l,1.65));
-const spUnlocked=s=>s.l<=G.lvl&&(!s.res||R(s.res));
+const spUnlocked=s=>s.l<=G.lvl&&(!s.res||R(s.res))&&(!s.isl||(G.unl[s.isl]&&ISL===s.isl));
 const nextSizeRes={5:'e1',6:'e2',7:'e3',8:'e4'};
-const expandCost=()=>Math.round(2500*Math.pow(4,G.size-5));
+const expandCost=()=>Math.round(2500*Math.pow(4,G.size-5)*Math.pow(3,Math.max(0,islIdx(ISL))));
 
 /* ---------------- saves ---------------- */
 const KEY='shroomstead.v1',BK='shroomstead.backups';
 const IN_CLAUDE=!!(window.claude&&typeof window.claude.use==='function');
 function fnv(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)}
-function pack(){G.savedAt=Date.now();const data=JSON.stringify(G);return JSON.stringify({v:3,sum:fnv(data),data})}
+function pack(){G.savedAt=Date.now();const data=JSON.stringify(G,function(k,v){return this===G&&(k==='tiles'||k==='size')?undefined:v});return JSON.stringify({v:3,sum:fnv(data),data})}
 function unpack(str){try{const e=JSON.parse(str);if(!e||typeof e.data!=='string'||fnv(e.data)!==e.sum)return null;return sanitize(JSON.parse(e.data))}catch(e){return null}}
+function sanIsl(o,n){const size=Math.floor(n(o&&o.size,5,9,5)),tiles=emptyTiles(size),src=o&&o.tiles;
+ if(size===5&&!(src&&typeof src==='object'))['2,2','3,2','2,3'].forEach(k=>tiles[k]=newBed());
+ if(src&&typeof src==='object')for(const k in tiles){const t=src[k];if(!t||typeof t!=='object')continue;
+  if(t.k==='bed'){const sp=SPM[t.sp]?t.sp:null;let st=['empty','grow','ready','contam'].includes(t.st)?t.st:'empty';if(!sp)st='empty';tiles[k]={k:'bed',sp:st==='empty'?null:sp,st,p:n(t.p,0,1,0),fl:Math.floor(n(t.fl,0,9,0)),cz:n(t.cz,-1,1,-1),m:BMM[t.m]?t.m:'bed'};if(t.lab)tiles[k].lab=1;const ov=n(t.ov,0,1e8,0);if(ov)tiles[k].ov=ov}
+  else if(t.k==='deco'&&DM[t.id])tiles[k]={k:'deco',id:t.id};else tiles[k]={k:'wild'}}
+ const ring={},N=size+2;if(o&&o.ring&&typeof o.ring==='object')for(const k in o.ring){const m=/^(\d+),(\d+)$/.exec(k),v=o.ring[k];if(!m||!(KINDS.includes(v)||v==='shed'||v==='stall'))continue;const x=+m[1],y=+m[2];if(x<0||y<0||x>=N||y>=N||(x>=1&&x<=size&&y>=1&&y<=size))continue;ring[k]=v}
+ for(const f of['shed','stall'])if(Object.values(ring).filter(v=>v===f).length>1)for(const k in ring)if(ring[k]===f)delete ring[k];
+ return{size,tiles,ring}}
 function sanitize(o){
  if(!o||typeof o!=='object')return null;
  const f=fresh(),n=(v,a,b,d)=>(typeof v==='number'&&isFinite(v))?clamp(v,a,b):d;
- f.coins=n(o.coins,0,1e15,f.coins);f.xp=n(o.xp,0,1e12,0);f.lvl=Math.floor(n(o.lvl,1,99,1));
+ f.coins=n(o.coins,0,1e18,f.coins);f.xp=n(o.xp,0,1e12,0);f.lvl=Math.floor(n(o.lvl,1,99,1));
  f.sp=typeof o.sp==='number'?Math.floor(n(o.sp,0,999,0)):Math.max(0,f.lvl-1);
  const so=o.stats&&typeof o.stats.orders==='number'?Math.floor(n(o.stats.orders,0,1e9,0)):0;if(typeof o.rep==='number')f.rep=Math.floor(n(o.rep,0,1e9,0));else{f.rep=so;f.sp+=Math.floor(so/5)}
- f.size=Math.floor(n(o.size,5,9,5));f.tiles=emptyTiles(f.size);if(f.size===5)['2,2','3,2','2,3'].forEach(k=>f.tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1});
+ f.isl={};if(o.isl&&typeof o.isl==='object'){for(const I of ISLES)if(o.isl[I.id])f.isl[I.id]=sanIsl(o.isl[I.id],n)}else f.isl.home=sanIsl({size:o.size,tiles:o.tiles},n);
+ if(!f.isl.home)f.isl.home=newIsl();
+ f.unl={home:1};if(o.unl&&typeof o.unl==='object')for(const I of ISLES)if(o.unl[I.id])f.unl[I.id]=1;
+ for(const id in f.unl)if(!f.isl[id])f.isl[id]=newIsl();for(const id in f.isl)if(!f.unl[id])delete f.isl[id];
+ f.cur=f.isl[o.cur]?o.cur:'home';
  if(o.up&&typeof o.up==='object')for(const u of UP)f.up[u.id]=Math.floor(n(o.up[u.id],0,u.max,0));
  if(o.res&&typeof o.res==='object'){if(o.res.done&&typeof o.res.done==='object')for(const r of RES)if(o.res.done[r.id])f.res.done[r.id]=1;
   const c=o.res.cur;if(c&&RM[c.id]&&!f.res.done[c.id]){const tot=n(c.tot,1,1e7,RM[c.id].time);f.res.cur={id:c.id,left:n(c.left,0,tot,tot),tot}}
   if(o.res.quiz&&typeof o.res.quiz==='object')for(const r of RES)if(o.res.quiz[r.id])f.res.q[r.id]=1;
   if(o.res.q&&typeof o.res.q==='object')for(const r of RES)if(o.res.q[r.id]===0||o.res.q[r.id]===1)f.res.q[r.id]=o.res.q[r.id]}
  f.asc=Math.floor(n(o.asc,0,999,0));f.myst=Math.floor(n(o.myst,0,99,0));f.inst=o.inst?1:0;if(o.cook&&typeof o.cook==='object')for(const sp of SP)if(o.cook[sp.id])f.cook[sp.id]=1;
- if(o.tiles&&typeof o.tiles==='object')for(const k in f.tiles){const t=o.tiles[k];if(!t||typeof t!=='object')continue;
-  if(t.k==='bed'){const sp=SPM[t.sp]?t.sp:null;let st=['empty','grow','ready','contam'].includes(t.st)?t.st:'empty';if(!sp)st='empty';f.tiles[k]={k:'bed',sp:st==='empty'?null:sp,st,p:n(t.p,0,1,0),fl:Math.floor(n(t.fl,0,5,0)),cz:n(t.cz,-1,1,-1)};if(t.lab)f.tiles[k].lab=1}
-  else if(t.k==='deco'&&DM[t.id])f.tiles[k]={k:'deco',id:t.id};else f.tiles[k]={k:'wild'}}
  if(o.deco&&typeof o.deco==='object')for(const d of DECO){const c=Math.floor(n(o.deco[d.id],0,99,0));if(c)f.deco[d.id]=c}
- const okOrd=x=>x&&typeof x==='object'&&SPM[x.sp]?{sp:x.sp,n:Math.floor(n(x.n,1,99,3)),have:Math.floor(n(x.have,0,99,0)),r:Math.floor(n(x.r,1,1e14,10)),who:NAMES.includes(x.who)?x.who:NAMES[0],rush:x.rush?1:0,v:x.v===31?31:0}:null;
+ const okOrd=x=>x&&typeof x==='object'&&SPM[x.sp]&&!SPM[x.sp].relic?{sp:x.sp,n:Math.floor(n(x.n,1,99,3)),have:Math.floor(n(x.have,0,99,0)),r:Math.floor(n(x.r,1,1e14,10)),who:NAMES.includes(x.who)?x.who:NAMES[0],rush:x.rush?1:0,v:x.v===31?31:0}:null;
  f.ords=(Array.isArray(o.ords)?o.ords:[o.ord]).map(okOrd).filter(Boolean).slice(0,2);for(const x of f.ords)if(x.v!==31){x.r=Math.round(SPM[x.sp].p*.85*x.n*3.5);x.v=31}
- const s=o.stats||{};for(const k of['harv','earned','contam','orders','play'])f.stats[k]=n(s[k],0,1e15,0);
+ const s=o.stats||{};for(const k of['harv','earned','contam','orders','play','gold','quests','boop'])f.stats[k]=n(s[k],0,1e18,0);
  if(s.bySp&&typeof s.bySp==='object')for(const sp of SP){const c=n(s.bySp[sp.id],0,1e12,0);if(c)f.stats.bySp[sp.id]=c}
+ if(s.mused&&typeof s.mused==='object')for(const m of BM)if(s.mused[m.id])f.stats.mused[m.id]=1;
  const op=o.opt||{};f.opt={snd:op.snd===0?0:1,mus:op.mus===0?0:1,tod:[0,1,2].includes(op.tod)?op.tod:0,px:[2,3,4].includes(op.px)?op.px:3,intro:op.intro?1:0};
  f.seenVer=typeof o.seenVer==='string'?o.seenVer.slice(0,12):'';
  f.savedAt=n(o.savedAt,0,Date.now()+864e5,Date.now());f.created=n(o.created,0,Date.now()+864e5,Date.now());
  f.lastSp=SPM[o.lastSp]?o.lastSp:'pearl';
- return f}
+ f.star=Math.floor(n(o.star,0,1e6,0));f.runEarned=n(o.runEarned,0,1e18,f.asc?0:f.stats.earned);
+ if(o.perk&&typeof o.perk==='object')for(const p of PERK){const l=Math.floor(n(o.perk[p.id],0,p.max,0));if(l)f.perk[p.id]=l}
+ if(o.ach&&typeof o.ach==='object')for(const a of ACH)if(o.ach[a[0]])f.ach[a[0]]=1;
+ if(o.eggs&&typeof o.eggs==='object')for(const k of['koi','moon','chim','boop','spin','code','mid'])if(o.eggs[k])f.eggs[k]=1;
+ if(o.relic&&typeof o.relic==='object')for(const sp of SP)if(sp.relic){const c=Math.floor(n(o.relic[sp.id],0,99,0));if(c)f.relic[sp.id]=c}
+ const D=o.daily;if(D&&typeof D==='object'&&typeof D.day==='string'&&Array.isArray(D.quests)&&SPM[D.feat]){const qs=D.quests.filter(q=>q&&typeof q==='object'&&typeof q.t==='string'&&['harv','hall','ord','plant','mist','gold','taste'].includes(q.t)&&(!q.sp||SPM[q.sp])).slice(0,3).map(q=>({t:q.t,sp:q.sp||undefined,n:Math.floor(n(q.n,1,999,1)),have:Math.floor(n(q.have,0,999,0)),done:q.done?1:0}));
+  f.daily={day:D.day.slice(0,12),streak:Math.floor(n(D.streak,1,1e5,1)),quests:qs,feat:D.feat,gift:D.gift?1:0,all:D.all?1:0}}
+ const st=o.style||{};for(const k of['accent','cap','wood','roof','awn'])if(STYLE[k][st[k]])f.style[k]=st[k];f.style.name=typeof st.name==='string'?st.name.slice(0,24):'';
+ bindTo(f);return f}
 let lsOK=true;
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){lsOK=false;return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){lsOK=false;return false}}
@@ -488,12 +525,12 @@ const RMOD={
  shed(o,bx,by,n){for(let z=1;z<=6;z++)for(let x=1;x<=8;x++)for(let y=1;y<=8;y++){if(x>1&&x<8&&y>1&&y<8)continue;v(o,bx+x,by+y,z,z%2?0xf2e3c6:0xe6d3b0)}
   for(let z=1;z<=3;z++)for(const x of[3,4])v(o,bx+x,by+8,z,z===2&&x===4?0xf5c542:0x8a5a36);
   const W=n?WINLIT:0x9fd3f0;for(const y of[3,4,5])for(const z of[3,4])v(o,bx+8,by+y,z,W);v(o,bx+6,by+8,4,W);v(o,bx+6,by+8,3,W);for(const y of[3,4,5])v(o,bx+9,by+y,2,y===4?0xff8fb3:0x5aa84c);
-  for(let i=0;i<5;i++)for(let x=0;x<=9;x++)for(let y=i;y<=9-i;y++){if(i<4&&y>i&&y<9-i&&x>0&&x<9)continue;v(o,bx+x,by+y,7+i,(y%2)?0xd9534f:0xc2433f)}
+  for(let i=0;i<5;i++)for(let x=0;x<=9;x++)for(let y=i;y<=9-i;y++){if(i<4&&y>i&&y<9-i&&x>0&&x<9)continue;v(o,bx+x,by+y,7+i,STYLE.roof[G.style.roof][1][y%2?0:1])}
   for(let z=8;z<=13;z++)v(o,bx+2,by+2,z,z===13?0x5d596a:0x9a96a6)},
  stall(o,bx,by){for(let x=1;x<=8;x++)for(let y=2;y<=8;y++)for(let z=1;z<=3;z++){if(z<3&&x>1&&x<8&&y>2&&y<8)continue;v(o,bx+x,by+y,z,z===3?0xc48a52:(x+z)%2?0xa8713f:0x93603a)}
   const crop=[[2,3,0xf08cb0],[4,3,0xf2cf3a],[6,3,0xdcd6cc],[2,6,0x7a4a2e],[4,6,0xf2a93b],[6,6,0x5f80aa]];for(const[x,y,c]of crop){for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]]){v(o,bx+x+a,by+y+b,4,0xc9a06a);v(o,bx+x+a,by+y+b,5,c)}v(o,bx+x,by+y,6,lighten(c,1.1))}
   for(const[a,b]of[[1,1],[8,1],[1,8],[8,8]])for(let z=1;z<=8;z++)v(o,bx+a,by+b,z,0x6e4630);
-  for(let x=0;x<=9;x++)for(let y=0;y<=9;y++)v(o,bx+x,by+y,9,((x>>1)%2)?0xfff8ee:0xe5484d);for(let x=0;x<=9;x++)for(let y=3;y<=6;y++)v(o,bx+x,by+y,10,((x>>1)%2)?0xfff8ee:0xe5484d)}
+  for(let x=0;x<=9;x++)for(let y=0;y<=9;y++)v(o,bx+x,by+y,9,((x>>1)%2)?0xfff8ee:STYLE.awn[G.style.awn][1]);for(let x=0;x<=9;x++)for(let y=3;y<=6;y++)v(o,bx+x,by+y,10,((x>>1)%2)?0xfff8ee:STYLE.awn[G.style.awn][1])}
 };
 /* indoor lab bay: tiled floor, two back walls, no roof (cutaway, like a dollhouse) */
 /* indoor lab bay: tiled floor, two back walls (whichever sides face away from the camera), no roof */
@@ -510,21 +547,300 @@ function labModel(o,bx,by,t,night,wx=1,wy=1,xs=0,ys=0){
   let c=t.sp&&SPM[t.sp].m==='cordy'?(h3(x,y,4)<.5?0xc98a4a:0xb07a40):h3(x,y,3)<.5?0xe2c178:0xd6b268;
   if(t.st==='empty')c=0x9aa3ad;else if(t.st==='grow'&&h3(bx+x,by+y,5)<Math.min(1,t.p/.4))c=0xf7f4ec;v(o,bx+x,by+y,2,c)}}
 const TILEH={pine:14,oak:13,shed:14,stall:11,lamp:9,rock:4,toads:6,pond:1,flowers:2,grass:1};
+/* ================= 5.0: islands, grow methods, prestige, achievements, daily, style ================= */
+const ISLES=[
+ {id:'home',n:'Meadow Isle',d:'Where it all began. Gentle, green and easygoing.',key:null,L:1,g:[0x84c66a,0x79bc60,0x96d679,0x8acd6f,0x90d374],u:[0x9a6b45,0x7a5236,0x6a4630],back:['pine','oak','pine','birch','flowers'],front:['flowers','flowers','rock','bush'],bonus:{},sp:1,cz:1,tip:'No special bonus.'},
+ {id:'forest',n:'Mossy Hollow',d:'A damp, ancient forest. Wood-loving mushrooms grow 50% bigger here.',key:'moonlit',L:12,g:[0x5e9e52,0x548f49,0x6aa85a,0x5f9a50,0x4f8a45],u:[0x6e5a3a,0x5a4630,0x4a3a28],back:['pine','toadtree','pine','birch','fern'],front:['fern','toads','rock','fern'],bonus:{shii:1.5,lion:1.5,reishi:1.5,mait:1.5,chant:1.5,morel:1.5,chest:1.5},sp:1,cz:.9,tip:'Shiitake, Chestnut, Lion’s Mane, Reishi, Maitake, Chanterelle and Morel ×1.5.'},
+ {id:'desert',n:'Sunbaked Mesa',d:'Hot and dry. Heat-loving oysters thrive and mold struggles, but growth is a little slower.',key:'ember',L:18,g:[0xe8c98a,0xdfbd7c,0xecd39a,0xe2c486,0xd9b574],u:[0xc47a4a,0xa8613a,0x8c4f30],back:['mesa','cactus','mesa','cactus','rock'],front:['cactus','rock','bush','cactus'],bonus:{pink:1.7,gold:1.7,king:1.4},sp:.9,cz:.6,tip:'Pink and Golden Oyster ×1.7, King Trumpet ×1.4, 40% less mold, 10% slower.'},
+ {id:'snow',n:'Frostpeak',d:'Cold and crisp. Cold-loving mushrooms grow bigger and mold hates the chill.',key:'frost',L:24,g:[0xf2f6fb,0xe6eef7,0xf7fafd,0xeaf1f9,0xdfe9f4],u:[0x9fb4c9,0x8399b0,0x6f8399],back:['snowpine','snowpine','snowman','snowpine','crystal'],front:['snowman','rock','crystal','snowpine'],bonus:{enoki:1.7,blue:1.7,lion:1.4,king:1.4},sp:.85,cz:.5,tip:'Enoki and Blue Oyster ×1.7, Lion’s Mane and King Trumpet ×1.4, half the mold, 15% slower.'},
+ {id:'grotto',n:'Glowcap Grotto',d:'A dim cavern island lit by glowing fungi. Lab favorites love the dark.',key:'abyss',L:30,g:[0x3f4a5e,0x37425a,0x46526a,0x3c4760,0x323d52],u:[0x2a3142,0x222838,0x1b2030],back:['crystal','glowcap','crystal','glowcap','rock'],front:['glowcap','crystal','rock','glowcap'],bonus:{cordy:1.8,enoki:1.5,myst:1.3},sp:1.1,cz:.8,dark:1,tip:'Cordyceps ×1.8, Enoki ×1.5, Mysterious Culture ×1.3, 10% faster.'},
+ {id:'sky',n:'Cloudspire',d:'An island floating far above the others. Everything grows faster and sells for more.',key:'star',L:36,g:[0xb59ee8,0xa88fe0,0xc4b0f0,0xb8a2ea,0xab94e2],u:[0xffffff,0xeef4ff,0xdde8ff],back:['cloud','crystal','cloud','cherry','cloud'],front:['cloud','flowers','crystal','cloud'],bonus:{all:1.35},sp:1.15,cz:.7,tip:'Every mushroom ×1.35 and 15% faster.'}
+];
+const ISLM={};ISLES.forEach(i=>ISLM[i.id]=i);
+let ISL='home';
+const BM=[
+ {id:'bed',n:'Raised bed',L:1,cost:1,sp:1,y:1,c:1,fl:0,d:'Straw in a wooden frame. The reliable all-rounder.'},
+ {id:'bucket',n:'Buckets',L:2,cost:.8,sp:1,y:1.05,c:1.1,fl:0,good:['pearl','blue','pink','gold'],gb:1.2,d:'Buckets with holes drilled in the sides. Cheap, and oysters pop out of every hole.'},
+ {id:'bags',n:'Grow bags',L:3,cost:1.3,sp:1,y:1,c:.6,fl:0,d:'Filter-patch bags of sterilized sawdust. Clean and tidy, so mold is rare.'},
+ {id:'jars',n:'Jar shelf',L:4,cost:1.2,sp:1.35,y:.7,c:.7,fl:0,good:['cordy','enoki'],gb:1.4,d:'Rows of small jars. Fast and clean, but small harvests.'},
+ {id:'tub',n:'Monotub',L:5,cost:1.6,sp:.95,y:1.35,c:1.4,fl:0,d:'A big tote full of bulk substrate. Huge flushes, but more risk of mold.'},
+ {id:'straw',n:'Straw columns',L:6,cost:1.4,sp:1.1,y:1.15,c:1,fl:0,good:['pearl','blue','pink','gold','king'],gb:1.4,d:'Tubes packed tight with pasteurized straw. Oysters love them.'},
+ {id:'logs',n:'Hardwood logs',L:8,cost:2,sp:.7,y:1.1,c:.5,fl:2,good:['shii','lion','reishi','mait','chest'],gb:1.5,d:'Inoculated oak logs. Slow, but they fruit two extra times and wood lovers grow bigger.'},
+ {id:'tent',n:'Martha tent',L:12,cost:3,sp:1.3,y:1.15,c:.9,fl:0,d:'A shelved mini greenhouse that holds humidity in. Everything grows faster.'}
+];
+const BMM={};BM.forEach(m=>BMM[m.id]=m);
+const meth=t=>t&&!t.lab?BMM[t.m]||BMM.bed:null;
+const methGood=(t,sp)=>{const m=meth(t);return m&&m.good&&m.good.includes(sp.id)?m.gb:1};
+const islBonus=sp=>{const b=ISLM[ISL].bonus;return b[sp.id]||b.all||1};
+const PERK=[
+ {id:'gold',n:'Golden Spores',d:'+15% income per level.',max:20,c:l=>1+l},
+ {id:'swift',n:'Swift Mycelium',d:'+10% growth speed per level.',max:15,c:l=>1+l},
+ {id:'head',n:'Head Start',d:'Each new farm starts with $1,500 and 2 more beds per level.',max:5,c:l=>2*(l+1)},
+ {id:'crew',n:'Founding Crew',d:'Each new farm starts with one more Shroomling Helper per level.',max:3,c:l=>3*(l+1)},
+ {id:'mem',n:'Mycelial Memory',d:'Keep one research branch when you ascend, one more per level, in tab order.',max:6,c:l=>4+3*l},
+ {id:'isle',n:'Island Memory',d:'Keep your unlocked islands when you ascend (their beds still reset).',max:1,c:()=>12},
+ {id:'nap',n:'Long Naps',d:'+1 day of growth while the game is closed, per level.',max:4,c:l=>3*(l+1)},
+ {id:'chef',n:'Head Chef',d:'Tasted mushrooms sell for 5% more per level.',max:6,c:l=>2+l},
+ {id:'luck',n:'Lucky Visitors',d:'Golden shroomlings visit more often and bring more.',max:5,c:l=>2+2*l}
+];
+const PM={};PERK.forEach(p=>PM[p.id]=p);
+const pk=id=>G.perk[id]||0;
+const STYLE={
+ accent:{moss:['Moss','#3f9a5a','#2c6e40'],lav:['Lavender','#8a6ad6','#6a4fb0'],sunset:['Sunset','#e0703a','#b0532a'],ocean:['Ocean','#2f86c9','#21679c'],berry:['Berry','#d6487e','#a8335f']},
+ cap:{lav:['Lavender',0xb48cff],red:['Toadstool',0xe5484d],blue:['Blue',0x5b8fd6],gold:['Gold',0xf5c542],pink:['Pink',0xff8fb3],mint:['Mint',0x6fd6b0],rainbow:['Rainbow',0]},
+ wood:{oak:['Oak',[0x8a5a36,0xa8713f,0xb57a46,0x7d5030]],birch:['Birch',[0xb3a284,0xe6dcc6,0xf0e8d6,0xa69476]],cherry:['Cherry',[0x6a3024,0x9a4a3a,0xae5a46,0x5e2a20]],white:['Painted',[0xc8c8c8,0xf4f1ea,0xffffff,0xb8b8b8]],stone:['Stone',[0x6a6a76,0x9a96a6,0xaaa6b6,0x5a5a66]]},
+ roof:{red:['Red',[0xd9534f,0xc2433f]],blue:['Blue',[0x4f7fd9,0x3f6bc2]],green:['Green',[0x4fa865,0x3f8f55]],purple:['Purple',[0x9b6bff,0x8457e6]],yellow:['Yellow',[0xf2c13a,0xd9a82a]]},
+ awn:{red:['Red',0xe5484d],blue:['Blue',0x4f7fd9],green:['Green',0x4fa865],purple:['Purple',0x9b6bff],orange:['Orange',0xf08c3a]}
+};
+const KINDS=['pine','oak','birch','cherry','maple','bush','flowers','fern','rock','lamp','pond','toads','toadtree','cactus','mesa','snowpine','snowman','crystal','glowcap','cloud','grass'];
+const KNAME={pine:'Pine',oak:'Apple tree',birch:'Birch',cherry:'Cherry blossom',maple:'Maple',bush:'Berry bush',flowers:'Wildflowers',fern:'Ferns',rock:'Mossy rock',lamp:'Lantern',pond:'Koi pond',toads:'Wild toadstools',toadtree:'Giant toadstool',cactus:'Cactus',mesa:'Mesa rock',snowpine:'Snowy pine',snowman:'Snowman',crystal:'Crystals',glowcap:'Glowcaps',cloud:'Cloud puff',grass:'Meadow',shed:'Shed',stall:'Market stall'};
+Object.assign(RINFO,{birch:['Birch','White bark that peels like paper. Birch polypores love it.'],cherry:['Cherry Blossom','Petals everywhere in spring. The shroomlings throw a party.'],maple:['Maple','Bright orange leaves all year, because this island never got the memo.'],bush:['Berry Bush','The berries are for the shroomlings. Mostly.'],fern:['Ferns','Ancient plants that love the same damp shade mushrooms do.'],toadtree:['Giant Toadstool','A fly agaric the size of a house. Do not lick it.'],cactus:['Cactus','Stores water for months. Very jealous of the mushrooms.'],mesa:['Mesa Rock','Layers of red sandstone stacked over a very long time.'],snowpine:['Snowy Pine','Every branch wears a tiny scarf of snow.'],snowman:['Snowman','Built by the shroomlings. The carrot is a chanterelle.'],crystal:['Crystals','They hum softly at night. Nobody knows why.'],glowcap:['Glowcaps','Bioluminescent mushrooms, like real foxfire, but brighter.'],cloud:['Cloud Puff','A cloud that got tired and sat down.'],grass:['Meadow','Soft clover. Nothing to do here but enjoy it.']});
+const ACH=[
+ ['h100','Green Thumb','Harvest 100 times.',()=>G.stats.harv>=100,1],
+ ['h1k','Mushroom Mogul','Harvest 1,000 times.',()=>G.stats.harv>=1000,2],
+ ['h10k','Spore Lord','Harvest 10,000 times.',()=>G.stats.harv>=1e4,3],
+ ['o10','Regular Supplier','Fill 10 orders.',()=>G.stats.orders>=10,1],
+ ['o100','Restaurant Royalty','Fill 100 orders.',()=>G.stats.orders>=100,2],
+ ['r10','Bookworm','Finish 10 research projects.',()=>Object.keys(G.res.done).length>=10,1],
+ ['rall','Mycologist','Finish every research project.',()=>RES.every(r=>G.res.done[r.id]),3],
+ ['c5','Foodie','Taste 5 mushrooms.',()=>Object.keys(G.cook).length>=5,1],
+ ['call','Master Chef','Taste every farmable mushroom.',()=>SP.filter(s=>!s.relic&&s.id!=='myst').every(s=>G.cook[s.id]),3],
+ ['lab','Lab Coat','Build a lab bay.',()=>Object.values(G.isl).some(i=>Object.values(i.tiles).some(t=>t.lab)),1],
+ ['big','Land Baron','Expand an island to 9×9.',()=>Object.values(G.isl).some(i=>i.size>=9),2],
+ ['meth','Tinkerer','Grow in 5 different grow methods.',()=>Object.keys(G.stats.mused||{}).length>=5,1],
+ ['isl2','Explorer','Reach a second island.',()=>Object.keys(G.unl).length>=2,1],
+ ['islall','World Traveler','Reach every island.',()=>ISLES.every(i=>G.unl[i.id]),5],
+ ['asc1','Enlightened','Ascend once.',()=>G.asc>=1,2],
+ ['asc5','Cosmic Regular','Ascend 5 times.',()=>G.asc>=5,5],
+ ['m1','Millionaire','Earn $1,000,000 in total.',()=>G.stats.earned>=1e6,1],
+ ['b1','Billionaire','Earn $1,000,000,000 in total.',()=>G.stats.earned>=1e9,3],
+ ['st7','Creature of Habit','Visit 7 days in a row.',()=>G.daily&&G.daily.streak>=7,2],
+ ['g10','Gold Digger','Catch 10 golden shroomlings.',()=>(G.stats.gold||0)>=10,2],
+ ['q30','Taskmaster','Finish 30 daily tasks.',()=>(G.stats.quests||0)>=30,2],
+ ['egg_koi','Koi Whisperer','???',()=>G.eggs.koi,1,1],
+ ['egg_moon','Moonstruck','???',()=>G.eggs.moon,1,1],
+ ['egg_chim','Chimney Sweep','???',()=>G.eggs.chim,1,1],
+ ['egg_boop','Boop!','???',()=>G.eggs.boop,1,1],
+ ['egg_spin','Dizzy','???',()=>G.eggs.spin,1,1],
+ ['egg_code','Up Up Down Down','???',()=>G.eggs.code,1,1],
+ ['egg_mid','Midnight Snack','???',()=>G.eggs.mid,1,1]
+];
+const EGGHINT={egg_koi:'Tap the koi pond a lot.',egg_moon:'Tap the moon three times at night.',egg_chim:'Visit the shed five times in a row.',egg_boop:'Boop a shroomling ten times.',egg_spin:'Spin the camera around and around.',egg_code:'A famous code, on a keyboard.',egg_mid:'Play just after midnight.'};
+
+/* ---- islands: binding the current island's tiles ---- */
+function newBed(m){return{k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1,m:m||'bed'}}
+function newIsl(extra){const tiles=emptyTiles(5);['2,2','3,2','2,3'].concat(extra||[]).forEach(k=>tiles[k]=newBed());return{size:5,tiles,ring:{}}}
+function bindTo(g){if(!g.isl[g.cur])g.cur='home';g.tiles=g.isl[g.cur].tiles;g.size=g.isl[g.cur].size;if(g===G)ISL=g.cur}
+function withIsl(id,fn){const t=G.tiles,s=G.size,l=ISL;G.tiles=G.isl[id].tiles;G.size=G.isl[id].size;ISL=id;try{return fn()}finally{G.tiles=t;G.size=s;ISL=l}}
+function unlockIsle(id){if(G.unl[id])return;G.unl[id]=1;if(!G.isl[id])G.isl[id]=newIsl();bump()}
+
+/* ---- daily gift, tasks, featured mushroom ---- */
+const dayKey=(d=new Date())=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+function rateH(){let r=0;for(const id in G.isl)withIsl(id,()=>{for(const k in G.tiles){const t=G.tiles[k];if(t.k==='bed'&&t.sp&&(t.st==='grow'||t.st==='ready')){const s=SPM[t.sp];r+=sell(s,t)*growRate({lab:t.lab,m:t.m,p:.7},s)/.4}}});return r*3600}
+function genQuests(){const un=SP.filter(s=>spUnlocked(s)&&!s.relic&&s.id!=='myst'),sp=rnd(un.slice(-4)),pool=[{t:'harv',sp:sp.id,n:3+Math.floor(G.lvl/5)},{t:'hall',n:12+G.lvl},{t:'ord',n:2},{t:'plant',n:5},{t:'mist',n:5}];
+ if(G.lvl>=3)pool.push({t:'gold',n:1});if(SP.some(s=>!G.cook[s.id]&&(G.stats.bySp[s.id]||0)>0))pool.push({t:'taste',n:1});
+ const out=[];while(out.length<3&&pool.length){out.push(Object.assign(pool.splice(Math.floor(Math.random()*pool.length),1)[0],{have:0,done:0}))}return out}
+function questText(q){return{harv:'Harvest '+q.n+' '+(SPM[q.sp]?SPM[q.sp].n:''),hall:'Harvest '+q.n+' times',ord:'Fill '+q.n+' orders',plant:'Plant '+q.n+' beds',mist:'Mist '+q.n+' beds',gold:'Catch a golden shroomling',taste:'Taste a new mushroom'}[q.t]}
+function questReward(){return Math.round(Math.max(60*G.lvl,rateH()*.35))}
+function questProg(type,spid){const D=G.daily;if(!D||quiet)return;for(const q of D.quests){if(q.done||q.t!==type||(q.sp&&q.sp!==spid))continue;q.have++;if(q.have>=q.n){q.done=1;const c=questReward();G.coins+=c;G.stats.earned+=c;G.runEarned+=c;G.stats.quests=(G.stats.quests||0)+1;ev('quest',[questText(q),c]);
+  if(D.quests.every(x=>x.done)&&!D.all){D.all=1;G.star++;ev('allq')}}}}
+let giftPending=false;
+function checkDaily(){const today=dayKey();if(G.daily&&G.daily.day===today)return;const y=new Date();y.setDate(y.getDate()-1);const streak=G.daily&&G.daily.day===dayKey(y)?G.daily.streak+1:1;
+ const un=SP.filter(s=>spUnlocked(s)&&!s.relic&&s.id!=='myst');G.daily={day:today,streak,quests:genQuests(),feat:rnd(un).id,gift:0,all:0};giftPending=true;bump()}
+function giftAmount(){return Math.round(Math.max(80*G.lvl,rateH()*.5)*(.6+.2*Math.min(G.daily.streak,7)))}
+function giftSheet(){const D=G.daily,c=giftAmount(),star=D.streak%7===0;openSheet('gift','Daily gift','<div class="big">'+pix('star')+'<div class="tx"><b>Day '+D.streak+' in a row</b><small>Come back tomorrow to grow your streak. Every 7th day brings a Star Spore.</small></div></div><div class="kv"><div><small>Gift</small><b>$'+fmt(c)+(star?' + 1 '+starI():'')+'</b></div><div><small>Today’s special</small><b>'+esc(SPM[D.feat].n)+' ×2</b></div></div><h3>Today’s tasks</h3>'+D.quests.map(q=>'<div class="row"><div class="tx"><b>'+esc(questText(q))+'</b><small>Reward about $'+fmt(questReward())+'</small></div></div>').join('')+'<p class="note">Finish all three for a Star Spore. Tasks are in the Market tab.</p><button class="btn wide" data-a="claimgift">Collect</button>')}
+
+/* ---- golden shroomling visitor ---- */
+const GOLD={on:false,x:0,y:0,life:0,next:200+Math.random()*200,ph:0};
+let BOOST_UNTIL=0;
+function goldTick(dt){if(GOLD.on){GOLD.life-=dt;GOLD.ph+=dt*8;const a=GOLD.ph*.13;GOLD.x+=Math.cos(a)*dt*3;GOLD.y+=Math.sin(a*1.3)*dt*3;GOLD.x=clamp(GOLD.x,V+1,(G.size+1)*V-4);GOLD.y=clamp(GOLD.y,V+1,(G.size+1)*V-4);if(GOLD.life<=0){GOLD.on=false;GOLD.next=(240+Math.random()*240)/(1+.3*pk('luck'))}return}
+ if(G.lvl<2)return;GOLD.next-=dt;if(GOLD.next<=0){GOLD.on=true;GOLD.life=25;GOLD.x=V+2+Math.random()*(G.size*V-6);GOLD.y=V+2+Math.random()*(G.size*V-6);snd('gold');toast('A golden shroomling is visiting! Tap it')}}
+function claimGold(){if(!GOLD.on)return;GOLD.on=false;GOLD.next=(240+Math.random()*240)/(1+.3*pk('luck'));G.stats.gold=(G.stats.gold||0)+1;questProg('gold');const lm=1+.25*pk('luck'),r=Math.random();snd('l');
+ if(r<.45){const c=Math.round(Math.max(150*G.lvl,rateH()*.3)*lm);G.coins+=c;G.stats.earned+=c;G.runEarned+=c;toast('Coin shower! +$'+fmt(c))}
+ else if(r<.8){BOOST_UNTIL=Date.now()+60000*lm;toast('Spore storm! Everything grows 3× faster for '+Math.round(60*lm)+' seconds')}
+ else{for(const k in G.tiles){const t=G.tiles[k];if(t.k==='bed'&&t.st==='grow'){t.p=Math.min(t.cz>=0?t.cz:1,t.p+.25*lm);if(t.p>=1){t.p=1;t.st='ready'}}}toast('Lucky ripening! Every growing bed jumped ahead')}
+ bump();hud()}
+
+/* ---- helpers find their way around obstacles ---- */
+function walkable(tx,ty,target){if(!FARM(tx,ty))return false;const k=tx+','+ty;if(k===target)return true;const t=G.tiles[k];return!(t.k==='deco'||(t.k==='bed'&&t.lab))}
+function findPath(sx,sy,tk){const st=sx+','+sy;if(st===tk)return[];const[gx,gy]=tk.split(',').map(Number),prev={[st]:null},q=[[sx,sy]];
+ while(q.length){const[x,y]=q.shift();if(x===gx&&y===gy)break;for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,nk=nx+','+ny;if(nk in prev||!walkable(nx,ny,tk))continue;prev[nk]=x+','+y;q.push([nx,ny])}}
+ if(!(tk in prev))return null;const path=[];let c=tk;while(c&&c!==st){path.unshift(c);c=prev[c]}return path}
+const critTile=c=>[clamp(Math.floor((c.x+1.5)/V),1,G.size),clamp(Math.floor((c.y+1.5)/V),1,G.size)];
+
+/* ---- 5.0 models: new trees and scenery ---- */
+const leafBall=(o,bx,by,cz,rx,rz,a,b,c)=>ball(o,bx+4.5,by+4.5,cz,rx,rz,(X,Y,Z,d,r)=>{const q=h3(X,Y,Z);return q<.12?c:Z>cz+rz*.3?a:q<.55?a:b});
+const trunk=(o,bx,by,h,col)=>{for(let z=1;z<=h;z++)for(const[a,b]of[[4,4],[5,4],[4,5],[5,5]])v(o,bx+a,by+b,z,typeof col==='function'?col(a,b,z):col)};
+Object.assign(RMOD,{
+ birch(o,bx,by){trunk(o,bx,by,6,(a,b,z)=>h3(a+bx,b+by,z)<.25?0x3c3c44:0xf0ece0);leafBall(o,bx,by,8.5,3.2,2.6,0xa6dc6e,0x8cc95c,0xc4ea8a)},
+ cherry(o,bx,by){trunk(o,bx,by,4,0x6a3a2a);leafBall(o,bx,by,7,3.8,2.7,0xffbfd6,0xff9fc0,0xffffff);for(let i=0;i<7;i++)v(o,bx+Math.floor(h3(bx,i,1)*10),by+Math.floor(h3(by,i,2)*10),1,0xffc6da)},
+ maple(o,bx,by){trunk(o,bx,by,4,0x7a5236);leafBall(o,bx,by,7.2,3.8,2.9,0xf08c3a,0xe0603a,0xf5c542)},
+ bush(o,bx,by){ball(o,bx+4.5,by+4.5,2.2,3.1,2,(X,Y,Z)=>{const q=h3(X,Y,Z);return q<.1?0xe5484d:q<.16?0x9b3bd6:q<.6?0x5aa84c:0x4a9440})},
+ fern(o,bx,by){for(let i=0;i<9;i++){const a=i/9*Math.PI*2+h3(bx,by,i);for(let r=1;r<=4;r++)v(o,bx+Math.round(4.5+Math.cos(a)*r),by+Math.round(4.5+Math.sin(a)*r),r<3?2:1,r%2?0x4f9a45:0x6ab85a)}v(o,bx+4,by+4,1,0x4f9a45);v(o,bx+5,by+5,1,0x4f9a45)},
+ toadtree(o,bx,by){capMush(o,bx+4,by+4,1,8,4.4,...AMAN,1);capMush(o,bx+8,by+7,1,2,1.2,...AMAN)},
+ cactus(o,bx,by){const G1=0x4f9a55,G2=0x3f8a48;for(let z=1;z<=8;z++)for(const[a,b]of[[4,4],[5,4],[4,5],[5,5]])v(o,bx+a,by+b,z,(a+z)%2?G1:G2);
+  for(const x of[6,7])v(o,bx+x,by+4,4,G1);for(let z=4;z<=6;z++)v(o,bx+7,by+4,z,G2);for(const x of[2,3])v(o,bx+x,by+5,3,G1);for(let z=3;z<=5;z++)v(o,bx+2,by+5,z,G2);v(o,bx+4,by+4,9,0xff8fb3);v(o,bx+5,by+5,9,0xffd34d)},
+ mesa(o,bx,by){for(let z=1;z<=6;z++)disc(o,bx+4.5,by+4.5,z,4.4-z*.42,()=>[0xc47a4a,0xd9925a,0xe8a86a][z%3])},
+ snowpine(o,bx,by){trunk(o,bx,by,2,0x6e4630);for(let z=3;z<=12;z++){const r=(13-z)*.42;disc(o,bx+4.5,by+4.5,z,r,(X,Y,d)=>d>r-1&&h3(X,Y,z)<.5||z%3===0&&d>r-.8?0xffffff:h3(X,Y,z)<.5?0x3f7a4a:0x356a40)}v(o,bx+4,by+4,13,0xffffff)},
+ snowman(o,bx,by){const W=()=>0xf6f8fb;ball(o,bx+4.5,by+4.5,2.4,2.7,2.1,W);ball(o,bx+4.5,by+4.5,5.6,2,1.6,W);ball(o,bx+4.5,by+4.5,8.2,1.5,1.3,W);
+  for(let x=3;x<=6;x++)v(o,bx+x,by+3,7,0xe5484d);v(o,bx+3,by+2,7,0xe5484d);v(o,bx+4,by+3,8,0x3c2b45);v(o,bx+5,by+3,8,0x3c2b45);v(o,bx+4,by+2,8,0xf2a93b);v(o,bx+4,by+1,8,0xf2a93b);v(o,bx+4,by+3,5,0x3c2b45);v(o,bx+4,by+3,4,0x3c2b45)},
+ crystal(o,bx,by){for(const[x,y,h,c]of[[4,4,7,0x7ff7ff],[6,5,5,0x9b6bff],[3,6,4,0x9b6bff],[6,2,3,0x7ff7ff],[2,3,2,0x7ff7ff]])for(let z=1;z<=h;z++){v(o,bx+x,by+y,z,c);if(z<h-1){v(o,bx+x+1,by+y,z,c);v(o,bx+x,by+y+1,z,c)}}disc(o,bx+4.5,by+4.5,1,3.6,(X,Y,d)=>h3(X,Y,1)<.3?0x5a5a66:null)},
+ glowcap(o,bx,by){capMush(o,bx+3,by+3,1,4,2,0x7ff7ff,0xe6f2ff,0x9b6bff,1);capMush(o,bx+7,by+6,1,3,1.5,0x9b6bff,0xe6f2ff,0x7ff7ff);capMush(o,bx+3,by+7,1,2,1,0x7ff7ff,0xe6f2ff,0xffffff)},
+ cloud(o,bx,by){const W=(X,Y,Z)=>h3(X,Y,Z)<.3?0xeef4ff:0xffffff;ball(o,bx+4.5,by+4.5,3,3.6,2,W);ball(o,bx+3,by+3.5,4.6,2,1.6,W);ball(o,bx+6.4,by+6,4.2,1.8,1.4,W)}
+});
+Object.assign(TILEH,{birch:14,cherry:12,maple:12,bush:5,fern:3,toadtree:13,cactus:10,mesa:7,snowpine:14,snowman:10,crystal:8,glowcap:6,cloud:7});
+
+/* ---- relic cultures: flavor pages ---- */
+Object.assign(FL,{
+ moonlit:[2,3,1,4,1,'Cool and faintly minty, like biting into a moonbeam. The room tilts gently toward the forest.','Not for cooking. Eat it from the Cookbook to begin the journey.'],
+ ember:[3,2,2,2,3,'Warm, smoky and a little peppery. Your ears feel like a sunrise.','Not for cooking. Eat it from the Cookbook to begin the journey.'],
+ frost:[1,1,2,3,3,'Crisp and icy, with a fizz like snow on your tongue.','Not for cooking. Eat it from the Cookbook to begin the journey.'],
+ abyss:[4,4,1,1,2,'Deep and earthy, like the inside of a cave that hums back at you.','Not for cooking. Eat it from the Cookbook to begin the journey.'],
+ star:[2,1,3,5,1,'Sweet and fizzy, like a shooting star made of honey.','Not for cooking. Eat it from the Cookbook to begin the journey.']
+});
+const RELIC_LINES={
+ moonlit:['the trees are whispering your name','moss grows over every thought','a path opens in the fog','the forest was waiting for you'],
+ ember:['the air shimmers like a mirage','sand pours upward into the sky','the sun winks at you','the canyon remembers everything'],
+ frost:['each snowflake is a tiny map','your breath turns into stars','the cold feels like a hug','a mountain bows hello'],
+ abyss:['the dark is glowing softly','the cave sings in a low voice','you can see in every color','the roots of the world wave back'],
+ star:['you are floating upward','the clouds make room for you','every star is a spore','the sky has an island just for you']
+};
+
+/* ---- grow-method models: the substrate surface sits at Z2 so crops stand on it ---- */
+function surf(tl,X,Y){const sp=tl.sp&&SPM[tl.sp],soil=sp&&sp.soil;let c;
+ if(tl.st==='empty')c=h3(X,Y,3)<.5?0x6b4a33:0x5e4030;
+ else if(soil){c=h3(X,Y,3)<.5?0x6b4a33:0x5a3e2b;if(tl.st==='grow'&&h3(X,Y,5)<Math.min(1,tl.p/.4)*.35)c=0xece6da}
+ else{c=h3(X,Y,3)<.5?0xe2c178:0xd6b268;const col=tl.st==='grow'?Math.min(1,tl.p/.4):1;if(h3(X,Y,5)<col)c=h3(X,Y,6)<.5?0xf7f4ec:0xece6da}
+ if(tl.st==='contam'&&h3(X>>1,Y>>1,9)<.6)c=h3(X,Y,8)<.5?0x3f9a4a:0x2f7a3a;
+ if(tl.st==='ready'&&tl.ov>28800&&h3(X,Y,11)<.35)c=0x8a7a5a;return c}
+function methodModel(o,bx,by,tl,tx,ty){const m=tl.m||'bed',W=STYLE.wood[G.style.wood]?STYLE.wood[G.style.wood][1]:STYLE.wood.oak[1];
+ if(m==='bed'){for(let x=0;x<10;x++)for(let y=0;y<10;y++){const X=bx+x,Y=by+y;
+   if(x===0||y===0||x===9||y===9){v(o,X,Y,1,W[0]);v(o,X,Y,2,(x+y)%3===0?W[2]:W[1]);if((x===0||x===9)&&(y===0||y===9))v(o,X,Y,3,W[3]);continue}
+   v(o,X,Y,1,0x7a5236);v(o,X,Y,2,surf(tl,X,Y))}return}
+ if(m==='bucket'){for(const[cx,cy]of[[2.5,2.5],[7,2.5],[2.5,7],[7,7]])for(let z=1;z<=2;z++)disc(o,bx+cx,by+cy,z,2.3,(X,Y,d)=>z===2&&d<1.6?surf(tl,X,Y):h3(X,Y,z)<.12?0x3c3c44:z===2?0xffffff:0xe8e8ee);return}
+ if(m==='bags'){for(let x=1;x<=8;x++)for(let y=1;y<=8;y++){const X=bx+x,Y=by+y,edge=x===1||x===4||x===5||x===8||y===1||y===4||y===5||y===8;v(o,X,Y,1,edge?0xe6e2ee:0xf2eff6);v(o,X,Y,2,edge?(h3(X,Y,2)<.2?0xffffff:0xd8d4e2):surf(tl,X,Y))}
+  for(const[x,y]of[[2,1],[6,1],[2,5],[6,5]])v(o,bx+x,by+y,2,0xffffff);return}
+ if(m==='jars'){for(let x=0;x<10;x++)for(let y=0;y<10;y++)v(o,bx+x,by+y,1,(x+y)%3?W[1]:W[2]);
+  for(const x of[1,4,7])for(const y of[1,4,7])for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]]){v(o,bx+x+a,by+y+b,2,surf(tl,bx+x+a,by+y+b));v(o,bx+x+a,by+y+b,3,a+b===1?0xd6ecf4:0xb8dce8)}return}
+ if(m==='tub'){for(let x=0;x<10;x++)for(let y=0;y<10;y++){const X=bx+x,Y=by+y,e=x===0||y===0||x===9||y===9;v(o,X,Y,1,e?0xc6cdd8:0x9a8a70);
+   if(e){v(o,X,Y,2,0xd8dde6);v(o,X,Y,3,(x+y)%2?0xb8c0cc:0xa8b0be)}else v(o,X,Y,2,surf(tl,X,Y))}return}
+ if(m==='straw'){for(let x=1;x<=8;x++)for(let y=1;y<=8;y++){const X=bx+x,Y=by+y,tw=x===3||x===6;const sf=surf(tl,X,Y),plain=sf===0xe2c178||sf===0xd6b268;
+   v(o,X,Y,1,tw?0x8a5a36:h3(X,Y,1)<.5?0xe6c35c:0xd9b24a);v(o,X,Y,2,tw?0x8a5a36:plain?(h3(X,Y,4)<.5?0xecc960:0xdcb44c):sf)}return}
+ if(m==='logs'){for(const yc of[2.5,6.5])for(let x=1;x<=8;x++)for(let y=0;y<=9;y++)for(let z=1;z<=2;z++){const d=Math.hypot(y-yc,(z-1)*1.3);if(d>2.1)continue;const X=bx+x,Y=by+y,end=x===1||x===8;
+   let c=end?(d<1?0xc9a06a:0xa8794a):h3(X,Y,z)<.5?0x6e4630:0x5a3a26;if(!end&&z===2&&tl.st!=='empty'&&h3(X,Y,7)<(tl.st==='grow'?Math.min(1,tl.p/.4)*.4:.4))c=0xece6da;if(!end&&z===2&&tl.st==='contam'&&h3(X,Y,9)<.5)c=0x3f9a4a;v(o,X,Y,z,c)}return}
+ if(m==='tent'){const[xs,ys]=labSides(tx,ty);for(let x=0;x<10;x++)for(let y=0;y<10;y++){const X=bx+x,Y=by+y,e=x===0||y===0||x===9||y===9;v(o,X,Y,1,e?0xdfe3ea:0xc8ccd6);v(o,X,Y,2,e?0xf4f6f9:surf(tl,X,Y))}
+  for(const[a,b]of[[0,0],[9,0],[0,9],[9,9]])for(let z=3;z<=10;z++)v(o,bx+a,by+b,z,0xd8dce4);
+  for(let i=0;i<10;i++){v(o,bx+i,by,10,0xd8dce4);v(o,bx+i,by+9,10,0xd8dce4);v(o,bx,by+i,10,0xd8dce4);v(o,bx+9,by+i,10,0xd8dce4)}
+  for(let i=1;i<9;i++)for(let z=3;z<=9;z++){if((i+z)%2)continue;v(o,bx+xs,by+i,z,0xcfe6d2);v(o,bx+i,by+ys,z,0xcfe6d2)}
+  v(o,bx+(xs?0:9),by+(ys?9:0),5,0x5fb6e6);return}
+}
+
+/* ---- islands: theme-aware ring layout, with your own moves and swaps on top ---- */
+function ringDefault(tx,ty){const N=NT,m=Math.floor(N/2),I=ISLM[ISL];
+ if(tx===0&&ty===m)return'shed';if(tx===N-1&&ty===m)return'stall';if(tx===N-1&&ty===2)return'pond';
+ if((tx===N-1&&ty===N-3)||(tx===1&&ty===N-1))return'lamp';if(tx===N-3&&ty===N-1)return ISL==='home'?'toads':I.front[0];
+ if((tx===N-1&&ty===N-1)||(tx===0&&ty===N-1))return'rock';
+ if(tx===0||ty===0)return I.back[Math.floor(h3(tx,ty,5)*I.back.length)];
+ return I.front[Math.floor(h3(tx,ty,6)*I.front.length)]}
+function ringKind(tx,ty){const I=G.isl[ISL],ring=I?I.ring:{},o=ring[tx+','+ty];if(o)return o;const d=ringDefault(tx,ty);
+ if((d==='shed'||d==='stall')&&Object.values(ring).includes(d))return ISLM[ISL].back[0];return d}
+let RP={};
+function ringScan(){RP={};for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++)if(!FARM(tx,ty)){const k=ringKind(tx,ty);if(!RP[k])RP[k]=[tx,ty]}}
+const pondPos=()=>RP.pond?[RP.pond[0]*V+4.5,RP.pond[1]*V+4.5]:null,shedPos=()=>RP.shed?[RP.shed[0]*V+2.5,RP.shed[1]*V+2.5]:null;
+function ringRemap(I,oldN){const nr={};for(const k in I.ring){let[x,y]=k.split(',').map(Number);if(x===oldN-1)x++;if(y===oldN-1)y++;nr[x+','+y]=I.ring[k]}I.ring=nr}
+
+/* ---- helpers: walk around decor and lab walls instead of through them ---- */
+const PHRASES=['Spores for days!','Hi boss!','I love it here','Did you know mushrooms are closer to animals than plants?','Boop received','Mycelium is the internet of the forest','*happy wiggle*','I named that bed Gerald','Have you tried misting?','We are shroomlings, we vibe'];
+function updCrit(dt){for(const c of crit){
+ if(c.boop>0)c.boop-=dt;
+ if(c.tg&&!(G.tiles[c.tg]&&needsHelper(G.tiles[c.tg]))){c.tg=null;c.path=null}
+ if(!c.tg){const[sx,sy]=critTile(c),cand=[];for(const k in G.tiles){const t=G.tiles[k];if(!needsHelper(t)||crit.some(o=>o!==c&&o.tg===k))continue;const[tx,ty]=k.split(',').map(Number);cand.push([Math.hypot(tx*V+4-c.x,ty*V+4-c.y),k])}
+  cand.sort((a,b)=>a[0]-b[0]);for(const[,k]of cand){const p=findPath(sx,sy,k);if(p){c.tg=k;c.path=p;c.wk=null;break}}}
+ if(!c.tg&&!c.path){c.w-=dt;if(c.w>0){c.mv=0;continue}const[sx,sy]=critTile(c),opts=[];for(const k in G.tiles)if(walkable(...k.split(',').map(Number),null))opts.push(k);
+  const wk=rnd(opts),p=wk&&findPath(sx,sy,wk);c.w=1+Math.random()*3;if(!p){c.mv=0;continue}c.path=p;c.wk=wk;c.off=[Math.random()*4-2,Math.random()*4-2]}
+ let gx,gy;const last=!c.path||c.path.length<=1;
+ if(c.path&&c.path.length){const[nx,ny]=c.path[0].split(',').map(Number);gx=nx*V+3.5;gy=ny*V+3.5;if(last&&!c.tg&&c.off){gx+=c.off[0];gy+=c.off[1]}}
+ else if(c.tg){const[tx,ty]=c.tg.split(',').map(Number);gx=tx*V+3.5;gy=ty*V+3.5}else{c.mv=0;continue}
+ const dx=gx-c.x,dy=gy-c.y,d=Math.hypot(dx,dy),spd=(c.tg?12:4)*(R('a1')?1.5:1);
+ if(d>.4){const m=Math.min(d,spd*dt);c.x+=dx/d*m;c.y+=dy/d*m;c.ph+=dt*(c.tg?14:8);c.mv=1;continue}
+ if(c.path&&c.path.length){c.path.shift();if(c.path.length)continue}
+ c.path=null;c.mv=0;
+ if(c.tg){const k=c.tg,t=G.tiles[k];c.tg=null;if(t.st==='contam'){autoClean(k)}else{const sp=SPM[t.sp];const val=harvest(k);if(val){popFx(k,val,true);if(sp)burst(k,sp.cap)}}}
+ else c.w=1+Math.random()*3}}
+/* other islands: helpers keep harvesting there while you are away from them */
+const BGB={};
+function bgHelp(dt){if(!G.up.help)return;const rate=G.up.help/2.5*(R('a3')?2:1)*(R('a1')?1.5:1)*.5;for(const id in G.isl){if(id===G.cur)continue;BGB[id]=Math.min((BGB[id]||0)+dt*rate,G.up.help*4);
+  withIsl(id,()=>{for(const k in G.tiles){if(BGB[id]<1)break;const t=G.tiles[k];if(t.k!=='bed')continue;if(t.st==='ready'){harvest(k);BGB[id]--}else if(t.st==='contam'&&R('a2')){autoClean(k);BGB[id]--}}})}}
+
+/* ---- eggs and little surprises ---- */
+let RAINBOW_UNTIL=0,HEART_UNTIL=0,KOI_UNTIL=0,spinAcc=0;
+const EGGC={koi:[0,0],sky:[0,0],shed:[0,0]};
+function eggCount(id,win,need){const e=EGGC[id],now=Date.now();if(now-e[1]>win)e[0]=0;e[0]++;e[1]=now;if(e[0]>=need){e[0]=0;return true}return false}
+function egg(id,msg){const first=!G.eggs[id];G.eggs[id]=1;bump();snd('yum');toast(msg+(first?' · secret found!':''))}
+const KONAMI=['arrowup','arrowup','arrowdown','arrowdown','arrowleft','arrowright','arrowleft','arrowright','b','a'];let kpos=0;
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;const k=e.key.toLowerCase();kpos=k===KONAMI[kpos]?kpos+1:k===KONAMI[0]?1:0;if(kpos===KONAMI.length){kpos=0;RAINBOW_UNTIL=Date.now()+120000;egg('code','Rainbow shroomlings unlocked for two minutes!')}});
+function critScreen(){if(!R3)return[];return crit.map((c,i)=>{const tl=G.tiles[(Math.round(c.x)/V|0)+','+(Math.round(c.y)/V|0)],base=tl&&tl.k==='bed'?BZ:1;return[i,...scr(c.x+1.5,base+2.5,c.y+1.5)]})}
+function tapExtras(cx,cy){if(!R3)return false;
+ if(GOLD.on){const[sx,sy]=scr(GOLD.x+1.5,3,GOLD.y+1.5);if(Math.hypot(sx-cx,sy-cy)<44){claimGold();return true}}
+ let best=null,bd=30;for(const[i,sx,sy]of critScreen()){const d=Math.hypot(sx-cx,sy-cy);if(d<bd){bd=d;best=i}}
+ if(best!=null){const c=crit[best];c.boop=.7;G.stats.boop=(G.stats.boop||0)+1;snd('tick');if(G.stats.boop>=10&&!G.eggs.boop)egg('boop','Boop! The shroomlings love you');else toast(rnd(PHRASES));bump();return true}
+ return false}
+function skyTap(){if(night>.6&&eggCount('sky',2500,3))egg('moon','You poked the moon. It was a giant puffball all along')}
+function ringTap(tx,ty){const k=ringKind(tx,ty),key=tx+','+ty;
+ if(k==='shed'){if(eggCount('shed',60000,5)){HEART_UNTIL=Date.now()+30000;egg('chim','The chimney is puffing little hearts')}return upSheet()}
+ if(k==='stall')return mkSheet();
+ if(k==='pond'&&eggCount('koi',30000,5)){KOI_UNTIL=Date.now()+8000;egg('koi','The koi are doing flips!')}
+ ringSheet(k,key)}
+
+/* ---- sheets: world map, grow methods, customize, ring items, book tabs ---- */
+function bedKeys(){return Object.keys(G.tiles).filter(k=>G.tiles[k].k==='bed').sort((a,b)=>{const[ax,ay]=a.split(',').map(Number),[bx2,by2]=b.split(',').map(Number);return ay-by2||ax-bx2})}
+function bedNav(k){const ks=bedKeys(),i=ks.indexOf(k);if(ks.length<2||i<0)return'';return'<div class="bnav"><button data-a="bprev" aria-label="Previous bed">‹</button><span>'+(G.tiles[k].lab?'Lab bay':'Bed')+' '+(i+1)+' of '+ks.length+'<small>Swipe or tap the arrows</small></span><button data-a="bnext" aria-label="Next bed">›</button></div>'}
+function focusTile(k){const[tx,ty]=k.split(',').map(Number);CT.x=tx*V+5;CT.z=ty*V+5;CT.dist=Math.min(CT.dist,fitDist()*.8);clampCT()}
+function goBed(dir){const ks=bedKeys();if(ks.length<2)return;const i=ks.indexOf(ctxTile),nk=ks[(i+dir+ks.length)%ks.length];replantMode=false;snd('tick');focusTile(nk);bedSheet(nk);const b=$('#sBody');b.classList.remove('sl','sr');void b.offsetWidth;b.classList.add(dir>0?'sl':'sr')}
+function islIdx(id){return ISLES.findIndex(i=>i.id===id)}
+function mapSheet(){const html=ISLES.map((I,i)=>{const un=G.unl[I.id],cur=G.cur===I.id,prev=ISLES[i-1],key=I.key&&SPM[I.key];let st;
+  if(cur)st='<button class="btn" disabled>You are here</button>';else if(un)st='<button class="btn" data-a="travel" data-id="'+I.id+'">Travel</button>';else st='<span class="lk">'+pix('lock')+'</span>';
+  const isl=G.isl[I.id],beds=isl?Object.values(isl.tiles).filter(t=>t.k==='bed').length:0,ready=isl?Object.values(isl.tiles).filter(t=>t.k==='bed'&&t.st==='ready').length:0;
+  return'<div class="row isle'+(un?'':' lock')+(cur?' ok':'')+'" style="--isle:#'+I.g[0].toString(16).padStart(6,'0')+'"><i class="swatch big"></i><div class="tx"><b>'+esc(I.n)+'</b><small>'+esc(I.d)+'</small><small><b style="display:inline;font-size:13px">'+(un?esc(I.tip)+(isl?' · '+beds+' beds'+(ready?' · '+ready+' ready':''):''):'Grow '+(/^[AEIOU]/.test(key.n)?'an ':'a ')+esc(key.n)+' on '+esc(prev.n)+' (level '+key.l+') and eat it')+'</b></small></div>'+st+'</div>'}).join('');
+ openSheet('map',(G.style.name?G.style.name+' · ':'')+'World map','<p class="note">Each island has its own beds, its own look and its own bonuses. Your coins, level, upgrades and research go with you. Beds on other islands keep growing, and your helpers check on them too.</p>'+html)}
+function travel(id){if(!G.unl[id]||G.cur===id)return;G.cur=id;bindTo(G);moveFrom=null;ctxTile=null;for(const c of crit){c.x=V+6+Math.random()*20;c.y=V+6+Math.random()*20;c.tg=null;c.path=null}GOLD.on=false;setupWorld();bump();closeSheet();snd('l');toast('Welcome to '+ISLM[id].n)}
+const methCost=m=>m.id==='bed'?0:Math.round(60*m.cost*Math.pow(1.5,m.L)*Math.pow(6,Math.max(0,islIdx(ISL))));
+function mx(v){return'×'+(Math.round(v*100)/100)}
+function methSheet(k){ctxTile=k;const t=G.tiles[k],cur=t.m||'bed';
+ openSheet('meth','Grow method',bedNav(k)+'<p class="note">Real growers use lots of setups. Each one trades speed, harvest size and mold risk, and some suit certain mushrooms. You can change the method while a bed is empty.</p>'+BM.map(m=>{const lock=m.L>G.lvl,on=m.id===cur,c=methCost(m);
+  const stats=[m.sp!==1?'speed '+mx(m.sp):'',m.y!==1?'harvest '+mx(m.y):'',m.c!==1?'mold '+mx(m.c):'',m.fl?'+'+m.fl+' flushes':''].filter(Boolean).join(' · ')||'balanced';
+  const good=m.good?' · loved by '+m.good.map(id=>SPM[id].n).join(', ')+' ('+mx(m.gb)+')':'';
+  return'<div class="row'+(lock?' lock':'')+(on?' ok':'')+'"><i class="swatch big meth m-'+m.id+'"></i><div class="tx"><b>'+esc(m.n)+'</b><small>'+esc(m.d)+'</small><small><b style="display:inline;font-size:13px">'+stats+good+'</b></small></div>'+(on?'<button class="btn" disabled>In use</button>':'<button class="btn" data-a="setm" data-id="'+m.id+'" '+(lock||t.st!=='empty'||G.coins<c?'disabled':'')+'>'+(lock?'Level '+m.L:c?'$'+fmt(c):'Free')+'</button>')+'</div>'}).join('')+'<button class="btn ghost wide" data-a="back">Back to planting</button>')}
+function swatches(key,cur){const tbl=STYLE[key];return'<div class="sw">'+Object.keys(tbl).map(id=>{const v0=tbl[id][1],col=Array.isArray(v0)?v0[1]:v0;const bg=key==='accent'?v0:id==='rainbow'?'conic-gradient(#ff6b6b,#ffb84d,#f5e663,#6fd68a,#5b9bff,#b48cff,#ff6b6b)':'#'+col.toString(16).padStart(6,'0');return'<button class="'+(id===cur?'on':'')+'" data-a="sty" data-k="'+key+'" data-id="'+id+'"><i style="background:'+bg+'"></i>'+esc(tbl[id][0])+'</button>'}).join('')+'</div>'}
+function styleSheet(){const s=G.style;openSheet('style','Customize','<label class="lbl" for="fname">Farm name</label><input id="fname" maxlength="24" placeholder="Shroomstead" value="'+esc(s.name||'')+'"><button class="btn ghost wide" data-a="fname">Save the name</button>'+
+ '<h3>Menu color</h3>'+swatches('accent',s.accent)+'<h3>Shroomling caps</h3>'+swatches('cap',s.cap)+'<h3>Bed wood</h3>'+swatches('wood',s.wood)+'<h3>Shed roof</h3>'+swatches('roof',s.roof)+'<h3>Market awning</h3>'+swatches('awn',s.awn)+
+ '<p class="note">Want to move the trees, shed or stall? Tap any of them on the island, or use the buttons in Upgrades and Market. You can also turn any tree or rock into something else.</p><button class="btn wide" data-a="close">Done</button>')}
+function applyStyle(){const a=STYLE.accent[G.style.accent]||STYLE.accent.moss,r=document.documentElement.style;r.setProperty('--moss',a[1]);r.setProperty('--moss2',a[2]);document.title=G.style.name||'Shroomstead'}
+let ringK=null;
+function ringSheet(kind,key){ringK=key;const r=RINFO[kind]||RINFO.grass,fixed=kind==='shed'||kind==='stall';
+ openSheet('ring',fixed?KNAME[kind]:r[0],'<p class="note">'+esc(fixed?(kind==='shed'?'Your gear shed. Open Upgrades to improve it.':'Your market stall, where orders and decor live.'):r[1])+'</p><button class="btn wide" data-a="rmove">Move '+(fixed?'the '+KNAME[kind].toLowerCase():'it')+'</button>'+(fixed?'<button class="btn ghost wide" data-a="style">Change its colors</button>':'<button class="btn ghost wide" data-a="rkind">Swap it for something else</button>')+'<p class="note">Moving swaps it with another spot around the edge of the island.</p>')}
+function kindSheet(key){ringK=key;const cur=ringKind(...key.split(',').map(Number));openSheet('kind','Pick scenery','<div class="sw kinds">'+KINDS.map(k=>'<button class="'+(k===cur?'on':'')+'" data-a="setkind" data-id="'+k+'">'+esc(KNAME[k])+'</button>').join('')+'</div><p class="note">Scenery is just for looks. It is free to change.</p><button class="btn ghost wide" data-a="close">Done</button>')}
+function ringKeyOf(kind){ringScan();const p=RP[kind];return p?p[0]+','+p[1]:null}
+function bookChips(cur){return'<div class="chips" role="tablist">'+[['cb','Cookbook','cook'],['perk','Spores','star'],['ach','Feats','up'],['st','Stats','chart']].map(([id,n,ic])=>'<button role="tab" class="'+(id===cur?'on':'')+'" data-a="book" data-id="'+id+'">'+pix(ic)+n+(id==='perk'&&PERK.some(p=>pk(p.id)<p.max&&G.star>=p.c(pk(p.id)))?'<em class="pip"></em>':'')+'</button>').join('')+'</div>'}
+const starGain=()=>Math.max(1,Math.floor(Math.sqrt(G.runEarned/2e5)));
+function perkSheet(){const html=()=>bookChips('perk')+'<div class="big">'+pix('star')+'<div class="tx"><b>'+fmt(G.star)+' Star Spore'+(G.star===1?'':'s')+'</b><small>Earned by ascending, achievements and daily streaks. Perks are permanent.</small></div></div><div class="kv"><div><small>Ascensions</small><b>'+G.asc+'</b></div><div><small>Next ascension gives</small><b>'+starGain()+' Star Spore'+(starGain()===1?'':'s')+'</b></div></div>'+
+  PERK.map(p=>{const l=pk(p.id),mx2=l>=p.max,c=p.c(l);return'<div class="row">'+pix('star')+'<div class="tx"><b>'+esc(p.n)+'</b><small>'+esc(p.d)+'</small><small><b style="display:inline;font-size:13px">Level '+l+' of '+p.max+'</b></small>'+pips(l,p.max)+'</div><button class="btn" data-a="perk" data-id="'+p.id+'" '+(mx2||G.star<c?'disabled':'')+'>'+(mx2?'Max':c+' '+starI())+'</button></div>'}).join('')+'<p class="note">The more you earn in a run, the more Star Spores your next ascension gives. You can ascend by eating a Mysterious Culture.</p>';
+ let last='';openSheet('perk','Mycelial Network',html(),()=>{const s=G.star+JSON.stringify(G.perk);if(s!==last){last=s;$('#sBody').innerHTML=html()}});setTab('cb')}
+function achSheet(){const done=ACH.filter(a=>G.ach[a[0]]).length;openSheet('ach','Feats',bookChips('ach')+'<div class="kv"><div><small>Unlocked</small><b>'+done+' of '+ACH.length+'</b></div><div><small>Secrets found</small><b>'+ACH.filter(a=>a[5]&&G.ach[a[0]]).length+' of '+ACH.filter(a=>a[5]).length+'</b></div></div>'+
+ ACH.map(([id,n,d,,r,sec])=>{const ok=G.ach[id];return'<div class="row'+(ok?' ok':' lock')+'">'+pix(ok?'star':'lock')+'<div class="tx"><b>'+(sec&&!ok?'Secret':esc(n))+'</b><small>'+(sec?(ok?esc(n)+': found it!':'Hint: '+esc(EGGHINT[id])):esc(d))+'</small></div><small class="rw">'+r+' '+starI()+'</small></div>'}).join(''));setTab('cb')}
+function questsHtml(){const D=G.daily;if(!D)return'';return'<h3>Today</h3><div class="kv"><div><small>Visit streak</small><b>'+D.streak+' day'+(D.streak===1?'':'s')+'</b></div><div><small>Today’s special ×2</small><b>'+esc(SPM[D.feat].n)+'</b></div></div>'+(D.gift?'':'<button class="btn wide" data-a="gift">Open your daily gift</button>')+
+ D.quests.map(q=>'<div class="row'+(q.done?' ok':'')+'">'+pix(q.done?'star':'leaf')+'<div class="tx"><b>'+esc(questText(q))+'</b><small>'+(q.done?'Done!':Math.min(q.have,q.n)+' of '+q.n)+'</small>'+(q.done?'':'<div class="prog"><i style="width:'+Math.round(Math.min(1,q.have/q.n)*100)+'%"></i></div>')+'</div></div>').join('')+'<p class="note">'+(D.all?'All done today. New tasks tomorrow.':'Finish all three for a Star Spore. New tasks every day.')+'</p>'}
+
+const starI=()=>pix('star','s');
+
 
 /* ---------------- world geometry (grows with island expansions) ---------------- */
 let NT=7,WV=70,ST=null,DEP=null;
 const FARM=(tx,ty)=>tx>=1&&tx<=G.size&&ty>=1&&ty<=G.size;
-function ringKind(tx,ty){const N=NT,m=Math.floor(N/2);
- if(tx===0&&ty===m)return'shed';if(tx===N-1&&ty===m)return'stall';if(tx===N-1&&ty===2)return'pond';
- if((tx===N-1&&ty===N-3)||(tx===1&&ty===N-1))return'lamp';if(tx===N-3&&ty===N-1)return'toads';
- if((tx===N-1&&ty===N-1)||(tx===0&&ty===N-1))return'rock';
- if(tx===0||ty===0){const r=h3(tx,ty,5);return r<.45?'pine':r<.85?'oak':'flowers'}
- return h3(tx,ty,6)<.8?'flowers':'rock'}
 function setupWorld(){NT=G.size+2;WV=NT*V;
  DEP=new Uint8Array(WV*WV);for(let X=0;X<WV;X++)for(let Y=0;Y<WV;Y++){const e=Math.min(X,Y,WV-1-X,WV-1-Y);DEP[X*WV+Y]=2+Math.min(16,Math.floor(e/2.1))+(h3(X,Y,7)<.3?1:0)}
- staticDirty=true;if(R3){resize();camReset()}}
+ ringScan();staticDirty=true;if(R3){resize();camReset()}}
 const dep=(X,Y)=>X>=WV||Y>=WV?0:DEP[X*WV+Y];
-const pondPos=()=>[(NT-1)*V+4.5,2*V+4.5],shedPos=()=>[2.5,Math.floor(NT/2)*V+2.5];
 
 /* ---------------- 3D world (three.js): free orbit camera, exact tapping, real lights ---------------- */
 const cv=$('#cv');
@@ -548,21 +864,14 @@ function drop(g){if(!g)return;g.traverse(o=>{if(o.geometry)o.geometry.dispose()}
 /* ---- what each tile looks like ---- */
 function labSides(tx,ty){const p=R3.cam.position,cx=tx*V+5,cz=ty*V+5;return[p.x>cx?0:9,p.z>cz?0:9]}
 function tileSig(tx,ty,nt){if(!FARM(tx,ty))return ringKind(tx,ty)+nt;const t=G.tiles[tx+','+ty];if(t.k==='wild')return'w';if(t.k==='deco')return'd'+t.id+nt;
- let s='b'+(t.lab?'L'+labSides(tx,ty)+[isLab(tx-1,ty),isLab(tx+1,ty),isLab(tx,ty-1),isLab(tx,ty+1)].join(''):'')+t.st+(t.sp||'')+nt;if(t.st==='grow')s+=Math.floor(Math.min(1,t.p/.4)*8);return s}
+ let s='b'+(t.m||'')+G.style.wood+(t.m==='tent'?labSides(tx,ty):'')+(t.st==='ready'&&t.ov>28800?'O':'')+(t.lab?'L'+labSides(tx,ty)+[isLab(tx-1,ty),isLab(tx+1,ty),isLab(tx,ty-1),isLab(tx,ty+1)].join(''):'')+t.st+(t.sp||'')+nt;if(t.st==='grow')s+=Math.floor(Math.min(1,t.p/.4)*8);return s}
 function tileList(tx,ty){const o=[],bx=tx*V,by=ty*V,nt=night>.4;
  if(!FARM(tx,ty)){const k=ringKind(tx,ty);if(RMOD[k])RMOD[k](o,bx,by,nt);else for(let i=0;i<5;i++)v(o,bx+Math.floor(h3(bx,by,i)*10),by+Math.floor(h3(by,bx,i)*10),1,0x6aae55);return o}
  const tl=G.tiles[tx+','+ty];
  if(tl.k==='wild'){for(let i=0;i<9;i++){const x=Math.floor(h3(bx,by,i+3)*10),y=Math.floor(h3(by,bx,i+5)*10);v(o,bx+x,by+y,1,i===0?0xffffff:i===1?0xffd34d:0x6aae55)}}
  else if(tl.k==='deco')DMOD[tl.id](o,bx,by,nt);
  else if(tl.lab){const[xs,ys]=labSides(tx,ty);labModel(o,bx,by,tl,nt,!isLab(tx+(xs?1:-1),ty),!isLab(tx,ty+(ys?1:-1)),xs,ys)}
- else{const sp=tl.sp&&SPM[tl.sp],soil=sp&&sp.soil;
-  for(let x=0;x<10;x++)for(let y=0;y<10;y++){const X=bx+x,Y=by+y;
-   if(x===0||y===0||x===9||y===9){v(o,X,Y,1,0x8a5a36);v(o,X,Y,2,(x+y)%3===0?0xb57a46:0xa8713f);if((x===0||x===9)&&(y===0||y===9))v(o,X,Y,3,0x7d5030);continue}
-   let c;if(tl.st==='empty')c=h3(X,Y,3)<.5?0x6b4a33:0x5e4030;
-   else if(soil){c=h3(X,Y,3)<.5?0x6b4a33:0x5a3e2b;if(tl.st==='grow'&&h3(X,Y,5)<Math.min(1,tl.p/.4)*.35)c=0xece6da}
-   else{c=h3(X,Y,3)<.5?0xe2c178:0xd6b268;const col=tl.st==='grow'?Math.min(1,tl.p/.4):1;if(h3(X,Y,5)<col)c=h3(X,Y,6)<.5?0xf7f4ec:0xece6da}
-   if(tl.st==='contam'&&h3(X>>1,Y>>1,9)<.6)c=h3(X,Y,8)<.5?0x3f9a4a:0x2f7a3a;
-   v(o,X,Y,1,0x7a5236);v(o,X,Y,2,c)}}
+ else methodModel(o,bx,by,tl,tx,ty);
  return o}
 function cropKey(t){if(t.k!=='bed'||!t.sp||t.st==='empty'||t.st==='contam')return'';const s=SPM[t.sp];if(t.p<.4)return s.m==='truf'?'T'+t.sp:'';if(t.p<.6)return'P'+t.sp+Math.floor((t.p-.4)/.2*8);return'F'+t.sp+(t.st==='ready'?'R':Math.floor((t.p-.6)/.4*10))}
 function cropList(t,tx,ty){const o=[],bx=tx*V,by=ty*V,s=SPM[t.sp];if(t.p<.4){if(s.m==='truf')MOD.truf(o,bx,by,s,0)}else if(t.p<.6){if(s.m==='truf')MOD.truf(o,bx,by,s,0);else pins(o,bx,by,s,(t.p-.4)/.2)}else MOD[s.m](o,bx,by,s,t.st==='ready'?1:Math.floor((t.p-.6)/.4*10)/10);return o}
@@ -570,16 +879,16 @@ function cropList(t,tx,ty){const o=[],bx=tx*V,by=ty*V,s=SPM[t.sp];if(t.p<.4){if(
 /* ---- build / rebuild the island ---- */
 const CH={},CROP={};let GROUND=null,GSET=null,LIGHTS=[];
 function rebuildWorld(){for(const k in CH){drop(CH[k].g);delete CH[k]}for(const k in CROP){drop(CROP[k].g);delete CROP[k]}drop(GROUND);
- const nt=night>.4,over=new Map(),ring={};
+ ringScan();const nt=night>.4,over=new Map(),ring={},IG=ISLM[ISL].g,IU=ISLM[ISL].u;
  for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++)if(!FARM(tx,ty)){const l=tileList(tx,ty),keep=[];for(let i=0;i<l.length;i+=4){if(l[i+2]<=0)over.set(vk(l[i],l[i+1],l[i+2]),l[i+3]);else keep.push(l[i],l[i+1],l[i+2],l[i+3])}ring[tx+','+ty]=keep}
  const gm=new Map();for(let X=0;X<WV;X++)for(let Y=0;Y<WV;Y++){const tx=X/V|0,ty=Y/V|0,r=h3(X,Y,1);let col;
-  if(FARM(tx,ty)){col=((tx+ty)&1)?0x84c66a:0x79bc60;if(r<.1)col=0x8fd174;else if(r<.16)col=0x70b357}else col=r<.3?0x96d679:r<.6?0x8acd6f:r<.66?0x7fc366:0x90d374;
+  if(FARM(tx,ty)){col=((tx+ty)&1)?IG[0]:IG[1];if(r<.1)col=lighten(IG[0],1.07);else if(r<.16)col=lighten(IG[1],.93)}else col=r<.3?IG[2]:r<.6?IG[3]:r<.66?lighten(IG[3],.94):IG[4];
   const k0=vk(X,Y,0);gm.set(k0,[X,Y,0,over.has(k0)?over.get(k0):col]);const D=dep(X,Y);
-  for(let z=1;z<=D;z++){const q=h3(X,Y,z+20),k=vk(X,Y,-z);gm.set(k,[X,Y,-z,over.has(k)?over.get(k):z===1?0x9a6b45:q<.05?0x8d8a96:q<.08?0x5a8fd0:z%3===0?0x6a4630:0x7a5236])}}
+  for(let z=1;z<=D;z++){const q=h3(X,Y,z+20),k=vk(X,Y,-z);gm.set(k,[X,Y,-z,over.has(k)?over.get(k):z===1?IU[0]:q<.05?0x8d8a96:q<.08?0x5a8fd0:z%3===0?IU[2]:IU[1]])}}
  GSET=gm;GROUND=grp(buildGeo(gm),null);GROUND.children.forEach(m=>{m.castShadow=false});R3.world.add(GROUND);
  for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const k=tx+','+ty,l=FARM(tx,ty)?tileList(tx,ty):ring[k],g=grp(buildGeo(toMap(l),GSET),[tx,ty]);R3.world.add(g);CH[k]={g,sig:tileSig(tx,ty,nt)}}
  for(const k in G.tiles)syncCrop(k);
- LIGHTS=[];for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const bx=tx*V,by=ty*V;if(!FARM(tx,ty)){const kd=ringKind(tx,ty);if(kd==='lamp')LIGHTS.push([bx+5.5,8,by+5.5,0xffc870,1.3]);if(kd==='shed')LIGHTS.push([bx+9,4,by+4.5,0xffb860,.9])}}
+ LIGHTS=[];for(let tx=0;tx<NT;tx++)for(let ty=0;ty<NT;ty++){const bx=tx*V,by=ty*V;if(!FARM(tx,ty)){const kd=ringKind(tx,ty);if(kd==='lamp')LIGHTS.push([bx+5.5,8,by+5.5,0xffc870,1.3]);if(kd==='crystal'||kd==='glowcap')LIGHTS.push([bx+5,5,by+5,0x7ff7ff,1]);if(kd==='shed')LIGHTS.push([bx+9,4,by+4.5,0xffb860,.9])}}
  const s=WV*.75,c=WV/2,sh=R3.sun.shadow.camera;sh.left=-s;sh.right=s;sh.top=s;sh.bottom=-s;sh.near=1;sh.far=WV*5;sh.updateProjectionMatrix();R3.sun.position.set(c+WV*.55,WV*1.4,c+WV*.3);R3.sun.target.position.set(c,0,c);
  buildClouds();buildStars();R3.dirtyLights=true}
 function syncCrop(k){const t=G.tiles[k],key=t?cropKey(t):'',cur=CROP[k];if(cur&&cur.key===key)return;if(cur){drop(cur.g);delete CROP[k]}if(!key)return;const[tx,ty]=k.split(',').map(Number),g=grp(buildGeo(toMap(cropList(t,tx,ty))),[tx,ty]);R3.world.add(g);CROP[k]={g,key}}
@@ -595,6 +904,11 @@ function buildStars(){if(R3.stars){R3.scene.remove(R3.stars);R3.stars.geometry.d
 
 /* ---- init ---- */
 const MAXP=500,MAXC=240;
+function critGeo(cap){if(R3.cg[cap])return R3.cg[cap];const co=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++){if(a!==1&&b!==1&&(a+b)%4===0)continue;v(co,a,b,0,0xf6ead2);v(co,a,b,1,0xf6ead2)}
+ disc(co,1,1,2,2.3,(x,y,d)=>h3(x+7,y+7,3)<.2?0xffffff:d>1.6?lighten(cap,.88):cap);disc(co,1,1,3,1.5,(x,y)=>h3(x+3,y+3,4)<.25?0xffffff:cap);v(co,1,1,4,cap);v(co,0,3,1,0x3c2b45);v(co,2,3,1,0x3c2b45);
+ const g=buildGeo(toMap(co));for(const k of['lit','glow'])if(g[k])g[k].translate(-1.5,0,-1.5);return R3.cg[cap]=g}
+const RAINBOW=[0xff6b6b,0xffb84d,0xf5e663,0x6fd68a,0x5b9bff,0xb48cff];
+function critCap(i){return Date.now()<RAINBOW_UNTIL||G.style.cap==='rainbow'?RAINBOW[i%6]:STYLE.cap[G.style.cap][1]}
 function init3d(){if(!HAS3D){toast('This device cannot show the 3D island');return}
  const r=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true,powerPreference:'high-performance'});r.setClearColor(0x000000,0);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;
  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,1,.5,6000),hemi=new THREE.HemisphereLight(0xfff4e0,0x6a7a4a,.85),sun=new THREE.DirectionalLight(0xffffff,.75);
@@ -607,9 +921,7 @@ function init3d(){if(!HAS3D){toast('This device cannot show the 3D island');retu
  R3.pts=new THREE.Points(pg,new THREE.PointsMaterial({size:2,sizeAttenuation:false,vertexColors:true,depthWrite:false,transparent:true}));R3.pts.frustumCulled=false;scene.add(R3.pts);
  R3.cubes=new THREE.InstancedMesh(new THREE.BoxGeometry(.8,.8,.8),new THREE.MeshLambertMaterial({color:0xffffff}),MAXC);R3.cubes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);R3.cubes.frustumCulled=false;R3.cubes.setColorAt(0,new THREE.Color(1,1,1));scene.add(R3.cubes);
  const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(15),3));R3.sel=new THREE.Line(lg,new THREE.LineBasicMaterial({color:0xffffff,depthTest:false,transparent:true}));R3.sel.renderOrder=9;R3.sel.frustumCulled=false;scene.add(R3.sel);
- const co=[];for(let a=0;a<3;a++)for(let b=0;b<3;b++){if(a!==1&&b!==1&&(a+b)%4===0)continue;v(co,a,b,0,0xf6ead2);v(co,a,b,1,0xf6ead2)}const cap=0xb48cff;
- disc(co,1,1,2,2.3,(x,y,d)=>h3(x+7,y+7,3)<.2?0xffffff:d>1.6?lighten(cap,.88):cap);disc(co,1,1,3,1.5,(x,y)=>h3(x+3,y+3,4)<.25?0xffffff:cap);v(co,1,1,4,cap);v(co,0,3,1,0x3c2b45);v(co,2,3,1,0x3c2b45);
- R3.critGeo=buildGeo(toMap(co));for(const k of['lit','glow'])if(R3.critGeo[k])R3.critGeo[k].translate(-1.5,0,-1.5);R3.crits=[];
+ R3.cg={};R3.crits=[];R3.critKey='';R3.gold=grp(critGeo(0xf5c542),null);R3.gold.scale.set(1.3,1.3,1.3);R3.gold.visible=false;world.add(R3.gold);
  const ko=[];v(ko,0,0,0,0xff9f5a);v(ko,1,0,0,0xff9f5a);v(ko,2,0,0,0xffffff);R3.koiGeo=buildGeo(toMap(ko));R3.koi=[0,1].map(()=>{const g=grp(R3.koiGeo,null,false);g.scale.set(.6,.6,.6);scene.add(g);return g});
  resize();camReset(true)}
 function resize(){if(!R3)return;const w=innerWidth,h=innerHeight,dpr=devicePixelRatio||1,px=Math.max(1,PXD/dpr);R3.r.setPixelRatio(1);R3.r.setSize(Math.max(1,Math.ceil(w/px)),Math.max(1,Math.ceil(h/px)),false);cv.style.width=w+'px';cv.style.height=h+'px';R3.cam.aspect=w/h;R3.cam.updateProjectionMatrix();R3.pts.material.size=Math.max(2,Math.round(2*3/PXD));clampCT()}
@@ -655,9 +967,11 @@ let RC=null;const NDC={x:0,y:0};
 function pick(cx,cy){if(!R3)return null;RC=RC||new THREE.Raycaster();RC.setFromCamera(new THREE.Vector2(cx/innerWidth*2-1,-(cy/innerHeight)*2+1),R3.cam);const objs=[];R3.world.traverse(o=>{if(o.isMesh)objs.push(o)});
  for(const h of RC.intersectObjects(objs,false)){const t=h.object.userData.t;if(t)return t;const p=h.point,n=h.face?h.face.normal:{x:0,z:0},tx=Math.floor((p.x-n.x*.05)/V),ty=Math.floor((p.z-n.z*.05)/V);return tx>=0&&ty>=0&&tx<NT&&ty<NT?[tx,ty]:null}return null}
 function tap(cx,cy){const p=pick(cx,cy);
+ if(moveFrom&&moveFrom.startsWith('r:')){const from=moveFrom.slice(2);moveFrom=null;if(!p||FARM(p[0],p[1])){hud();toast('Move cancelled. Pick a spot around the edge');return}const to=p[0]+','+p[1];if(to!==from){const I=G.isl[G.cur],[fx,fy]=from.split(',').map(Number),a=ringKind(fx,fy),b=ringKind(p[0],p[1]);I.ring[from]=b;I.ring[to]=a;staticDirty=true;bump();snd('b');toast('Moved')}hud();return}
+ if(!moveFrom&&tapExtras(cx,cy))return;
  if(moveFrom){if(!p||!FARM(p[0],p[1])){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}const k=p[0]+','+p[1];if(k!==moveFrom){const a=G.tiles[moveFrom];G.tiles[moveFrom]=G.tiles[k];G.tiles[k]=a;bump();snd('b');toast('Moved')}moveFrom=null;ctxTile=null;hud();return}
- if(!p)return;const[tx,ty]=p,k=tx+','+ty;
- if(!FARM(tx,ty))return ringSheet(ringKind(tx,ty));
+ if(!p)return skyTap();const[tx,ty]=p,k=tx+','+ty;
+ if(!FARM(tx,ty))return ringTap(tx,ty);
  const t=G.tiles[k];
  if(t.k==='wild')return wildSheet(k);if(t.k==='deco')return decoSheet(k);
  if(t.st==='ready'){const sp=SPM[t.sp],val=harvest(k);if(val){snd('h');popFx(k,val);burst(k,sp.cap)}hud();return}
@@ -666,7 +980,8 @@ let _pv=null;function scr(x,y,z){_pv=_pv||new THREE.Vector3();_pv.set(x,y,z).pro
 function popFx(k,val,h){const[tx,ty]=k.split(',').map(Number),[sx,sy]=R3?scr(tx*V+5,8,ty*V+5):[innerWidth/2,innerHeight/2];const d=document.createElement('div');d.className='fly'+(h?' h':'');d.textContent='+$'+fmt(val);d.style.left=sx+'px';d.style.top=sy+'px';$('#fx').appendChild(d);setTimeout(()=>d.remove(),1150)}
 
 /* ---------------- frame ---------------- */
-function nightLevel(){if(G.opt.tod===1)return 0;if(G.opt.tod===2)return 1;const d=new Date(),h=d.getHours()+d.getMinutes()/60;if(h>=20.5||h<5.5)return 1;if(h>=18.5)return(h-18.5)/2;if(h<7)return 1-(h-5.5)/1.5;return 0}
+function nightLevel(){const dk=ISLM[ISL].dark?.62:0;return Math.max(dk,nightLevel0())}
+function nightLevel0(){if(G.opt.tod===1)return 0;if(G.opt.tod===2)return 1;const d=new Date(),h=d.getHours()+d.getMinutes()/60;if(h>=20.5||h<5.5)return 1;if(h>=18.5)return(h-18.5)/2;if(h<7)return 1-(h-5.5)/1.5;return 0}
 function setSky(){const n=night,c=n>.75?'night':n>.15?'dusk':'day';if(document.body.className!==c&&!document.body.classList.contains('trip'))document.body.className=c}
 let FF=[];const _m4=()=>new THREE.Matrix4(),_c=()=>new THREE.Color();let M4=null,CC=null;
 function lightsFrame(n){const L=[...LIGHTS];for(const k in G.tiles){const t=G.tiles[k],[tx,ty]=k.split(',').map(Number),bx=tx*V,by=ty*V;if(t.k==='deco'&&t.id==='lamp')L.push([bx+5.5,8,by+5.5,0xffc870,1.3]);else if(t.k==='bed'&&t.lab)L.push([bx+5,7,by+5,t.sp==='myst'?0xb48cff:0xcfe6ff,.8]);else if(t.k==='bed'&&t.sp==='myst'&&t.st!=='empty')L.push([bx+5,6,by+5,0xb48cff,1])}
@@ -677,26 +992,30 @@ function render(dt){tm+=dt;const n=nightLevel();night=n;if((n>.4)!==(lastNight>.
  const H=R3.hemi,S=R3.sun;H.intensity=.85-.48*n;H.color.setRGB(1-.45*n,.96-.38*n,.88-.05*n);H.groundColor.setRGB(.42-.25*n,.48-.25*n,.29-.05*n);S.intensity=.75-.55*n;S.color.setRGB(1-.4*n,1-.32*n,1);lightsFrame(n);
  R3.stars.material.opacity=clamp((n-.3)/.4,0,1);
  for(const g of R3.clouds){const u=g.userData;u.a+=u.s*dt;g.position.set(WV/2+Math.cos(u.a)*u.r,u.y,WV/2+Math.sin(u.a)*u.r)}
- const[px0,py0]=pondPos();R3.koi.forEach((g,i)=>{const a=tm*.6+i*Math.PI;g.position.set(px0+Math.cos(a)*2,.4,py0+Math.sin(a)*2);g.rotation.y=-a})
+ const PP=pondPos(),jump=Date.now()<KOI_UNTIL;R3.koi.forEach((g,i)=>{g.visible=!!PP;if(!PP)return;const a=tm*(jump?2:.6)+i*Math.PI;g.position.set(PP[0]+Math.cos(a)*2,jump?.4+Math.abs(Math.sin(tm*5+i))*5:.4,PP[1]+Math.sin(a)*2);g.rotation.y=-a;g.rotation.z=jump?tm*8:0});
+ {const ck=crit.map((c,i)=>critCap(i)).join();if(ck!==R3.critKey){R3.critKey=ck;while(R3.crits.length)R3.world.remove(R3.crits.pop())}}
+ {const gy=G.tiles[(Math.round(GOLD.x)/V|0)+','+(Math.round(GOLD.y)/V|0)];R3.gold.visible=GOLD.on;if(GOLD.on){R3.gold.position.set(GOLD.x+1.5,(gy&&gy.k==='bed'?BZ:1)+Math.abs(Math.sin(GOLD.ph))*1.4,GOLD.y+1.5);R3.gold.rotation.y=GOLD.ph*.2}}
+ {let dy=CAM.yaw-(R3.lastYaw==null?CAM.yaw:R3.lastYaw);R3.lastYaw=CAM.yaw;spinAcc=spinAcc*Math.exp(-dt/5)+Math.abs(dy);if(spinAcc>16){spinAcc=0;RAINBOW_UNTIL=Date.now()+60000;egg('spin','Wheee! The shroomlings got dizzy and turned rainbow')}}
  for(const k in CROP){const t=G.tiles[k];CROP[k].g.position.y=t&&t.st==='ready'?Math.max(0,Math.sin(tm*5+k.length*1.7+k.charCodeAt(0)))*.5:0}
- while(R3.crits.length<crit.length){const g=grp(R3.critGeo,null);R3.world.add(g);R3.crits.push(g)}while(R3.crits.length>crit.length)R3.world.remove(R3.crits.pop());
- crit.forEach((c,i)=>{const g=R3.crits[i],X=c.x,Y=c.y,tl=G.tiles[(Math.round(X)/V|0)+','+(Math.round(Y)/V|0)],inBed=tl&&tl.k==='bed'&&Math.round(X)%V>0&&Math.round(X)%V<8&&Math.round(Y)%V>0&&Math.round(Y)%V<8,base=inBed?BZ:1,hop=c.mv?Math.abs(Math.sin(c.ph))*1.6:0;
+ while(R3.crits.length<crit.length){const g=grp(critGeo(critCap(R3.crits.length)),null);R3.world.add(g);R3.crits.push(g)}while(R3.crits.length>crit.length)R3.world.remove(R3.crits.pop());
+ crit.forEach((c,i)=>{const g=R3.crits[i],X=c.x,Y=c.y,tl=G.tiles[(Math.round(X)/V|0)+','+(Math.round(Y)/V|0)],inBed=tl&&tl.k==='bed'&&Math.round(X)%V>0&&Math.round(X)%V<8&&Math.round(Y)%V>0&&Math.round(Y)%V<8,base=inBed?BZ:1,hop=c.boop>0?Math.sin(c.boop/.7*Math.PI)*4:c.mv?Math.abs(Math.sin(c.ph))*1.6:0;
   if(c.px!=null){const mx=X-c.px,mz=Y-c.py;if(Math.abs(mx)+Math.abs(mz)>.001){const tgt=Math.atan2(mx,mz);let d=tgt-(c.hd||0);while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;c.hd=(c.hd||0)+d*Math.min(1,dt*10)}}c.px=X;c.py=Y;
   g.position.set(X+1.5,base+hop,Y+1.5);g.rotation.y=c.hd||0});
  // particles
  const P=R3.pts.geometry.attributes.position.array,C=R3.pts.geometry.attributes.color.array;let np=0;const pt=(x,y,z,r,g,b)=>{if(np>=MAXP)return;P[np*3]=x;P[np*3+1]=y;P[np*3+2]=z;C[np*3]=r;C[np*3+1]=g;C[np*3+2]=b;np++};
  for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||t.st!=='ready')continue;const[tx,ty]=k.split(',').map(Number),bx=tx*V,by=ty*V;for(let i=0;i<3;i++){const ph=(tm*1.2+i*.33+h3(tx,ty,i))%1;if(ph>.75)continue;pt(bx+1.5+h3(tx,ty,i+3)*7,6+ph*8,by+1.5+h3(ty,tx,i+7)*7,1,ph<.4?1:.95,ph<.4?1:.55)}
   if(n>.4&&Math.random()<dt*1.5)PT.push({t:'p',x:bx+1+Math.random()*8,y:by+1+Math.random()*8,z:7,vx:0,vy:0,vz:2,life:2.5,c:SPORE})}
- for(let i=0;i<4;i++)pt(px0-2.5+((tm*.5+i*.29)%1)*5,.6,py0-2.5+h3(i,3,3)*5,.85,.95,1);
+ if(PP)for(let i=0;i<4;i++)pt(PP[0]-2.5+((tm*.5+i*.29)%1)*5,.6,PP[1]-2.5+h3(i,3,3)*5,.85,.95,1);
+ if(GOLD.on)for(let i=0;i<5;i++){const ph=(tm*1.5+i*.2)%1;pt(GOLD.x+1.5+Math.cos(i*1.3+tm)*2.5,2+ph*7,GOLD.y+1.5+Math.sin(i*1.3+tm)*2.5,1,.85,.3)}
  if(n>.3){const want=Math.round(22*n);while(FF.length<want)FF.push({x:Math.random()*WV,y:Math.random()*WV,z:2+Math.random()*7,a:Math.random()*6,s:.5+Math.random(),ph:Math.random()*6});FF.length=Math.min(FF.length,want);
   for(const f of FF){f.a+=(Math.random()-.5)*dt*3;f.x+=Math.cos(f.a)*f.s*dt*2;f.y+=Math.sin(f.a)*f.s*dt*2;f.z+=Math.sin(tm*1.3+f.ph)*dt*.6;if(f.x<0||f.y<0||f.x>WV||f.y>WV){f.x=Math.random()*WV;f.y=Math.random()*WV}const on=(Math.sin(tm*2.2+f.ph)+1)/2;if(on>.35)pt(f.x,f.z,f.y,.6+on*.4,1,.45)}}else FF.length=0;
- const[sx0,sy0]=shedPos();if(Math.random()<dt*1.4)PT.push({t:'v',x:sx0,y:sy0,z:14,vx:.6,vy:-.3,vz:3,life:2.4,c:0xe9e6ef,g:0});
+ const SP0=shedPos();if(SP0&&Math.random()<dt*(Date.now()<HEART_UNTIL?4:1.4))PT.push({t:'v',x:SP0[0],y:SP0[1],z:14,vx:.6,vy:-.3,vz:3,life:2.4,c:Date.now()<HEART_UNTIL?(Math.random()<.5?0xff8fb3:0xe5484d):0xe9e6ef,g:0});
  PT=PT.filter(p=>(p.life-=dt)>0);M4=M4||_m4();CC=CC||_c();let nc=0;
  for(const p of PT){p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.g!==0&&p.t==='v')p.vz-=36*dt;
   if(p.t==='v'){if(nc>=MAXC)continue;const s=p.g===0?.6+(2.4-p.life)*.5:1;M4.makeScale(s,s,s);M4.setPosition(p.x,p.z,p.y);R3.cubes.setMatrixAt(nc,M4);CC.setHex(p.c);R3.cubes.setColorAt(nc,CC);nc++}else{const c=shades(p.c)[0];pt(p.x,p.z,p.y,(c&255)/255,(c>>8&255)/255,(c>>16&255)/255)}}
  R3.cubes.count=nc;R3.cubes.instanceMatrix.needsUpdate=true;if(R3.cubes.instanceColor)R3.cubes.instanceColor.needsUpdate=true;
  R3.pts.geometry.setDrawRange(0,np);R3.pts.geometry.attributes.position.needsUpdate=true;R3.pts.geometry.attributes.color.needsUpdate=true;
- const sk=moveFrom||(curSheet&&ctxTile);if(sk&&G.tiles[sk]){const[tx,ty]=sk.split(',').map(Number),y=(G.tiles[sk].k==='bed'?3:1)+.05,x0=tx*V,z0=ty*V,a=R3.sel.geometry.attributes.position.array;[[x0,z0],[x0+V,z0],[x0+V,z0+V],[x0,z0+V],[x0,z0]].forEach(([x,z],i)=>{a[i*3]=x;a[i*3+1]=y;a[i*3+2]=z});R3.sel.geometry.attributes.position.needsUpdate=true;R3.sel.material.color.setHex(moveFrom?((tm*4|0)%2?0xffd85a:0xe54848):((tm*3|0)%2?0xffffff:0xffd85a));R3.sel.visible=true}else R3.sel.visible=false;
+ const sk0=moveFrom||(curSheet&&ctxTile)||(curSheet==='ring'||curSheet==='kind'?'r:'+ringK:null),rk=sk0&&sk0.startsWith('r:'),sk=rk?sk0.slice(2):sk0;if(sk&&(rk||G.tiles[sk])){const[tx,ty]=sk.split(',').map(Number),y=(!rk&&G.tiles[sk].k==='bed'?3:1)+.05,x0=tx*V,z0=ty*V,a=R3.sel.geometry.attributes.position.array;[[x0,z0],[x0+V,z0],[x0+V,z0+V],[x0,z0+V],[x0,z0]].forEach(([x,z],i)=>{a[i*3]=x;a[i*3+1]=y;a[i*3+2]=z});R3.sel.geometry.attributes.position.needsUpdate=true;R3.sel.material.color.setHex(moveFrom?((tm*4|0)%2?0xffd85a:0xe54848):((tm*3|0)%2?0xffffff:0xffd85a));R3.sel.visible=true}else R3.sel.visible=false;
  R3.r.render(R3.scene,R3.cam)}
 
 /* ---------------- particles, critters ---------------- */
@@ -705,13 +1024,6 @@ function initSky(){clouds=[];for(let i=0;i<5;i++)clouds.push({x:Math.random()*50
 function burst(k,col){const[tx,ty]=k.split(',').map(Number);for(let i=0;i<14;i++)PT.push({t:'v',x:tx*V+4.5,y:ty*V+4.5,z:6,vx:(Math.random()-.5)*12,vy:(Math.random()-.5)*12,vz:8+Math.random()*8,life:.8,c:col})}
 function syncCrit(){while(crit.length<G.up.help)crit.push({x:12+Math.random()*30,y:12+Math.random()*30,tg:null,wx:null,wy:null,w:0,ph:Math.random()*6,mv:0});crit.length=Math.min(crit.length,G.up.help)}
 function needsHelper(t){return t.k==='bed'&&(t.st==='ready'||(t.st==='contam'&&R('a2')))}
-function updCrit(dt){const lo=V+1,hi=(G.size+1)*V-2;for(const c of crit){
- if(c.tg&&!(G.tiles[c.tg]&&needsHelper(G.tiles[c.tg])))c.tg=null;
- if(!c.tg){let best=null,bd=1e9;for(const k in G.tiles){const t=G.tiles[k];if(!needsHelper(t)||crit.some(o=>o!==c&&o.tg===k))continue;const[tx,ty]=k.split(',').map(Number);const d=Math.hypot(tx*V+4-c.x,ty*V+4-c.y);if(d<bd){bd=d;best=k}}c.tg=best}
- let gx,gy;if(c.tg){const[tx,ty]=c.tg.split(',').map(Number);gx=tx*V+3.5;gy=ty*V+3.5}else{if(c.wx===null){c.wx=lo+Math.random()*(hi-lo);c.wy=lo+Math.random()*(hi-lo)}gx=c.wx;gy=c.wy}
- const dx=gx-c.x,dy=gy-c.y,d=Math.hypot(dx,dy),spd=(c.tg?12:4)*(R('a1')?1.5:1);
- if(d>.4){const m=Math.min(d,spd*dt);c.x+=dx/d*m;c.y+=dy/d*m;c.ph+=dt*(c.tg?14:8);c.mv=1}
- else{c.mv=0;if(c.tg){const k=c.tg,t=G.tiles[k];c.tg=null;if(t.st==='contam'){autoClean(k)}else{const sp=SPM[t.sp];const val=harvest(k);if(val){popFx(k,val,true);if(sp)burst(k,sp.cap)}}}else{c.w-=dt;if(c.w<=0){c.wx=null;c.w=1+Math.random()*3}}}}}
 function drawCrit(t,c){const X=Math.round(c.x),Y=Math.round(c.y),tl=G.tiles[(X/V|0)+','+(Y/V|0)],inBed=tl&&tl.k==='bed'&&X%V>0&&X%V<8&&Y%V>0&&Y%V<8,base=inBed?BZ:1;
  CUR=tl?tid(X/V|0,Y/V|0):0;
  const hop=c.mv?Math.round(Math.abs(Math.sin(c.ph))*3):0,o=[],cap=0xb48cff;
@@ -724,29 +1036,30 @@ function drawCrit(t,c){const X=Math.round(c.x),Y=Math.round(c.y),tl=G.tiles[(X/V
 /* ---------------- game logic ---------------- */
 const EVQ=[];let quiet=0;const ev=(a,b)=>{if(!quiet)EVQ.push([a,b])};
 function addXp(x){G.xp+=Math.round(x*ascM());while(G.xp>=need(G.lvl)&&G.lvl<99){G.xp-=need(G.lvl);G.lvl++;G.sp++;ev('lvl',G.lvl)}}
-function newOrder(){const un=SP.filter(spUnlocked),sp=rnd(un),rush=Math.random()<.22?1:0,n=(rush?2:3)+Math.floor(Math.random()*(rush?2:4))+Math.floor(G.lvl/6);return{sp:sp.id,n,have:0,r:Math.round(sp.p*n*3.5*(rush?1.8:1)),who:rnd(NAMES),rush,v:31}}
+function newOrder(){const un=SP.filter(s=>spUnlocked(s)&&!s.relic&&s.id!=='myst');if(!un.length)un.push(SPM.pearl);const sp=rnd(un),rush=Math.random()<.22?1:0,n=(rush?2:3)+Math.floor(Math.random()*(rush?2:4))+Math.floor(G.lvl/6);return{sp:sp.id,n,have:0,r:Math.round(sp.p*n*3.5*(rush?1.8:1)),who:rnd(NAMES),rush,v:31}}
 function fillOrders(){const want=R('b3')?2:1;while(G.ords.length<want)G.ords.push(newOrder());if(G.ords.length>want)G.ords.length=want}
 function plant(k,id){const t=G.tiles[k],sp=SPM[id];if(!t||t.k!=='bed'||t.st!=='empty'||!sp||!spUnlocked(sp)||(sp.lab&&!t.lab)||G.coins<spawnCost(sp))return false;
- G.coins-=spawnCost(sp);Object.assign(t,{sp:id,st:'grow',p:0,fl:0,cz:Math.random()<contamP(t)?.1+Math.random()*.28:-1});G.lastSp=id;bump();return true}
+ G.coins-=spawnCost(sp);Object.assign(t,{sp:id,st:'grow',p:0,fl:0,ov:0,cz:Math.random()<contamP(t)?.1+Math.random()*.28:-1});G.lastSp=id;if(!t.lab)G.stats.mused[t.m||'bed']=1;questProg('plant');bump();return true}
 function harvest(k){const t=G.tiles[k];if(!t||t.k!=='bed'||t.st!=='ready')return 0;const sp=SPM[t.sp],val=sell(sp,t);
- G.coins+=val;G.stats.earned+=val;G.stats.harv++;G.stats.bySp[sp.id]=(G.stats.bySp[sp.id]||0)+1;addXp(sp.xp);
- for(let i=0;i<G.ords.length;i++){const o=G.ords[i];if(o.sp!==sp.id)continue;o.have++;if(o.have>=o.n){const r=Math.round(o.r*priceM()*orderM());G.coins+=r;G.stats.earned+=r;G.stats.orders++;G.rep++;if(G.rep%5===0){G.sp++;ev('rep',G.rep)}addXp(Math.round(sp.xp*o.n*(o.rush?1.5:1)));ev('order',[o.who,r]);G.ords[i]=newOrder()}break}
+ G.coins+=val;G.stats.earned+=val;G.runEarned+=val;G.stats.harv++;questProg('harv',sp.id);questProg('hall');if(sp.relic){G.relic[sp.id]=(G.relic[sp.id]||0)+1;ev('relic',sp.id)}G.stats.bySp[sp.id]=(G.stats.bySp[sp.id]||0)+1;addXp(sp.xp);
+ for(let i=0;i<G.ords.length;i++){const o=G.ords[i];if(o.sp!==sp.id)continue;o.have++;if(o.have>=o.n){const r=Math.round(o.r*priceM()*orderM());G.coins+=r;G.stats.earned+=r;G.runEarned+=r;G.stats.orders++;questProg('ord');G.rep++;if(G.rep%5===0){G.sp++;ev('rep',G.rep)}addXp(Math.round(sp.xp*o.n*(o.rush?1.5:1)));ev('order',[o.who,r]);G.ords[i]=newOrder()}break}
  if(sp.id==='myst'){G.myst++;ev('myst')}
- t.fl++;if(t.fl<flushes()){t.st='grow';t.p=.6;t.cz=-1}else{const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last)}
+ t.fl++;t.ov=0;if(t.fl<flushes(t)){t.st='grow';t.p=.6;t.cz=-1}else{const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last)}
  bump();return val}
 function cleanCost(t){return R('s2')?0:Math.round(2+SPM[t.sp].c/2)}
 function autoClean(k){const t=G.tiles[k];if(!t||t.st!=='contam')return;const c=cleanCost(t);if(G.coins<c)return;G.coins-=c;const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last);bump()}
-function grow(dt){for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed'||t.st!=='grow')continue;const sp=SPM[t.sp];t.p+=dt*growRate(t,sp);
-  if(t.cz>=0&&t.p>=t.cz){t.st='contam';t.p=t.cz;G.stats.contam++;ev('contam',k)}else if(t.p>=1){t.p=1;t.st='ready'}}
+function growTiles(dt){for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed')continue;if(t.st==='ready'&&!t.lab){t.ov=(t.ov||0)+dt;continue}if(t.st!=='grow')continue;const sp=SPM[t.sp];t.p+=dt*growRate(t,sp);
+  if(t.cz>=0&&t.p>=t.cz){t.st='contam';t.p=t.cz;G.stats.contam++;ev('contam',k)}else if(t.p>=1){t.p=1;t.st='ready';t.ov=0}}}
+function grow(dt){for(const id in G.isl)withIsl(id,()=>growTiles(dt));
  const c=G.res.cur;if(c){c.left-=dt;if(c.left<=0){G.res.done[c.id]=1;G.res.cur=null;fillOrders();ev('res',c.id);bump()}}}
 function simulate(sec){quiet=1;let left=sec,bank=0;const step=sec>36000?10:2,rate=G.up.help/2.5*(R('a3')?2:1)*(R('a1')?1.5:1);
  while(left>0){const d=Math.min(step,left);left-=d;grow(d);
-  if(G.up.help){bank=Math.min(bank+d*rate,G.up.help*4);for(const k in G.tiles){if(bank<1)break;const t=G.tiles[k];if(t.k!=='bed')continue;if(t.st==='ready'){harvest(k);bank--}else if(t.st==='contam'&&R('a2')){autoClean(k);bank--}}}}quiet=0;bump()}
+  if(G.up.help){bank=Math.min(bank+d*rate*Object.keys(G.isl).length,G.up.help*4*Object.keys(G.isl).length);for(const id in G.isl){if(bank<1)break;withIsl(id,()=>{for(const k in G.tiles){if(bank<1)break;const t=G.tiles[k];if(t.k!=='bed')continue;if(t.st==='ready'){harvest(k);bank--}else if(t.st==='contam'&&R('a2')){autoClean(k);bank--}}})}}}quiet=0;bump()}
 let lastWall=Date.now();
-function catchUp(show){const raw=(Date.now()-lastWall)/1000,dt=clamp(raw,0,OFFCAP);lastWall=Date.now();if(dt<1)return;const c0=G.coins,h0=G.stats.harv,l0=G.lvl;simulate(dt);if(dt<15)return;
+function catchUp(show){const raw=(Date.now()-lastWall)/1000,dt=clamp(raw,0,OFFCAP+86400*pk('nap'));lastWall=Date.now();if(dt<1)return;const c0=G.coins,h0=G.stats.harv,l0=G.lvl;simulate(dt);if(dt<15)return;
  if(show&&G.opt.intro)setTimeout(()=>welcome(raw,G.coins-c0,G.stats.harv-h0,readyCount(),G.lvl-l0),300)}
 const readyCount=()=>Object.values(G.tiles).filter(t=>t.k==='bed'&&t.st==='ready').length;
-function adopt(g){G=g;lastWall=G.savedAt;setupWorld();catchUp(true);syncCrit();fillOrders();resize();hud();closeSheet()}
+function adopt(g){G=g;bindTo(G);applyStyle();lastWall=G.savedAt;setupWorld();catchUp(true);syncCrit();fillOrders();resize();hud();closeSheet()}
 
 /* ---------------- sound ---------------- */
 /* ---------------- audio: gentle generated music + soft sound effects ---------------- */
@@ -829,7 +1142,7 @@ function makeThumbs(){for(const s of SP)TH[s.id]=thumbFrom(o=>{for(let x=1;x<9;x
  TH.labbay=thumbFrom(o=>{labModel(o,0,0,{sp:'cordy',st:'ready',p:1},false,1,1,0,0);MOD.cordy(o,0,0,SPM.cordy,1)})}
 
 /* ---------------- HUD & UI ---------------- */
-$('#icoCoin').innerHTML=pix('coin');$('#hSet').innerHTML=pix('gear','big');$('#hRot').innerHTML=pix('rot','big');
+$('#icoCoin').innerHTML=pix('coin');$('#hSet').innerHTML=pix('gear','big');$('#hRot').innerHTML=pix('rot','big');$('#hMap').innerHTML=pix('home','big');
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=pix(e.dataset.i));
 let toastT=0;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
 let moveFrom=null;
@@ -837,7 +1150,7 @@ function hud(){$('#coins').textContent=fmt(G.coins);{const lv=$('#lvl'),h=G.lvl+
  $('#dotUp').classList.toggle('on',UP.some(u=>(!u.req||R(u.req))&&G.up[u.id]<u.max&&G.coins>=upCost(u)));
  $('#dotRs').classList.toggle('on',!G.res.cur&&G.sp>0&&RES.some(canResearch));
  const chip=$('#chip');let h='';
- if(moveFrom)h=pix('move')+'<span>Tap a plot to move it there · tap here to cancel</span>';
+ if(moveFrom)h=pix('move')+'<span>'+(moveFrom.startsWith('r:')?'Tap a spot around the edge':'Tap a plot to move it there')+' · tap here to cancel</span>';
  else if(!G.stats.harv){const anyPlanted=Object.values(G.tiles).some(t=>t.k==='bed'&&t.st!=='empty');h=pix('farm')+'<span>'+(anyPlanted?'Tap a sparkling bed to harvest':'Tap an empty bed to plant')+'</span>'}
  else if(G.ords[0]){const o=G.ords[0],s=SPM[o.sp];h='<img alt="" src="'+TH[s.id]+'"><span>'+(o.rush?'Rush · ':'')+esc(o.who)+': '+o.have+'/'+o.n+' '+esc(s.n)+'</span><i class="mini"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></i>'}
  if(chip.dataset.h!==h){chip.innerHTML=h;chip.dataset.h=h}chip.style.display=h?'flex':'none'}
@@ -846,34 +1159,34 @@ let sheetOpenedAt=0;
 function openSheet(id,title,html,tick){if(!sheet.classList.contains('open'))sheetOpenedAt=performance.now();const same=curSheet===id;curSheet=id;$('#sTitle').textContent=title;$('#sBody').innerHTML=html;if(!same)sheet.scrollTop=0;sheet.classList.add('open');scrim.classList.add('on');sheetTick=tick||null;confirmK=''}
 function closeSheet(){replantMode=false;sheet.classList.remove('open');scrim.classList.remove('on');sheetTick=null;curSheet='';if(!moveFrom)ctxTile=null;setTab('farm')}
 let curTab='farm';function setTab(t){curTab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
-const TABS=['farm','up','rs','mk','cb'],TABOF={up:'up',rs:'rs',rn:'rs',mk:'mk',cb:'cb',cbsp:'cb',st:'cb'};
+const TABS=['farm','up','rs','mk','cb'],TABOF={up:'up',rs:'rs',rn:'rs',mk:'mk',cb:'cb',cbsp:'cb',st:'cb',perk:'cb',ach:'cb'};
 function goTab(t,dir){if(t==='farm'){closeSheet();return}({up:upSheet,rs:rsSheet,mk:mkSheet,cb:cbSheet})[t]();if(dir){const b=$('#sBody');b.classList.remove('sl','sr');void b.offsetWidth;b.classList.add(dir>0?'sl':'sr')}}
 let swp=null;function swStart(e){const p=e.touches?e.touches[0]:e;swp=e.target.closest('.chips,textarea,input')?null:{x:p.clientX,y:p.clientY}}
-function swEnd(e){if(!swp)return;const p=e.changedTouches?e.changedTouches[0]:e,dx=p.clientX-swp.x,dy=p.clientY-swp.y;swp=null;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.6)return;const cur=curSheet?TABOF[curSheet]:'farm';if(!cur)return;const i=TABS.indexOf(cur),j=clamp(i+(dx<0?1:-1),0,TABS.length-1);if(j!==i){snd('tick');goTab(TABS[j],dx<0?1:-1)}}
+function swEnd(e){if(!swp)return;const p=e.changedTouches?e.changedTouches[0]:e,dx=p.clientX-swp.x,dy=p.clientY-swp.y;swp=null;if(Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.6)return;if(['bed','pick','meth'].includes(curSheet)&&!replantMode&&ctxTile&&G.tiles[ctxTile]&&G.tiles[ctxTile].k==='bed'){goBed(dx<0?1:-1);return}const cur=curSheet?TABOF[curSheet]:'farm';if(!cur)return;const i=TABS.indexOf(cur),j=clamp(i+(dx<0?1:-1),0,TABS.length-1);if(j!==i){snd('tick');goTab(TABS[j],dx<0?1:-1)}}
 function pips(l,max){if(max>12)return'<span class="pips"><i class="on" style="width:'+Math.max(4,l/max*100)+'%;flex:none"></i></span>';let s='<span class="pips">';for(let i=0;i<max;i++)s+='<i class="'+(i<l?'on':'')+'"></i>';return s+'</span>'}
-function spLockText(s){if(s.l>G.lvl)return'Unlocks at level '+s.l;if(s.res&&!R(s.res))return'Needs '+RM[s.res].n+' research';return''}
-function spCard(s,t){const lk=spLockText(s),labOnly=s.lab&&!(t&&t.lab),lock=!!lk||labOnly;return'<div class="card'+(lock?' lock':'')+'"><button style="display:contents" data-a="'+(lock?'locked':'plant')+'" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'"><b>'+esc(s.n)+'</b><small>'+(lk?lk+'<br>sells $'+fmt(sell(s,t)):labOnly?'Lab bays only<br>sells $'+fmt(sell(s,{lab:1})):'$'+fmt(spawnCost(s))+' spawn · '+fmtT(s.t/speedM()/(t&&t.lab?labS():1))+'<br>sells $'+fmt(sell(s,t))+' ×'+flushes()+' flushes')+'</small></button>'+(lock?'<span class="lk">'+pix('lock')+'</span>':'')+'<button class="inf" data-a="spinfo" data-id="'+s.id+'" aria-label="About '+esc(s.n)+'">i</button></div>'}
+function spLockText(s){if(s.isl&&ISL!==s.isl)return'Grows only on '+ISLM[s.isl].n;if(s.l>G.lvl)return'Unlocks at level '+s.l;if(s.res&&!R(s.res))return'Needs '+RM[s.res].n+' research';return''}
+function spCard(s,t){const lk=spLockText(s),labOnly=s.lab&&!(t&&t.lab),lock=!!lk||labOnly;return'<div class="card'+(lock?' lock':'')+'"><button style="display:contents" data-a="'+(lock?'locked':'plant')+'" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'"><b>'+esc(s.n)+'</b><small>'+(lk?lk+'<br>sells $'+fmt(sell(s,t)):labOnly?'Lab bays only<br>sells $'+fmt(sell(s,{lab:1})):'$'+fmt(spawnCost(s))+' spawn · '+fmtT(t?1/growRate({lab:t.lab,m:t.m,p:.5},s):s.t/speedM())+'<br>sells $'+fmt(sell(s,t))+' ×'+flushes(t)+' flushes'+(islBonus(s)*methGood(t,s)>1?'<br><b class="bonus">Bonus here ×'+(Math.round(islBonus(s)*methGood(t,s)*100)/100)+'</b>':''))+'</small></button>'+(lock?'<span class="lk">'+pix('lock')+'</span>':'')+'<button class="inf" data-a="spinfo" data-id="'+s.id+'" aria-label="About '+esc(s.n)+'">i</button></div>'}
 let replantMode=false;
-function pickerSheet(k,re){ctxTile=k;replantMode=!!re;const t=G.tiles[k];openSheet('pick',re?'Change mushroom':t.lab?'Plant a lab bay':'Plant a bed','<p class="note">You have $'+fmt(G.coins)+'. '+(re?'Switching starts this '+(t.lab?'lab bay':'bed')+' over from colonizing, and the old spawn is not refunded.':'Each '+(t.lab?'lab bay':'bed')+' fruits '+flushes()+' times, then it is spent. Rare mushrooms unlock as you level up and research.')+'</p><div class="grid">'+SP.map(s=>spCard(s,t)).join('')+'</div>'+(re?'<button class="btn ghost wide" data-a="back2">Keep the current mushroom</button>':tileActions(k)))}
+function pickerSheet(k,re){ctxTile=k;replantMode=!!re;const t=G.tiles[k];openSheet('pick',re?'Change mushroom':t.lab?'Plant a lab bay':'Plant a bed',(re?'':bedNav(k))+(!t.lab&&!re?'<button class="toggle" data-a="meth"><span>Grow method</span><i>'+esc(meth(t).n)+' · change</i></button>':'')+'<p class="note">You have $'+fmt(G.coins)+'. '+(re?'Switching starts this '+(t.lab?'lab bay':'bed')+' over from colonizing, and the old spawn is not refunded.':'Each '+(t.lab?'lab bay':'bed')+' fruits '+flushes(t)+' times, then it is spent. Rare mushrooms unlock as you level up and research.')+'</p><div class="grid">'+SP.filter(s=>!s.isl||G.unl[s.isl]&&!G.unl[s.relic]).map(s=>spCard(s,t)).join('')+'</div>'+(re?'<button class="btn ghost wide" data-a="back2">Keep the current mushroom</button>':tileActions(k)))}
 function tileActions(k){const t=G.tiles[k];let h='<h3>This plot</h3><button class="btn ghost wide" data-a="move">Move '+(t.k==='deco'?'it':t.lab?'this lab bay':'this bed')+'</button>';
  if(t.k==='bed'&&!t.lab&&t.st==='empty'&&R('l1')){const c=newLabCost(k);h+='<button class="btn ghost wide" data-a="tolab" '+(G.coins<c?'disabled':'')+'>'+(!labCount()?'Convert into your first lab':nextToLab(k)?'Expand the lab building here':'Start a new lab building here')+' · $'+fmt(c)+'</button>'}return h}
 const STAGE=(p,s)=>p<.4?['Colonizing','Mycelium is spreading through the '+(s&&s.soil?'soil around the oak roots.':'substrate.')]:p<.6?['Pinning','Tiny pins are forming.']:p<1?['Fruiting',s&&s.soil?'Truffles are swelling underground.':'Caps are growing. Almost there.']:['Ready','Ready to harvest!'];
 function bedSheet(k){ctxTile=k;const t=G.tiles[k];
  if(t.st==='empty')return pickerSheet(k);
- if(t.st==='contam'){const sp=SPM[t.sp],cost=cleanCost(t);openSheet('bed','Contaminated bed','<div class="big"><img alt="" src="'+TH[sp.id]+'"><div class="tx"><b>Green mold</b><small>'+esc(sp.n)+' bed</small></div></div><p class="note">Trichoderma got into this bed. It usually means the spawn or substrate was not fully sterilized. Pressure Cooker upgrades and Sterile research cut the odds (now '+Math.round(contamP()*1000)/10+'%). Lab bays never get contaminated.</p><button class="btn red wide" data-a="clean" '+(G.coins<cost?'disabled':'')+'>Clean and sterilize'+(cost?' · $'+fmt(cost):' (free)')+'</button>'+tileActions(k));return}
+ if(t.st==='contam'){const sp=SPM[t.sp],cost=cleanCost(t);openSheet('bed','Contaminated bed',bedNav(k)+'<div class="big"><img alt="" src="'+TH[sp.id]+'"><div class="tx"><b>Green mold</b><small>'+esc(sp.n)+' bed</small></div></div><p class="note">Trichoderma got into this bed. It usually means the spawn or substrate was not fully sterilized. Pressure Cooker upgrades and Sterile research cut the odds (now '+Math.round(contamP(t)*1000)/10+'% for this '+(meth(t)?meth(t).n.toLowerCase():'bed')+'). Lab bays never get contaminated.</p><button class="btn red wide" data-a="clean" '+(G.coins<cost?'disabled':'')+'>Clean and sterilize'+(cost?' · $'+fmt(cost):' (free)')+'</button>'+tileActions(k));return}
  const sp=SPM[t.sp];
  const left=()=>(1-t.p)/growRate(t,sp);
- const body=()=>{const st=STAGE(t.p,sp);return'<div class="big"><img alt="" src="'+(t.lab?TH.labbay:TH[sp.id])+'"><div class="tx"><b>'+esc(sp.n)+(t.lab?' · lab building '+(labBuildings().id[k]+1):'')+'</b><small>'+st[0]+' · flush '+(t.fl+1)+' of '+flushes()+'</small></div></div><div class="prog"><i id="pb" style="width:'+Math.round(t.p*100)+'%"></i></div><p class="note" id="pt">'+st[1]+(t.st==='grow'?' About '+fmtT(left())+' left. It keeps growing while the game is closed.':'')+'</p><div class="kv"><div><small>Sells for</small><b>$'+fmt(sell(sp,t))+'</b></div>'+(t.lab?'<div><small>Lab bonus</small><b>×'+labY().toFixed(2)+' harvest · ×'+labS().toFixed(2)+' speed</b></div>':'')+'<div><small>Contamination</small><b>'+(t.lab?'None in the lab':t.fl?'Safe':t.p>.45?'Safe now':'Watching')+'</b></div></div><p class="note">'+esc(sp.f)+'</p>'};
- openSheet('bed',sp.n,body()+'<button class="btn wide" data-a="mist">Mist the bed (+3% growth)</button><button class="btn ghost wide" data-a="change">Change mushroom</button><button class="btn ghost wide" data-a="compost">Compost this bed</button>'+tileActions(k),
-  ()=>{if(G.tiles[k]!==t||t.st!=='grow'){if(t.st==='ready')closeSheet();return}const pb=$('#pb'),pt=$('#pt');if(pb)pb.style.width=Math.round(t.p*100)+'%';if(pt){const st=STAGE(t.p,sp);pt.textContent=st[1]+' About '+fmtT(left())+' left. It keeps growing while the game is closed.'}})}
+ const body=()=>{const st=STAGE(t.p,sp);return'<div class="big"><img alt="" src="'+(t.lab?TH.labbay:TH[sp.id])+'"><div class="tx"><b>'+esc(sp.n)+(t.lab?' · lab building '+(labBuildings().id[k]+1):'')+'</b><small>'+st[0]+' · flush '+(t.fl+1)+' of '+flushes(t)+(meth(t)?' · '+esc(meth(t).n):'')+'</small></div></div><div class="prog"><i id="pb" style="width:'+Math.round(t.p*100)+'%"></i></div>'+(t.st==='ready'?'<button class="btn wide" data-a="harv">Harvest · $'+fmt(sell(sp,t))+'</button>'+(t.ov>28800&&!t.lab?'<p class="note">Overripe! It sat ready for over 8 hours, so it sells for 40% less. Helpers and a quick check-in keep beds fresh.</p>':'<p class="note">Harvest within 8 hours or it goes overripe.</p>'):'')+'<p class="note" id="pt">'+st[1]+(t.st==='grow'?' About '+fmtT(left())+' left. It keeps growing while the game is closed.':'')+'</p><div class="kv"><div><small>Sells for</small><b>$'+fmt(sell(sp,t))+'</b></div>'+(t.lab?'<div><small>Lab bonus</small><b>×'+labY().toFixed(2)+' harvest · ×'+labS().toFixed(2)+' speed</b></div>':'')+'<div><small>Contamination</small><b>'+(t.lab?'None in the lab':t.fl?'Safe':t.p>.45?'Safe now':'Watching')+'</b></div></div><p class="note">'+esc(sp.f)+'</p>'};
+ const st0=t.st;openSheet('bed',sp.n,bedNav(k)+body()+'<button class="btn'+(t.st==='ready'?' ghost':'')+' wide" data-a="mist" '+(t.st==='ready'?'disabled':'')+'>Mist the bed (+3% growth)</button><button class="btn ghost wide" data-a="change">Change mushroom</button><button class="btn ghost wide" data-a="compost">Compost this bed</button>'+tileActions(k),
+  ()=>{if(G.tiles[k]!==t)return;if(t.st!==st0)return bedSheet(k);if(t.st!=='grow')return;const pb=$('#pb'),pt=$('#pt');if(pb)pb.style.width=Math.round(t.p*100)+'%';if(pt){const st=STAGE(t.p,sp);pt.textContent=st[1]+' About '+fmtT(left())+' left. It keeps growing while the game is closed.'}})}
 function wildSheet(k){ctxTile=k;const c=bedCost(),own=DECO.filter(d=>G.deco[d.id]);
  openSheet('wild','Wild plot','<p class="note">Clover and a few weeds. Clear it to build a raised grow bed'+(R('l1')?' or an indoor lab bay':'')+', or place decor here (charm raises prices).</p><button class="btn wide" data-a="build" '+(G.coins<c?'disabled':'')+'>Build grow bed · $'+fmt(c)+'</button>'+(R('l1')?'<button class="btn wide" data-a="buildlab" '+(G.coins<newLabCost(k)+c?'disabled':'')+'>'+(!labCount()?'Build your first lab':nextToLab(k)?'Expand the lab building here':'Start a new lab building here')+' · $'+fmt(newLabCost(k)+c)+'</button><p class="note">Why a lab? A lab bay is a bed that never gets mold and grows '+labS().toFixed(2)+'× faster with '+labY().toFixed(2)+'× bigger harvests, on top of every normal upgrade. Climate Chamber research and the lab upgrades push that to about 4 to 5 times. Only labs can grow Cordyceps and the Mysterious Culture. Bays next to each other join into one building; a new building somewhere else costs double.</p>':'')+(own.length?'<h3>Place decor</h3>'+own.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100)+'% charm · you own '+G.deco[d.id]+'</small></div><button class="btn" data-a="place" data-id="'+d.id+'">Place</button></div>').join(''):'<p class="note">Decor you buy at the Market shows up here.</p>'))}
 function decoSheet(k){ctxTile=k;const d=DM[G.tiles[k].id];openSheet('deco',d.n,'<div class="big"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>+'+Math.round(d.ch*100*(R('e5')?2:1))+'% charm on every sale</small></div></div><p class="note">'+esc(d.d)+'</p><button class="btn ghost wide" data-a="pickup">Pick up (keeps it in your inventory)</button>'+tileActions(k))}
 function spInfo(id){const s=SPM[id],lk=spLockText(s);openSheet('spinfo',s.n,'<div class="big"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(s.n)+'</b><small>'+(lk||'Unlocked')+(s.lab?' · lab bays only':'')+'</small></div></div><div class="kv"><div><small>Spawn cost</small><b>$'+fmt(spawnCost(s))+'</b></div><div><small>Grow time</small><b>'+fmtT(s.t/speedM())+'</b></div><div><small>Sells for</small><b>$'+fmt(sell(s))+'</b></div><div><small>XP per harvest</small><b>'+s.xp+'</b></div><div><small>Unlock level</small><b>'+s.l+'</b></div><div><small>Harvested</small><b>'+fmt(G.stats.bySp[s.id]||0)+'</b></div></div><p class="note">'+esc(s.f)+'</p>'+(ctxTile&&G.tiles[ctxTile]&&G.tiles[ctxTile].st==='empty'?'<button class="btn ghost wide" data-a="back">Back to planting</button>':''))}
 function upSheet(){const html=()=>{const nr=nextSizeRes[G.size],can=nr&&R(nr),ec=expandCost();
-  const h='<div class="row">'+pix('home')+'<div class="tx"><b>Island · '+G.size+'×'+G.size+' plots</b><small>'+(G.size>=9?'Your island is as big as it gets.':can?'Adds a new row and column of plots. Trees move outward.':'Research '+RM[nr].n+' to expand to '+(G.size+1)+'×'+(G.size+1)+'.')+'</small></div>'+(G.size<9?'<button class="btn" data-a="expand" '+(!can||G.coins<ec?'disabled':'')+'>$'+fmt(ec)+'</button>':'')+'</div>';
+  const h='<div class="row">'+pix('home')+'<div class="tx"><b>'+esc(ISLM[ISL].n)+' · '+G.size+'×'+G.size+' plots</b><small>'+(G.size>=9?'Your island is as big as it gets.':can?'Adds a new row and column of plots. Trees move outward.':'Research '+RM[nr].n+' to expand to '+(G.size+1)+'×'+(G.size+1)+'.')+'</small></div>'+(G.size<9?'<button class="btn" data-a="expand" '+(!can||G.coins<ec?'disabled':'')+'>$'+fmt(ec)+'</button>':'')+'</div>';
   return h+UP.map(u=>{const lockd=u.req&&!R(u.req),l=G.up[u.id],mx=l>=u.max,c=upCost(u);return'<div class="row'+(lockd?' lock':'')+'">'+pix(u.i)+'<div class="tx"><b>'+esc(u.n)+'</b><small>'+esc(u.d)+'</small><small><b style="display:inline;font-size:13px">'+(lockd?'Needs '+esc(RM[u.req].n)+' research':'Level '+l+' of '+u.max)+'</b></small>'+(lockd?'':pips(l,u.max))+'</div><button class="btn" data-a="upg" data-id="'+u.id+'" '+(lockd||mx||G.coins<c?'disabled':'')+'>'+(mx?'Max':lockd?'Locked':'$'+fmt(c))+'</button></div>'}).join('')};
- let last='';openSheet('up','Upgrades','<p class="note">Your shed of gear. Upgrades apply instantly to every bed.</p><div id="ul">'+html()+'</div>',()=>{const s=UP.map(u=>G.coins>=upCost(u)?1:0).join('')+JSON.stringify(G.up)+G.size+Object.keys(G.res.done).length+(G.coins>=expandCost());if(s!==last){last=s;const e=$('#ul');if(e)e.innerHTML=html()}});setTab('up')}
+ let last='';openSheet('up','Upgrades','<p class="note">Your shed of gear. Upgrades apply instantly to every bed on every island.</p><div class="duo"><button class="btn ghost" data-a="ringof" data-id="shed">Move the shed</button><button class="btn ghost" data-a="style">Customize</button></div><div id="ul">'+html()+'</div>',()=>{const s=UP.map(u=>G.coins>=upCost(u)?1:0).join('')+JSON.stringify(G.up)+G.size+Object.keys(G.res.done).length+(G.coins>=expandCost());if(s!==last){last=s;const e=$('#ul');if(e)e.innerHTML=html()}});setTab('up')}
 function canResearch(r){return!R(r.id)&&r.L<=G.lvl&&r.req.every(R)}
 let rsBranch='c';
 const rTime=r=>Math.round(r.time*(G.res.q[r.id]===1?.6:1));
@@ -894,36 +1207,42 @@ function rNodeSheet(id){const r=RM[id],e=EDU[id],html=()=>{const[s,txt]=rStatus(
  let last='';openSheet('rn',r.n,'<div id="rn">'+html()+'</div>',()=>{const c=G.res.cur,s=G.sp+'|'+(c&&c.id)+'|'+(c?Math.floor(c.left/5):0)+'|'+R(id)+'|'+(G.coins>=r.coins)+'|'+G.res.q[id];if(s!==last){last=s;const el=$('#rn');if(el)el.innerHTML=html()}});setTab('rs')}
 function mkSheet(){const html=()=>G.ords.map(o=>{const s=SPM[o.sp];return'<h3>'+(o.rush?'Rush order':'Order')+'</h3><div class="row'+(o.rush?' rush':'')+'"><img alt="" src="'+TH[s.id]+'"><div class="tx"><b>'+esc(o.who)+(o.rush?' · rush':'')+'</b><small>Wants '+o.n+' harvests of '+esc(s.n)+' · '+o.have+' done</small><div class="prog"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></div><small>Reward $'+fmt(Math.round(o.r*priceM()*orderM()))+' plus bonus XP</small></div></div>'}).join('')+'<button class="btn ghost wide" data-a="skip">Skip '+(G.ords.length>1?'the first order':'this order')+'</button>'+
  '<h3>Decor shop</h3>'+DECO.map(d=>'<div class="row"><img alt="" src="'+TH['d_'+d.id]+'"><div class="tx"><b>'+esc(d.n)+'</b><small>'+esc(d.d)+'</small><small>+'+Math.round(d.ch*100*(R('e5')?2:1))+'% charm'+(G.deco[d.id]?' · '+G.deco[d.id]+' in inventory':'')+'</small></div><button class="btn" data-a="buydeco" data-id="'+d.id+'" '+(G.coins<d.c?'disabled':'')+'>$'+fmt(d.c)+'</button></div>').join('')+
- '<h3>Today’s prices</h3>'+SP.map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(spUnlocked(s)?'':'Level '+s.l+' · ')+'$'+fmt(sell(s))+' each</i></button>').join('');
- let last='';openSheet('mk','Market','<div class="kv"><div><small>Reputation</small><b id="rep">'+G.rep+' orders</b></div><div><small>Next skill point</small><b>'+(5-G.rep%5)+' more order'+(5-G.rep%5===1?'':'s')+'</b></div></div><p class="note">Orders pay about 3 times the normal price, Rush orders pay more on top, and every 5 orders you fill earns a skill point for Research.</p><div id="ml">'+html()+'</div>',()=>{const s=G.coins+'|'+JSON.stringify(G.ords)+JSON.stringify(G.deco);if(s!==last){last=s;const e=$('#ml');if(e)e.innerHTML=html()}});setTab('mk')}
-function stSheet(){const s=G.stats;openSheet('st','Farm stats','<div class="kv"><div><small>Level</small><b>'+G.lvl+'</b></div><div><small>Coins earned</small><b>$'+fmt(s.earned)+'</b></div><div><small>Harvests</small><b>'+fmt(s.harv)+'</b></div><div><small>Orders filled</small><b>'+fmt(s.orders)+'</b></div><div><small>Reputation</small><b>'+G.rep+'</b></div><div><small>Grow beds</small><b>'+bedCount()+' of '+G.size*G.size+'</b></div><div><small>Lab bays</small><b>'+labCount()+'</b></div><div><small>Research</small><b>'+Object.keys(G.res.done).length+' of '+RES.length+'</b></div><div><small>Contaminations</small><b>'+fmt(s.contam)+'</b></div><div><small>Charm bonus</small><b>+'+Math.round(charm()*100)+'%</b></div><div><small>Play time</small><b>'+fmtT(s.play)+'</b></div></div><h3>Harvested by species</h3>'+SP.map(x=>'<button class="toggle" data-a="spinfo" data-id="'+x.id+'"><span>'+esc(x.n)+'</span><i>'+(spUnlocked(x)?fmt(s.bySp[x.id]||0):'Locked')+'</i></button>').join('')+'<button class="btn ghost wide" data-a="cbback">Back to the cookbook</button><p class="note">Farm started '+new Date(G.created).toLocaleDateString()+' · version '+APP_VER+'.</p>');setTab('cb')}
+ '<h3>Today’s prices</h3>'+SP.filter(s=>!s.relic).map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(spUnlocked(s)?'':'Level '+s.l+' · ')+'$'+fmt(sell(s))+' each</i></button>').join('');
+ let last='';openSheet('mk','Market','<div id="qd">'+questsHtml()+'</div><h3>Orders</h3><div class="kv"><div><small>Reputation</small><b id="rep">'+G.rep+' orders</b></div><div><small>Next skill point</small><b>'+(5-G.rep%5)+' more order'+(5-G.rep%5===1?'':'s')+'</b></div></div><p class="note">Orders pay about 3 times the normal price, Rush orders pay more on top, and every 5 orders you fill earns a skill point for Research.</p><div id="ml">'+html()+'</div><button class="btn ghost wide" data-a="ringof" data-id="stall">Move the market stall</button>',()=>{const s=G.coins+'|'+JSON.stringify(G.ords)+JSON.stringify(G.deco);if(s!==last){last=s;const e=$('#ml');if(e)e.innerHTML=html()}const q=JSON.stringify(G.daily);const qd=$('#qd');if(qd&&qd.dataset.s!==q){qd.dataset.s=q;qd.innerHTML=questsHtml()}});setTab('mk')}
+function stSheet(){const s=G.stats;openSheet('st','Farm stats',bookChips('st')+'<div class="kv"><div><small>Farm</small><b>'+esc(G.style.name||'Shroomstead')+'</b></div><div><small>Islands</small><b>'+Object.keys(G.unl).length+' of '+ISLES.length+'</b></div><div><small>Level</small><b>'+G.lvl+'</b></div><div><small>Coins earned</small><b>$'+fmt(s.earned)+'</b></div><div><small>Harvests</small><b>'+fmt(s.harv)+'</b></div><div><small>Orders filled</small><b>'+fmt(s.orders)+'</b></div><div><small>Reputation</small><b>'+G.rep+'</b></div><div><small>Grow beds</small><b>'+bedCount()+' of '+G.size*G.size+'</b></div><div><small>Lab bays</small><b>'+labCount()+'</b></div><div><small>Research</small><b>'+Object.keys(G.res.done).length+' of '+RES.length+'</b></div><div><small>Contaminations</small><b>'+fmt(s.contam)+'</b></div><div><small>Charm bonus</small><b>+'+Math.round(charm()*100)+'%</b></div><div><small>Play time</small><b>'+fmtT(s.play)+'</b></div><div><small>Golden visitors</small><b>'+fmt(s.gold||0)+'</b></div><div><small>Daily tasks</small><b>'+fmt(s.quests||0)+'</b></div></div><h3>Harvested by species</h3>'+SP.map(x=>'<button class="toggle" data-a="spinfo" data-id="'+x.id+'"><span>'+esc(x.n)+'</span><i>'+(spUnlocked(x)?fmt(s.bySp[x.id]||0):'Locked')+'</i></button>').join('')+'<p class="note">Farm started '+new Date(G.created).toLocaleDateString()+' · version '+APP_VER+'.</p>');setTab('cb')}
 function coinSheet(){let rate=0;for(const k in G.tiles){const t=G.tiles[k];if(t.k==='bed'&&(t.st==='grow'||t.st==='ready')){const s=SPM[t.sp];rate+=sell(s,t)*growRate({lab:t.lab,p:.7},s)/.4}}
  openSheet('coin','Coins','<div class="big">'+pix('coin')+'<div class="tx"><b>$'+fmt(G.coins)+'</b><small>About $'+fmt(rate*3600)+' an hour from your current beds</small></div></div><div class="kv"><div><small>Yield</small><b>×'+yieldM().toFixed(2)+'</b></div><div><small>Price</small><b>×'+priceM().toFixed(2)+'</b></div><div><small>Speed</small><b>×'+speedM().toFixed(2)+'</b></div><div><small>Contamination</small><b>'+Math.round(contamP()*1000)/10+'%</b></div></div><p class="note">Coins come from harvests and orders. There are no real-money purchases in this game.</p>')}
 function lvlSheet(){const nx=SP.find(s=>s.l>G.lvl);openSheet('lvl','Level '+G.lvl,'<div class="prog"><i style="width:'+Math.round(G.xp/need(G.lvl)*100)+'%"></i></div><p class="note">'+fmt(G.xp)+' of '+fmt(need(G.lvl))+' XP to level '+(G.lvl+1)+'. Every level gives a skill point for Research. You have '+G.sp+'.</p>'+(nx?'<div class="row"><img alt="" src="'+TH[nx.id]+'"><div class="tx"><b>Next mushroom: '+esc(nx.n)+'</b><small>At level '+nx.l+'</small></div></div>':'')+'<h3>Unlock path</h3>'+SP.filter(s=>s.l>1).map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(spUnlocked(s)?'Unlocked':spLockText(s))+'</i></button>').join(''))}
-function ringSheet(kind){if(kind==='shed')return upSheet();if(kind==='stall')return mkSheet();const r=RINFO[kind]||RINFO.grass;openSheet('ring',r[0],'<p class="note">'+esc(r[1])+'</p>')}
-function welcome(dt,earned,h,ready,lv){openSheet('wb','Welcome back','<div class="big">'+pix('help')+'<div class="tx"><b>You were away '+fmtT(dt)+'</b><small>'+(h?'Your shroomlings harvested '+h+' times':'Your beds kept growing')+(ready?' · '+ready+' bed'+(ready===1?' is':'s are')+' ready now':'')+'</small></div></div>'+(earned||lv?'<div class="kv">'+(earned?'<div><small>Earned while away</small><b>$'+fmt(earned)+'</b></div>':'')+(lv?'<div><small>Levels gained</small><b>+'+lv+'</b></div>':'')+'</div>':'<p class="note">Hire a Shroomling Helper in Upgrades to harvest while you are gone.</p>')+(dt>OFFCAP?'<p class="note">Growth while closed counts up to 3 days.</p>':'')+'<button class="btn wide" data-a="close">Back to the farm</button>')}
+function welcome(dt,earned,h,ready,lv){openSheet('wb','Welcome back','<div class="big">'+pix('help')+'<div class="tx"><b>You were away '+fmtT(dt)+'</b><small>'+(h?'Your shroomlings harvested '+h+' times':'Your beds kept growing')+(ready?' · '+ready+' bed'+(ready===1?' is':'s are')+' ready now':'')+'</small></div></div>'+(earned||lv?'<div class="kv">'+(earned?'<div><small>Earned while away</small><b>$'+fmt(earned)+'</b></div>':'')+(lv?'<div><small>Levels gained</small><b>+'+lv+'</b></div>':'')+'</div>':'<p class="note">Hire a Shroomling Helper in Upgrades to harvest while you are gone.</p>')+(dt>OFFCAP+86400*pk('nap')?'<p class="note">Growth while closed counts up to '+(3+pk('nap'))+' days.</p>':'')+'<button class="btn wide" data-a="close">Back to the farm</button>')}
 const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const HAS_SW=!!document.querySelector('link[rel=manifest]');
-function cbSheet(){const html=()=>'<div class="kv"><div><small>Tasted</small><b>'+SP.filter(s=>G.cook[s.id]).length+' of '+SP.length+'</b></div><div><small>Ascensions</small><b>'+G.asc+(G.asc?' · ×'+ascM().toFixed(1):'')+'</b></div></div><p class="note">Taste a mushroom you have harvested to fill in its page. Each one you taste sells for 15% more from then on.</p><div class="grid">'+SP.map(s=>{const t=!!G.cook[s.id],can=(G.stats.bySp[s.id]||0)>0,hide=!spUnlocked(s)&&!can&&!t;return'<button class="card'+(t?' tasted':'')+(hide?' lock':'')+'" data-a="cbsp" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'" style="'+(hide?'filter:brightness(0) opacity(.35)':'')+'"><b>'+(hide?'???':esc(s.n))+'</b><small>'+(t?'Tasted · +15% price':s.id==='myst'&&G.myst?'Something strange is waiting…':can?'Ready to taste':hide?'Not discovered yet':'Harvest one first')+'</small></button>'}).join('')+'</div><button class="btn ghost wide" data-a="stats">Farm stats</button>';
- let last='';openSheet('cb','Cookbook','<div id="cbl">'+html()+'</div>',()=>{const s=JSON.stringify(G.cook)+G.myst+Object.keys(G.stats.bySp).length;if(s!==last){last=s;const e=$('#cbl');if(e)e.innerHTML=html()}});setTab('cb')}
-function cbSpSheet(id){const s=SPM[id],f=FL[id],t=!!G.cook[id],have=(G.stats.bySp[id]||0)>0,cost=tasteCost(s),hide=!spUnlocked(s)&&!have&&!t;
- let h='<div class="big"><img alt="" src="'+TH[id]+'" style="'+(hide?'filter:brightness(0) opacity(.35)':'')+'"><div class="tx"><b>'+(hide?'???':esc(s.n))+'</b><small>'+(t?'Tasted · sells for 15% more':hide?'Not discovered yet':'Not tasted yet')+'</small></div></div>';
+function cbSheet(){const html=()=>bookChips('cb')+'<div class="kv"><div><small>Tasted</small><b>'+SP.filter(s=>G.cook[s.id]&&!s.relic).length+' of '+SP.filter(s=>!s.relic).length+'</b></div><div><small>Ascensions</small><b>'+G.asc+(G.asc?' · ×'+ascM().toFixed(1):'')+'</b></div></div><p class="note">Taste a mushroom you have harvested to fill in its page. Each one you taste sells for '+Math.round(15+5*pk('chef'))+'% more from then on. Relic cultures found on your islands show up here too.</p><div class="grid">'+SP.filter(s=>!s.relic||G.unl[s.isl]).map(s=>{const t=!!G.cook[s.id],can=(G.stats.bySp[s.id]||0)>0,hide=!s.relic&&!spUnlocked(s)&&!can&&!t;return'<button class="card'+(t?' tasted':'')+(hide?' lock':'')+'" data-a="cbsp" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'" style="'+(hide?'filter:brightness(0) opacity(.35)':'')+'"><b>'+(hide?'???':esc(s.n))+'</b><small>'+(s.relic?(G.unl[s.relic]?'Journey taken':G.relic[s.id]?'Ready to eat…':'Grows on '+ISLM[s.isl].n):t?'Tasted · +'+Math.round(15+5*pk('chef'))+'% price':s.id==='myst'&&G.myst?'Something strange is waiting…':can?'Ready to taste':hide?'Not discovered yet':'Harvest one first')+'</small></button>'}).join('')+'</div>';
+ let last='';openSheet('cb','Cookbook','<div id="cbl">'+html()+'</div>',()=>{const s=JSON.stringify(G.cook)+G.myst+Object.keys(G.stats.bySp).length+JSON.stringify(G.relic)+G.star;if(s!==last){last=s;const e=$('#cbl');if(e)e.innerHTML=html()}});setTab('cb')}
+function cbSpSheet(id){const s=SPM[id],f=FL[id],t=!!G.cook[id],have=(G.stats.bySp[id]||0)>0,cost=tasteCost(s),hide=!s.relic&&!spUnlocked(s)&&!have&&!t;
+ let h='<div class="big"><img alt="" src="'+TH[id]+'" style="'+(hide?'filter:brightness(0) opacity(.35)':'')+'"><div class="tx"><b>'+(hide?'???':esc(s.n))+'</b><small>'+(s.relic?'A relic culture':t?'Tasted · sells for '+Math.round(15+5*pk('chef'))+'% more':hide?'Not discovered yet':'Not tasted yet')+'</small></div></div>';
  h+='<h3>Flavor profile</h3><div class="flv">'+FLAX.map((a,i)=>'<div><span>'+a+'</span><i><b style="width:'+(t?f[i]*20:0)+'%"></b></i><em>'+(t?f[i]+'/5':'?')+'</em></div>').join('')+'</div>';
  h+=t?'<h3>Tasting notes</h3><p class="lesson">'+esc(f[5])+'</p><h3>Kitchen tip</h3><p class="lesson">'+esc(f[6])+'</p>':'<p class="note">Taste it to fill in this page.</p>';
- if(id==='myst'){h+=G.myst?'<button class="btn wide myst" data-a="eat">Eat the Mysterious Culture ('+G.myst+' in the pantry)</button><p class="note">Something tells you this is a big decision.</p>':'<p class="note">Harvest a Mysterious Culture from a lab bay to try it.</p>'}
+ if(s.relic){h+=G.unl[s.relic]?'<p class="note">You already took this journey to '+esc(ISLM[s.relic].n)+'. Travel there from the world map.</p>':G.relic[id]?'<button class="btn wide myst" data-a="eatr" data-id="'+id+'">Eat the '+esc(s.n)+'</button><p class="note">It is humming. Something is out there, past the clouds.</p>':'<p class="note">Grow one on '+esc(ISLM[s.isl].n)+' (level '+s.l+') to try it.</p>'}
+ else if(id==='myst'){h+=G.myst?'<button class="btn wide myst" data-a="eat">Eat the Mysterious Culture ('+G.myst+' in the pantry)</button><p class="note">Something tells you this is a big decision.</p>':'<p class="note">Harvest a Mysterious Culture from a lab bay to try it.</p>'}
  else if(!t)h+='<button class="btn wide" data-a="taste" data-id="'+id+'" '+(!have||G.coins<cost?'disabled':'')+'>Taste one · $'+fmt(cost)+'</button><p class="note">'+(have?'It costs what a single mushroom sells for at market, not a whole harvest.':'Harvest at least one first.')+'</p>';
  h+='<button class="btn ghost wide" data-a="cbback">Back to the cookbook</button>';openSheet('cbsp',hide?'???':s.n,h);setTab('cb')}
-function tripFx(done){const el=$('#trip'),lines=['the mycelium is everywhere…','every spore says hi','you can hear the mushrooms growing','the island is breathing','everything is connected'];document.body.classList.add('trip');el.innerHTML='';el.classList.add('on');snd('trip');
+function tripFx(done,ln){const el=$('#trip'),lines=ln||['the mycelium is everywhere…','every spore says hi','you can hear the mushrooms growing','the island is breathing','everything is connected'];document.body.classList.add('trip');el.innerHTML='';el.classList.add('on');snd('trip');
  lines.forEach((l,i)=>setTimeout(()=>{const p=document.createElement('p');p.textContent=l;p.style.left=(10+Math.random()*44)+'%';p.style.top=(18+i*13)+'%';el.appendChild(p)},500+i*1150));
  setTimeout(()=>{document.body.classList.remove('trip');el.classList.remove('on');setTimeout(()=>{el.innerHTML='';done()},600)},7400)}
-function ascendSheet(){const nx=G.asc+1;openSheet('asc','Ascend?','<div class="big"><img alt="" src="'+TH.myst+'"><div class="tx"><b>You understand the spores now</b><small>Ascension '+nx+' is ready</small></div></div><p class="lesson">Ascending starts your farm over from scratch, but everything is permanently stronger: sell prices and XP ×'+(1+.5*nx).toFixed(1)+', and growth speed ×'+(1+.25*nx).toFixed(2)+'.</p><div class="kv"><div><small>You keep</small><b>Cookbook, stats, settings</b></div><div><small>You reset</small><b>Coins, level, beds, upgrades, research</b></div></div><p class="note">A backup of this farm is saved first, so you can undo it from Settings.</p><button class="btn wide myst" data-a="ascend">Ascend</button><button class="btn ghost wide" data-a="close">Not yet</button>')}
-function doAscend(){snapshot('Before ascending');const f=fresh();f.asc=G.asc+1;f.cook=G.cook;f.stats=G.stats;f.created=G.created;f.opt=G.opt;f.inst=G.inst;f.seenVer=APP_VER;replaceFarm(f);fillOrders();snd('l');toast('Ascended! Everything is boosted for good')}
+function ascendSheet(){const nx=G.asc+1,gain=starGain();openSheet('asc','Ascend?','<div class="big"><img alt="" src="'+TH.myst+'"><div class="tx"><b>You understand the spores now</b><small>Ascension '+nx+' is ready</small></div></div><p class="lesson">Ascending starts your farm over from scratch, but everything is permanently stronger: sell prices and XP ×'+(1+.5*nx).toFixed(1)+', and growth speed ×'+(1+.25*nx).toFixed(2)+'. You also get <b>'+gain+' Star Spore'+(gain===1?'':'s')+'</b> to spend on perks in the Mycelial Network.</p><div class="kv"><div><small>You keep</small><b>Cookbook, stats, feats, Star Spores, perks, style'+(pk('isle')?', islands':'')+'</b></div><div><small>You reset</small><b>Coins, level, beds, upgrades, research'+(pk('mem')?' (except '+pk('mem')+' kept branch'+(pk('mem')>1?'es':'')+')':'')+'</b></div></div><p class="note">The more you earn before ascending, the more Star Spores you get. A backup of this farm is saved first, so you can undo it from Settings.</p><button class="btn wide myst" data-a="ascend">Ascend</button><button class="btn ghost wide" data-a="close">Not yet</button>')}
+function doAscend(){snapshot('Before ascending');const gain=starGain(),f=fresh();f.asc=G.asc+1;f.cook=G.cook;f.stats=G.stats;f.created=G.created;f.opt=G.opt;f.inst=G.inst;f.seenVer=APP_VER;
+ f.star=G.star+gain;f.perk=G.perk;f.ach=G.ach;f.eggs=G.eggs;f.daily=G.daily;f.style=G.style;f.relic={};
+ const hs=pk('head');f.coins=25+1500*hs;['4,2','2,4','4,4','3,4','4,3','1,1','1,2','2,1','1,3','3,1'].slice(0,2*hs).forEach(k=>f.isl.home.tiles[k]=newBed());
+ f.up.help=Math.min(UPM.help.max,pk('crew'));
+ RB.slice(0,pk('mem')).forEach(([b])=>{for(const r of RES)if(r.b===b&&G.res.done[r.id])f.res.done[r.id]=1});
+ if(pk('isle'))for(const id in G.unl){f.unl[id]=1;if(!f.isl[id])f.isl[id]=newIsl()}
+ replaceFarm(f);fillOrders();snd('l');toast('Ascended! +'+gain+' Star Spore'+(gain===1?'':'s')+'. Spend them in the Cookbook')}
 function fbSheet(){openSheet('fb','Give feedback',FEEDBACK_TO?'<p class="note">Found a bug or have an idea? Write a short summary and your email so Alex can write back. Send opens your Mail app with everything filled in.</p><label class="lbl" for="fbText">What happened? A short summary</label><textarea id="fbText" maxlength="1000" placeholder="For example: the Research tab froze after I…"></textarea><label class="lbl" for="fbMail">Your email</label><input id="fbMail" type="email" inputmode="email" autocomplete="email" maxlength="120" placeholder="you@example.com"><button class="toggle" data-a="fbinfo"><span>Include game version and device type</span><i id="fbInfo">On</i></button><button class="btn wide" data-a="fbsend">Send feedback</button><p class="note">It goes to '+esc(FEEDBACK_TO)+'. If your Mail app does not open, copy the address and email it yourself.</p><button class="btn ghost wide" data-a="fbcopy">Copy the address</button>':'<p class="note">Feedback is not set up in this copy of the game yet.</p>')}
 function newsSheet(){const c=CHANGELOG[0];openSheet('news','What’s new in '+c.v,'<div class="big"><img alt="" src="'+TH.labbay+'"><div class="tx"><b>Shroomstead '+c.v+'</b><small>Your farm and progress carried over.</small></div></div>'+c.items.map(x=>'<div class="row">'+pix('star')+'<div class="tx"><small style="color:var(--ink);font-size:15px">'+esc(x)+'</small></div></div>').join('')+'<button class="btn wide" data-a="close">Back to the farm</button>');G.seenVer=APP_VER;bump();saveLocal()}
 function introSheet(){openSheet('intro','Welcome to Shroomstead','<div class="big"><img alt="" src="'+TH.pearl+'"><div class="tx"><b>Your own floating mushroom farm</b><small>Start with three beds, two oysters and $25</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>Tap an empty bed</b><small>Pick a mushroom and pay for the spawn. Drag to move, pinch to zoom, and twist two fingers to turn the island.</small></div></div><div class="row">'+pix('star')+'<div class="tx"><b>Tap sparkling beds</b><small>Harvest for coins and XP. Mushrooms keep growing while the game is closed.</small></div></div><div class="row">'+pix('lab')+'<div class="tx"><b>Research and upgrade</b><small>Each level gives a skill point for Research. The shed has upgrades, the stall has orders and decor.</small></div></div><div class="row">'+pix('gear')+'<div class="tx"><b>Your save is protected</b><small>Saved on this device with rolling backups'+(IN_CLAUDE?', plus a private cloud copy only you can read':', plus a backup file you can keep in Files')+'.</small></div></div>'+(HAS_SW&&!STANDALONE?'<div class="row">'+pix('home')+'<div class="tx"><b>Put it on your Home Screen</b><small>In Safari tap Share, then Add to Home Screen.</small></div></div>':'')+'<button class="btn wide" data-a="close">Start farming</button>');G.opt.intro=1;G.seenVer=APP_VER;bump()}
 function setSheet(){const bk=getBackups(),cs={ok:'Private cloud copy saved '+(cloud.last?ago(cloud.last):'this session'),connecting:'Connecting to your private cloud save…',off:IN_CLAUDE?'Cloud save is not available in this view':'This farm lives only on this device. Keep a backup file too',err:'Cloud save had a problem; your device save is fine',full:'Cloud storage is full'}[cloud.st];
  const tod=['Follows your clock','Always day','Always night'][G.opt.tod],canFile=!IN_CLAUDE;
- openSheet('set','Settings','<button class="btn wide" data-a="fb" style="margin:0 0 10px">Give feedback</button><button class="toggle" data-a="mus"><span>Music</span><i>'+(G.opt.mus?'On':'Off')+'</i></button><button class="toggle" data-a="snd"><span>Sound effects</span><i>'+(G.opt.snd?'On':'Off')+'</i></button><button class="toggle" data-a="tod"><span>Time of day</span><i>'+tod+'</i></button><button class="toggle" data-a="rot"><span>Reset camera</span><i>Back to the starting view</i></button><button class="toggle" data-a="px"><span>Pixel size</span><i>'+({4:'Chunky',3:'Normal',2:'Fine'})[G.opt.px]+'</i></button>'+
+ openSheet('set','Settings','<button class="btn wide" data-a="style" style="margin:0 0 10px">Customize your farm</button><button class="btn ghost wide" data-a="fb" style="margin:0 0 10px">Give feedback</button><button class="toggle" data-a="mus"><span>Music</span><i>'+(G.opt.mus?'On':'Off')+'</i></button><button class="toggle" data-a="snd"><span>Sound effects</span><i>'+(G.opt.snd?'On':'Off')+'</i></button><button class="toggle" data-a="tod"><span>Time of day</span><i>'+tod+'</i></button><button class="toggle" data-a="rot"><span>Reset camera</span><i>Back to the starting view</i></button><button class="toggle" data-a="px"><span>Pixel size</span><i>'+({4:'Chunky',3:'Normal',2:'Fine'})[G.opt.px]+'</i></button>'+
  (HAS_SW?'<button class="toggle" data-a="hs"><span>Home Screen app</span><i>'+(STANDALONE?'Installed · works offline':'How to install')+'</i></button>':'')+
  '<button class="toggle" data-a="whatsnew"><span>What’s new</span><i>Version '+APP_VER+'</i></button>'+
  '<h3>Save protection</h3><div class="kv"><div><small>This device</small><b>'+(lsOK?'Saved':'Unavailable')+'</b></div><div><small>'+(IN_CLAUDE?'Cloud':'Backups')+'</small><b>'+(IN_CLAUDE?(cloud.st==='ok'?'Synced':cloud.st==='connecting'?'…':'Off'):bk.length)+'</b></div></div><p class="note">'+cs+'.</p>'+(IN_CLAUDE?'<button class="btn ghost wide" data-a="sync" '+(cloud.ref?'':'disabled')+'>Sync now</button>':'')+
@@ -935,7 +1254,7 @@ function setSheet(){const bk=getBackups(),cs={ok:'Private cloud copy saved '+(cl
  $('#exp').value='SHROOM1:'+btoa(unescape(encodeURIComponent(pack())));
  const fi=$('#fileIn');if(fi)fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;if(f.size>2e6)return fail('That file is too big to be a save');f.text().then(txt=>{txt=txt.trim();let g=null;try{g=txt.startsWith('SHROOM1:')?unpack(decodeURIComponent(escape(atob(txt.slice(8))))):unpack(txt)}catch(e){g=null}if(!g)return fail('That file is not a valid Shroomstead save');snapshot('Before file restore');replaceFarm(g);toast('Farm restored from file')})}}
 function hsSheet(){openSheet('hs','Home Screen app',STANDALONE?'<p class="note">You are playing the installed app. It works offline, keeps growing while closed (up to 3 days of catch-up), and updates itself the next time it opens with internet. Updates never touch your save.</p>':'<div class="row">'+pix('home')+'<div class="tx"><b>1. Open this page in Safari</b><small>On your iPhone, not inside another app.</small></div></div><div class="row">'+pix('up')+'<div class="tx"><b>2. Tap the Share button</b><small>The square with an arrow at the bottom of Safari.</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>3. Add to Home Screen</b><small>Then open Shroomstead from its icon.</small></div></div><p class="note">The Home Screen app keeps its own save, separate from Safari. Use Move your farm in Settings to bring progress across.</p>')}
-function replaceFarm(g){G=g;G.savedAt=Date.now();lastWall=Date.now();moveFrom=null;setupWorld();syncCrit();fillOrders();bump();saveLocal();closeSheet()}
+function replaceFarm(g){G=g;bindTo(G);applyStyle();G.savedAt=Date.now();lastWall=Date.now();moveFrom=null;setupWorld();syncCrit();fillOrders();bump();saveLocal();closeSheet()}
 
 /* ---------------- actions ---------------- */
 function fail(m){snd('x');toast(m)}
@@ -945,17 +1264,34 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
  case'change':pickerSheet(k,true);break;case'back2':replantMode=false;bedSheet(k);break;
  case'locked':{const s=SPM[id];fail(spLockText(s)||'Lab bays only');break}
  case'spinfo':spInfo(id);break;case'back':pickerSheet(k);break;
- case'build':{const c=bedCost();if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k]={k:'bed',sp:null,st:'empty',p:0,fl:0,cz:-1};bump();snd('b');pickerSheet(k);break}
+ case'build':{const c=bedCost();if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k]=newBed();bump();snd('b');pickerSheet(k);break}
  case'buildlab':{const c=bedCost()+newLabCost(k);if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k]={k:'bed',lab:1,sp:null,st:'empty',p:0,fl:0,cz:-1};bump();snd('l');toast('Lab bay built');pickerSheet(k);break}
  case'tolab':{const c=newLabCost(k);if(G.coins<c)return fail('Not enough coins');G.coins-=c;G.tiles[k].lab=1;bump();snd('l');toast('Converted to a lab bay');pickerSheet(k);break}
  case'place':if(!G.deco[id])return;G.deco[id]--;if(!G.deco[id])delete G.deco[id];G.tiles[k]={k:'deco',id};bump();snd('b');closeSheet();toast(DM[id].n+' placed');break;
  case'pickup':{const d=G.tiles[k].id;G.deco[d]=(G.deco[d]||0)+1;G.tiles[k]={k:'wild'};bump();closeSheet();break}
  case'move':moveFrom=k;ctxTile=k;closeSheet();hud();toast('Tap the plot to move it to');break;
  case'clean':{const t=G.tiles[k],c=cleanCost(t);if(G.coins<c)return fail('Not enough coins');G.coins-=c;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});bump();snd('b');pickerSheet(k);break}
- case'mist':{const t=G.tiles[k];if(t.st!=='grow')return;const now=performance.now();if(t._m&&now-t._m<20000)return fail('Already damp. Try again in a bit');t._m=now;t.p=Math.min(1,t.p+.03);if(t.cz>=0&&t.p>=t.cz)t.p=t.cz;bump();snd('s');toast('Misted');break}
+ case'mist':{const t=G.tiles[k];if(t.st!=='grow')return;questProg('mist');const now=performance.now();if(t._m&&now-t._m<20000)return fail('Already damp. Try again in a bit');t._m=now;t.p=Math.min(1,t.p+.03);if(t.cz>=0&&t.p>=t.cz)t.p=t.cz;bump();snd('s');toast('Misted');break}
  case'compost':if(confirmK!=='c'){confirmK='c';b.textContent='Tap again to compost (no refund)';b.classList.add('red');b.classList.remove('ghost');return}Object.assign(G.tiles[k],{st:'empty',sp:null,p:0,fl:0,cz:-1});bump();closeSheet();break;
  case'upg':{const u=UPM[id],c=upCost(u);if((u.req&&!R(u.req))||G.up[id]>=u.max||G.coins<c)return fail('Not enough coins');G.coins-=c;G.up[id]++;bump();syncCrit();snd('b');toast(u.n+' is now level '+G.up[id]);break}
- case'expand':{const nr=nextSizeRes[G.size],c=expandCost();if(!nr||!R(nr)||G.coins<c)return fail('Not yet');G.coins-=c;snapshot('Before island expansion');G.size++;for(let i=1;i<=G.size;i++){G.tiles[G.size+','+i]=G.tiles[G.size+','+i]||{k:'wild'};G.tiles[i+','+G.size]=G.tiles[i+','+G.size]||{k:'wild'}}setupWorld();bump();snd('l');closeSheet();toast('Island expanded to '+G.size+'×'+G.size);break}
+ case'expand':{const nr=nextSizeRes[G.size],c=expandCost();if(!nr||!R(nr)||G.coins<c)return fail('Not yet');G.coins-=c;snapshot('Before island expansion');ringRemap(G.isl[G.cur],G.size+2);G.size++;G.isl[G.cur].size=G.size;for(let i=1;i<=G.size;i++){G.tiles[G.size+','+i]=G.tiles[G.size+','+i]||{k:'wild'};G.tiles[i+','+G.size]=G.tiles[i+','+G.size]||{k:'wild'}}setupWorld();bump();snd('l');closeSheet();toast('Island expanded to '+G.size+'×'+G.size);break}
+ case'harv':{const t=G.tiles[k];if(!t||t.st!=='ready')break;const sp=SPM[t.sp],val=harvest(k);if(val){snd('h');popFx(k,val);burst(k,sp.cap)}bedSheet(k);break}
+ case'bprev':goBed(-1);break;case'bnext':goBed(1);break;
+ case'meth':methSheet(k);break;
+ case'setm':{const m=BMM[id],t=G.tiles[k],c=methCost(m);if(!m||m.L>G.lvl||t.st!=='empty'||G.coins<c)return fail('Not yet');G.coins-=c;t.m=id;bump();snd('b');toast('Switched to '+m.n);pickerSheet(k);break}
+ case'map':mapSheet();break;case'travel':travel(id);break;
+ case'style':styleSheet();break;
+ case'sty':{G.style[b.dataset.k]=id;bump();applyStyle();staticDirty=true;snd('tick');styleSheet();break}
+ case'fname':{G.style.name=$('#fname').value.trim().slice(0,24);bump();applyStyle();toast(G.style.name?'Welcome to '+G.style.name+'!':'Name cleared');break}
+ case'ringof':{const rk=ringKeyOf(id);if(rk)ringSheet(id,rk);break}
+ case'rmove':moveFrom='r:'+ringK;closeSheet();hud();toast('Tap another spot around the edge to swap');break;
+ case'rkind':kindSheet(ringK);break;
+ case'setkind':{if(!KINDS.includes(id))break;G.isl[G.cur].ring[ringK]=id;staticDirty=true;bump();snd('b');kindSheet(ringK);break}
+ case'book':({cb:cbSheet,perk:perkSheet,ach:achSheet,st:stSheet})[id]();break;
+ case'perk':{const p=PM[id],l=pk(id),c=p.c(l);if(l>=p.max||G.star<c)return fail('Not enough Star Spores');G.star-=c;G.perk[id]=l+1;bump();syncCrit();snd('l');toast(p.n+' is now level '+(l+1));perkSheet();break}
+ case'gift':giftSheet();break;
+ case'claimgift':{const D=G.daily;if(!D||D.gift)return closeSheet();const c=giftAmount();D.gift=1;G.coins+=c;G.stats.earned+=c;G.runEarned+=c;if(D.streak%7===0)G.star++;bump();snd('l');closeSheet();toast('Daily gift: $'+fmt(c)+(D.streak%7===0?' and a Star Spore!':''));break}
+ case'eatr':{const s=SPM[id];if(!s||!s.relic||!G.relic[id]||G.unl[s.relic])break;G.relic[id]--;unlockIsle(s.relic);snapshot('Before a journey');saveLocal();closeSheet();tripFx(()=>{snd('l');openSheet('isle','A new island!','<div class="big">'+pix('home')+'<div class="tx"><b>'+esc(ISLM[s.relic].n)+'</b><small>'+esc(ISLM[s.relic].d)+'</small></div></div><p class="lesson">'+esc(ISLM[s.relic].tip)+'</p><button class="btn wide" data-a="travel" data-id="'+s.relic+'">Travel there now</button><button class="btn ghost wide" data-a="close">Stay here for now</button>')},RELIC_LINES[id]);break}
  case'research':{const r=RM[id];if(!canResearch(r)||G.res.cur||G.sp<1||G.coins<r.coins)return fail('Not available yet');G.sp--;G.coins-=r.coins;const tt=rTime(r);G.res.cur={id,left:tt,tot:tt};bump();snd('b');toast('Researching '+r.n);rsSheet();break}
  case'rsb':rsBranch=id;rsSheet();break;case'rnode':rNodeSheet(id);break;case'rsback':rsSheet();break;
  case'quiz':{if(G.res.q[id]!=null)break;const o=+b.dataset.o;G.res.q[id]=o===0?1:0;bump();if(o===0){snd('l');toast('Correct! That research is now 40% faster')}else snd('x');rNodeSheet(id);break}
@@ -974,7 +1310,7 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
  case'import':{const s=$('#imp').value.trim();let g=null;try{if(s.startsWith('SHROOM1:'))g=unpack(decodeURIComponent(escape(atob(s.slice(8)))))}catch(e){g=null}if(!g)return fail('That code is not a valid Shroomstead save');snapshot('Before import');replaceFarm(g);toast('Save imported');break}
  case'reset':if(confirmK!=='x'){confirmK='x';b.textContent='Tap again to reset (a backup is kept)';return}snapshot('Before reset');{const f=fresh();f.opt.intro=1;f.opt.snd=G.opt.snd;f.opt.tod=G.opt.tod;replaceFarm(f)}toast('Fresh farm. Your old one is in Backups');break;
  case'cbsp':cbSpSheet(id);break;case'cbback':cbSheet();break;case'stats':stSheet();break;
- case'taste':{const s=SPM[id],c=tasteCost(s);if(G.cook[id]||!(G.stats.bySp[id]>0)||G.coins<c)return fail('Not yet');G.coins-=c;G.cook[id]=1;bump();snd('yum');toast('Yum! '+s.n+' now sells for 15% more');cbSpSheet(id);break}
+ case'taste':{const s=SPM[id],c=tasteCost(s);if(G.cook[id]||!(G.stats.bySp[id]>0)||G.coins<c)return fail('Not yet');G.coins-=c;G.cook[id]=1;questProg('taste');bump();snd('yum');toast('Yum! '+s.n+' now sells for '+Math.round(15+5*pk('chef'))+'% more');cbSpSheet(id);break}
  case'eat':if(!G.myst)return;G.myst--;bump();saveLocal();closeSheet();tripFx(()=>ascendSheet());break;
  case'ascend':if(confirmK!=='asc'){confirmK='asc';b.textContent='Tap again to ascend';return}doAscend();break;
  case'mus':G.opt.mus^=1;bump();musicGain();setSheet();break;
@@ -990,16 +1326,21 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
  case'close':closeSheet();break}
  hud()});
 $('#sClose').onclick=closeSheet;scrim.onclick=()=>{if(performance.now()-sheetOpenedAt>450)closeSheet()};
-$('#hCoins').onclick=coinSheet;$('#hLvl').onclick=lvlSheet;$('#hSet').onclick=setSheet;
+$('#hCoins').onclick=coinSheet;$('#hMap').onclick=()=>{snd('tick');mapSheet()};$('#hLvl').onclick=lvlSheet;$('#hSet').onclick=setSheet;
 $('#chip').onclick=()=>{if(moveFrom){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}if(G.stats.harv)mkSheet()};
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.tab;if(t==='farm')return closeSheet();snd('tick');({up:upSheet,rs:rsSheet,mk:mkSheet,cb:cbSheet})[t]()});
 
 
 /* ---------------- loop ---------------- */
-let last=performance.now(),acc=0,uiAcc=0,saveAcc=0,bakAcc=0,cloudAcc=0;
+let last=performance.now(),acc=0,uiAcc=0,saveAcc=0,bakAcc=0,cloudAcc=0,v5Acc=0;
+function v5Tick(dt){goldTick(dt);v5Acc+=dt;if(v5Acc<2)return;bgHelp(v5Acc);v5Acc=0;
+ for(const a of ACH)if(!G.ach[a[0]]&&a[3]()){G.ach[a[0]]=1;G.star+=a[4];bump();snd('l');toast('Feat unlocked: '+a[1]+' · +'+a[4]+' Star Spore'+(a[4]>1?'s':''))}
+ if(new Date().getHours()===0&&!G.eggs.mid)egg('mid','Midnight snack! The shroomlings are having a picnic');
+ checkDaily();if(giftPending&&!curSheet&&G.opt.intro){giftPending=false;if(G.daily&&!G.daily.gift)giftSheet()}}
 function loop(now){requestAnimationFrame(loop);let dt=(now-last)/1000;last=now;if(document.hidden)return;
  if(dt>3){catchUp(false);dt=0}else{grow(dt);updCrit(dt);G.stats.play+=dt;lastWall=Date.now()}
- for(const[a,b]of EVQ.splice(0)){if(a==='lvl'){const u=SP.filter(s=>s.l===b);snd('l');toast('Level '+b+'! +1 skill point'+(u.length?' · Unlocked '+u.map(s=>s.n).join(' and '):''));snapshot('Reached level '+b)}else if(a==='contam'){snd('x');toast(R('a2')&&G.up.help?'A bed got moldy. A helper is on the way':'A bed got contaminated. Tap it to clean')}else if(a==='order'){snd('l');toast(b[0]+' paid $'+fmt(b[1])+' for the order')}else if(a==='res'){snd('l');toast('Research done: '+RM[b].n)}else if(a==='rep'){toast('Reputation '+b+'! +1 skill point')}else if(a==='myst'){snd('trip');toast('Something strange is in your pantry. Check the Cookbook…')}}
+ for(const[a,b]of EVQ.splice(0)){if(a==='lvl'){const u=SP.filter(s=>s.l===b);snd('l');toast('Level '+b+'! +1 skill point'+(u.length?' · Unlocked '+u.map(s=>s.n).join(' and '):''));snapshot('Reached level '+b)}else if(a==='contam'){snd('x');toast(R('a2')&&G.up.help?'A bed got moldy. A helper is on the way':'A bed got contaminated. Tap it to clean')}else if(a==='order'){snd('l');toast(b[0]+' paid $'+fmt(b[1])+' for the order')}else if(a==='res'){snd('l');toast('Research done: '+RM[b].n)}else if(a==='rep'){toast('Reputation '+b+'! +1 skill point')}else if(a==='myst'){snd('trip');toast('Something strange is in your pantry. Check the Cookbook…')}else if(a==='relic'){snd('trip');toast('You harvested a '+SPM[b].n+'! Eat it from the Cookbook')}else if(a==='quest'){snd('l');toast('Task done: '+b[0]+' · +$'+fmt(b[1]))}else if(a==='allq'){snd('l');toast('All of today’s tasks done! +1 Star Spore')}}
+ v5Tick(dt);
  uiAcc+=dt;if(uiAcc>.25){uiAcc=0;hud();if(sheetTick)sheetTick()}
  saveAcc+=dt;if(saveAcc>4){saveAcc=0;saveLocal()}
  bakAcc+=dt;if(bakAcc>180){bakAcc=0;snapshot('Auto backup')}
@@ -1007,17 +1348,17 @@ function loop(now){requestAnimationFrame(loop);let dt=(now-last)/1000;last=now;i
  musicTick();
  render(Math.min(dt,.1))}
 function flush(){saveLocal();cloudSave()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(AC&&AC.state==='running')AC.suspend()}else{last=performance.now();catchUp(true);hud();if(AC&&G.opt.mus)AC.resume().catch(()=>{})}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(AC&&AC.state==='running')AC.suspend()}else{last=performance.now();catchUp(true);checkDaily();hud();if(AC&&G.opt.mus)AC.resume().catch(()=>{})}});
 addEventListener('pagehide',flush);
 addEventListener('resize',resize);
 
 /* ---------------- boot ---------------- */
 const loaded=loadLocal();
-if(loaded){G=loaded.g;lastWall=G.savedAt;if(G.seenVer!==APP_VER)snapshot('Before update to '+APP_VER,loaded.raw)}
-PXD=G.opt.px||3;fillOrders();setupWorld();
+if(loaded){G=loaded.g;bindTo(G);lastWall=G.savedAt;if(G.seenVer!==APP_VER)snapshot('Before update to '+APP_VER,loaded.raw)}
+PXD=G.opt.px||3;applyStyle();checkDaily();fillOrders();setupWorld();
 makeThumbs();syncCrit();init3d();hud();
 if(loaded)catchUp(G.seenVer===APP_VER);
-if(!G.opt.intro)introSheet();else if(G.seenVer!==APP_VER)setTimeout(newsSheet,350);
+if(!G.opt.intro){introSheet();giftPending=false}else if(G.seenVer!==APP_VER){setTimeout(newsSheet,350);giftPending=true}
 if(!getBackups().length)snapshot('First save');
 saveLocal();
 requestAnimationFrame(loop);
