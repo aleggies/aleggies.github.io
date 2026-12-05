@@ -1,5 +1,5 @@
 // Shroomstead offline cache. Network first (so updates arrive), cache fallback (so it works offline).
-const CACHE = 'shroomstead-5.1';
+const CACHE = 'shroomstead-5.2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './three.min.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
