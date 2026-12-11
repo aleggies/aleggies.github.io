@@ -66,6 +66,65 @@
     return Promise.all(ws).then(function () { return out; });
   }
 
+
+  // ---------- per-class letter scale: syllabus first, then the Brightspace grade scheme ----------
+  var SYL = /syllabus|course (outline|information|info|overview)|course policies/i;
+  function getFile(path) {
+    return fetch(base + path, { credentials: 'include' }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var ct = r.headers.get('content-type') || '';
+      return r.arrayBuffer().then(function (buf) { if (buf.byteLength > 15e6) throw new Error('file too big'); return { buf: buf, ct: ct }; });
+    });
+  }
+  function tryText(text, title, url, c) {
+    var sc = BS.parseGradeScale(text);
+    if (sc) { c.scale = sc; c.scaleSource = 'syllabus'; c.syllabus = { title: title, url: url }; return true; }
+    if (!c.syllabus) c.syllabus = { title: title, url: url, noScale: true };
+    return false;
+  }
+  function findScale(c) {
+    var ou = c.id, cands = [];
+    function walk(mods, inSyl) {
+      (mods || []).forEach(function (m) {
+        var s = inSyl || SYL.test(m.Title || '');
+        (m.Topics || []).forEach(function (t) { if ((s || SYL.test(t.Title || '')) && t.TopicId != null) cands.push({ id: t.TopicId, title: BS.clean(t.Title), score: SYL.test(t.Title || '') ? 2 : 1 }); });
+        walk(m.Modules, s);
+      });
+    }
+    return soft('/d2l/api/le/' + LE + '/' + ou + '/content/toc', 'contents ' + c.code).then(function (toc) {
+      walk(toc && toc.Modules, false);
+      cands.sort(function (a, b) { return b.score - a.score; });
+      cands = cands.slice(0, 4);
+      var p = Promise.resolve(false);
+      cands.forEach(function (t) {
+        p = p.then(function (found) {
+          if (found) return true;
+          return getFile('/d2l/api/le/' + LE + '/' + ou + '/content/topics/' + t.id + '/file').then(function (f) { return BS.fileToText(f.buf, f.ct, t.title); })
+            .then(function (text) { return tryText(text, t.title, base + '/d2l/le/content/' + ou + '/viewContent/' + t.id + '/View', c); })
+            .catch(function (e) { if (!c.syllabus) c.syllabus = { title: t.title, url: base + '/d2l/le/content/' + ou + '/viewContent/' + t.id + '/View', noScale: true, error: e.message }; return false; });
+        });
+      });
+      return p;
+    }).then(function (found) {
+      if (found) return true;
+      return soft('/d2l/api/le/' + LE + '/' + ou + '/overview', 'overview ' + c.code).then(function (ov) {
+        if (!ov) return false;
+        if (ov.Description && tryText(BS.htmlToText(ov.Description.Html || ov.Description.Text || ''), 'Course overview', base + '/d2l/le/content/' + ou + '/overview', c)) return true;
+        if (!ov.HasAttachment) return false;
+        return getFile('/d2l/api/le/' + LE + '/' + ou + '/overview/attachment').then(function (f) { return BS.fileToText(f.buf, f.ct, ''); })
+          .then(function (text) { return tryText(text, 'Course overview attachment', base + '/d2l/le/content/' + ou + '/overview', c); }).catch(function () { return false; });
+      });
+    }).then(function (found) {
+      if (found) return true;
+      return soft('/d2l/api/le/' + LE + '/' + ou + '/grades/schemes/', 'grade scheme ' + c.code).then(function (list) {
+        var schemes = (list || []).map(function (s) { return { name: s.Name || '', scale: BS.scaleFromScheme(s.Ranges) }; }).filter(function (s) { return s.scale; });
+        var pick = schemes.filter(function (s) { return !/default|percent/i.test(s.name); })[0] || schemes[0];
+        if (pick) { c.scale = pick.scale; c.scaleSource = 'scheme'; c.scaleName = pick.name; }
+        return !!pick;
+      });
+    });
+  }
+
   var now = Date.now(), DAY = 86400000;
   var LE = '1.74', LP = '1.43', snap = { v: 1, app: 'brightside', host: base, fetchedAt: new Date().toISOString(), courses: [], items: [], news: [], user: null };
 
@@ -113,6 +172,8 @@
           if (d && Date.parse(d) < now - 45 * DAY) return;
           snap.news.push({ key: 'news:' + ou + ':' + n.Id, courseId: ou, course: c.name, title: BS.clean(n.Title), date: d, body: BS.clean((n.Body && (n.Body.Text || String(n.Body.Html || '').replace(/<[^>]*>/g, ' '))) || '').slice(0, 1200), url: base + '/d2l/lms/news/main.d2l?ou=' + ou });
         });
+        return findScale(c).catch(function (e) { errors.push('syllabus ' + c.code + ': ' + e.message); });
+      }).then(function () {
         done++; setStatus('Read ' + done + ' of ' + courses.length + ' courses…', 15 + 55 * done / courses.length);
       });
     });

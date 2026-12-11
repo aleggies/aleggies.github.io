@@ -72,11 +72,85 @@
     for (var i = 0; i < scale.length; i++) if (pct >= scale[i][1] - 1e-9) return { letter: scale[i][0], points: scale[i][2] };
     var last = scale[scale.length - 1]; return { letter: last[0], points: last[2] };
   };
+  BS.POINTS = { 'A+': 4.0, A: 4.0, 'A-': 3.67, 'B+': 3.33, B: 3.0, 'B-': 2.67, 'C+': 2.33, C: 2.0, 'C-': 1.67, 'D+': 1.33, D: 1.0, 'D-': 0.67, F: 0, E: 0 };
   BS.pointsForLetter = function (letter, scale) {
     scale = scale || BS.DEFAULT_SCALE; letter = clean(letter).toUpperCase();
     for (var i = 0; i < scale.length; i++) if (scale[i][0] === letter) return scale[i][2];
-    return null;
+    return letter in BS.POINTS ? BS.POINTS[letter] : null;
   };
+
+  // ---------- letter scales from a syllabus or a Brightspace grade scheme ----------
+  var LETTER_ORDER = ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'C-', 'D+', 'D', 'D-', 'F'];
+  function finishScale(map) {
+    // map: letter -> min %. Returns DEFAULT_SCALE-shaped array or null if it doesn't look like a real scale.
+    var letters = LETTER_ORDER.filter(function (l) { return map[l] != null; });
+    if (map.E != null && map.F == null) { map.F = map.E; letters.push('F'); }
+    var nonF = letters.filter(function (l) { return l !== 'F'; });
+    if (nonF.length < 3 || map.A == null && map['A-'] == null && map['A+'] == null) return null;
+    var prev = Infinity;
+    for (var i = 0; i < nonF.length; i++) { var v = map[nonF[i]]; if (!(v < prev) || v < 30 || v > 100) return null; prev = v; }
+    var out = nonF.map(function (l) { return [l, round(map[l], 2), BS.POINTS[l]]; });
+    out.push(['F', 0, 0]);
+    return out;
+  }
+  BS.scaleFromScheme = function (ranges) {
+    if (!ranges || !ranges.length) return null;
+    var map = {}, ok = 0;
+    ranges.forEach(function (r) {
+      var sym = clean(r.Symbol).toUpperCase().replace(/\s+/g, '');
+      if (/^[A-F][+-]?$/.test(sym) && num(r.PercentStart) != null) { map[sym] = num(r.PercentStart); ok++; }
+    });
+    return ok >= 3 ? finishScale(map) : null;
+  };
+  BS.parseGradeScale = function (text) {
+    if (!text) return null;
+    var t = String(text).replace(/[‒-―−]/g, '-').replace(/≥/g, '>=').replace(/ /g, ' ').replace(/[ \t]+/g, ' ');
+    // look near a "grading scale" heading first, then the whole document
+    var windows = [], re = /(grading scale|grade scale|letter grade|grading system|grade distribution|final grades? (will be|are) (assigned|determined)|grading policy|grading)/gi, m;
+    while ((m = re.exec(t)) && windows.length < 8) windows.push(t.slice(Math.max(0, m.index - 200), m.index + 1800));
+    windows.push(t);
+    var L = '(A\\+|A-|A|B\\+|B-|B|C\\+|C-|C|D\\+|D-|D|F|E)';
+    var N = '(\\d{1,4}(?:\\.\\d+)?)';
+    var SEP = '\\s*%?\\s*(?:-|to|through|–)\\s*';
+    var pats = [
+      new RegExp('(?:^|[^A-Za-z])' + L + '(?![A-Za-z+])\\s*[:=|)]?\\s*\\(?' + N + SEP + N, 'g'),               // A 93-100
+      new RegExp(N + SEP + N + '\\s*%?\\s*[:=|]?\\s*(?:=\\s*)?' + L + '(?![A-Za-z+-])', 'g'),                   // 93-100 A
+      new RegExp('(?:^|[^A-Za-z])' + L + '(?![A-Za-z+])\\s*[:=|]?\\s*(?:>=|>|above|at least)?\\s*' + N + '\\s*%?\\s*(?:\\+|and above|and up|or (?:above|higher|more|better))', 'gi'), // A 93% and above
+      new RegExp('(?:>=|at least)\\s*' + N + '\\s*%?\\s*[:=]?\\s*' + L + '(?![A-Za-z+-])', 'g'),                // >=93 A
+      new RegExp('(?:^|[^A-Za-z])' + L + '(?![A-Za-z+])\\s*[:=]?\\s*(?:>=|>)\\s*' + N, 'g')                       // A >= 94
+    ];
+    var best = null;
+    // letter-first (A 93-100) and number-first (93-100 A) layouts are read separately, because in tables each
+    // can swallow its neighbour's numbers; the more complete valid reading wins.
+    var groups = [[0, 2, 4], [1, 3]];
+    windows.forEach(function (w) {
+      groups.forEach(function (g) {
+        var map = {}, maxTop = 0;
+        function put(letter, lo, hi) {
+          letter = letter.toUpperCase(); lo = +lo; hi = hi != null ? +hi : null;
+          if (hi != null && hi < lo) { var x = lo; lo = hi; hi = x; }
+          if (hi != null && hi > maxTop) maxTop = hi;
+          if (letter === 'F' || letter === 'E') return;
+          if (map[letter] == null) map[letter] = lo;
+        }
+        g.forEach(function (i) {
+          var p = pats[i]; p.lastIndex = 0; var mm;
+          while ((mm = p.exec(w))) {
+            if (i === 0) put(mm[1], mm[2], mm[3]); else if (i === 1) put(mm[3], mm[1], mm[2]); else if (i === 2 || i === 4) put(mm[1], mm[2]); else put(mm[2], mm[1]);
+          }
+        });
+        var vals = Object.keys(map).map(function (k) { return map[k]; });
+        if (vals.length && Math.max.apply(null, vals) > 100) { // points-based (A 450-500 points)
+          var top = maxTop > 100 ? maxTop : Math.max.apply(null, vals);
+          Object.keys(map).forEach(function (k) { map[k] = map[k] / top * 100; });
+        }
+        var sc = finishScale(map);
+        if (sc && (!best || sc.length > best.length || (sc.length === best.length && sc[0][1] > best[0][1]))) best = sc;
+      });
+    });
+    return best;
+  };
+  BS.scaleLabel = function (scale) { return (scale || BS.DEFAULT_SCALE).filter(function (s) { return s[0] !== 'F'; }).map(function (s) { return s[0] + ' ' + s[1]; }).join(' · '); };
   function parsePct(s) { var m = String(s || '').match(/(-?\d+(?:\.\d+)?)\s*%/); return m ? +m[1] : null; }
   function parseFrac(s) { var m = String(s || '').match(/(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/); return m && +m[2] > 0 ? (+m[1] / +m[2]) * 100 : null; }
   BS.parsePct = parsePct;
@@ -115,8 +189,8 @@
     (courses || []).forEach(function (c) {
       if (c.include === false) return;
       var credits = num(c.credits); if (!(credits > 0)) return;
-      var pts = c.letter ? BS.pointsForLetter(c.letter, scale) : null;
-      if (pts == null && c.pct != null) { var l = BS.letterFor(c.pct, scale); pts = l && l.points; }
+      var sc = c.scale || scale, pts = c.letter ? BS.pointsForLetter(c.letter, sc) : null;
+      if (pts == null && c.pct != null) { var l = BS.letterFor(c.pct, sc); pts = l && l.points; }
       if (pts == null) return;
       qp += pts * credits; cr += credits; used.push(c);
     });
@@ -485,7 +559,36 @@
     return out;
   };
 
-  BS.VERSION = '1.0.0';
+  // Grades that are new or changed between two snapshots
+  BS.gradeDiff = function (oldSnap, newSnap) {
+    if (!oldSnap || !newSnap) return [];
+    var before = {}, out = [];
+    (oldSnap.courses || []).forEach(function (c) { (c.grades || []).forEach(function (g) { before[c.id + '|' + g.id] = g; }); });
+    (newSnap.courses || []).forEach(function (c) {
+      (c.grades || []).forEach(function (g) {
+        if (g.type === 10 || g.type === 8 || g.type === 9) return;
+        var has = g.num != null || (g.display && g.pct != null);
+        if (!has) return;
+        var o = before[c.id + '|' + g.id];
+        var oldHas = o && (o.num != null || (o.display && o.pct != null));
+        if (!oldHas || o.num !== g.num || o.display !== g.display) out.push({ courseId: c.id, course: c.name, id: g.id, name: g.name, pct: g.pct, num: g.num, den: g.den, display: g.display, changed: !!oldHas, old: oldHas ? o.pct : null });
+      });
+    });
+    return out;
+  };
+  // Busiest days: [{day:'YYYY-MM-DD', ms, count, exams}] for the next n days (local time)
+  BS.workload = function (items, now, days) {
+    var out = [], d0 = new Date(now); d0.setHours(0, 0, 0, 0);
+    for (var i = 0; i < days; i++) { var d = new Date(d0); d.setDate(d0.getDate() + i); out.push({ ms: d.getTime(), count: 0, exams: 0 }); }
+    (items || []).forEach(function (it) {
+      if (it.done) return; var t = BS.itemTime(it); if (t == null) return;
+      var dd = new Date(t); dd.setHours(0, 0, 0, 0);
+      for (var j = 0; j < out.length; j++) if (out[j].ms === dd.getTime()) { out[j].count++; if (it.kind === 'exam') out[j].exams++; break; }
+    });
+    return out;
+  };
+
+  BS.VERSION = '1.1.0';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

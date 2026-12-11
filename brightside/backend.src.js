@@ -22,6 +22,7 @@ var SETTINGS = {
   OTHER_REMINDERS_MIN: [1440, 180],
   STUDY_REMINDER_MIN: 15,
   EMAIL_NEW_ITEMS: true,                    // email me when new Brightspace items appear
+  EMAIL_NEW_GRADES: true,                   // email me when a new grade is posted (checked each time you sync)
   EMAIL_MORNING_DIGEST: false,              // email a short "today/tomorrow" list every morning
   DIGEST_HOUR: 7,
   MAX_CREATES_PER_RUN: 60                   // Google limits how fast events can be created
@@ -79,11 +80,14 @@ function doPost(e) {
   if (!lock.tryLock(20000)) return out_({ ok: false, error: 'busy, try again' });
   try {
     if (body.a === 'snapshot' && body.data && body.data.app === 'brightside') {
+      var prevSnap = getBig_('snap');
       putBig_('snap', body.data);
+      try { notifyGrades_(BS.gradeDiff(prevSnap, body.data)); } catch (e) { Logger.log('grade email: ' + e); }
       setJson_('snapMeta', { fetchedAt: body.data.fetchedAt, courses: (body.data.courses || []).length, items: (body.data.items || []).length });
       var cal = syncAll(true);
       return out_({ ok: true, calendar: cal });
     }
+    if (body.a === 'custom' && Array.isArray(body.items)) { putBig_('custom', body.items.slice(0, 300)); var c2 = syncAll(true); return out_({ ok: true, calendar: c2 }); }
     if (body.a === 'done' && body.k) { var dm = getJson_('done', {}); if (body.v === 0) delete dm[body.k]; else dm[body.k] = Date.now(); setJson_('done', dm); return out_({ ok: true }); }
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
@@ -159,7 +163,7 @@ function fetchIcs_() {
 
 function allItems_(icsRes) {
   var snap = getBig_('snap'), ics = icsRes || getBig_('ics');
-  var items = BS.mergeItems([(snap && snap.items) || [], (ics && ics.items) || []]);
+  var items = BS.mergeItems([getBig_('custom') || [], (snap && snap.items) || [], (ics && ics.items) || []]);
   var done = getJson_('done', {});
   items.forEach(function (i) { if (done[i.key]) i.done = true; });
   return items;
@@ -242,6 +246,15 @@ function notifyNew_(items) {
   var exams = fresh.filter(function (i) { return i.kind === 'exam'; }).length;
   var subject = '☀️ Brightside: ' + fresh.length + ' new item' + (fresh.length > 1 ? 's' : '') + (exams ? ' (' + exams + ' exam' + (exams > 1 ? 's' : '') + '!)' : '');
   mail_(subject, fresh, 'New on Brightspace');
+}
+function notifyGrades_(list) {
+  if (!SETTINGS.EMAIL_NEW_GRADES || !list.length) return;
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  var rows = list.slice(0, 30).map(function (g) {
+    var score = g.num != null && g.den ? (Math.round(g.num * 100) / 100) + ' / ' + (Math.round(g.den * 100) / 100) : (g.display || '');
+    return '<tr><td style="padding:6px 8px"><b>' + esc(g.name) + '</b><br><span style="color:#666">' + esc(g.course) + '</span></td><td style="padding:6px 8px;white-space:nowrap">' + esc(score) + (g.pct != null ? ' (' + Math.round(g.pct * 10) / 10 + '%)' : '') + (g.changed ? ' <i>updated</i>' : '') + '</td></tr>';
+  }).join('');
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '📊 Brightside: ' + list.length + ' new grade' + (list.length > 1 ? 's' : '') + ' posted', htmlBody: '<h3>New grades</h3><table style="font:14px sans-serif;border-collapse:collapse">' + rows + '</table><p style="color:#888;font-size:12px">From your Brightside backend.</p>' });
 }
 function maybeDigest_(items) {
   if (!SETTINGS.EMAIL_MORNING_DIGEST) return;

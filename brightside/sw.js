@@ -1,6 +1,6 @@
 // Brightside offline cache. Network first so updates arrive, cache fallback so it opens offline.
-const CACHE = 'brightside-1.0.0';
-const FILES = ['./', './index.html', './app.js', './core.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
+const CACHE = 'brightside-1.1.0';
+const FILES = ['./', './index.html', './app.js', './core.js', './extract.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
