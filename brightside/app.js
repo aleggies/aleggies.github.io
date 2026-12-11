@@ -2,8 +2,13 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.3.0';
+  var APP_VERSION = '1.4.0';
   var CHANGELOG = [
+    ['1.4.0', ['Exam prep page for every exam: countdown, a checklist you can edit, and your study blocks',
+      '“Remind me” on any item: in 1 hour, 3 hours, tonight, tomorrow morning or the day before',
+      'Notification inbox (🔔 on Home) with everything Brightside alerted you about',
+      'Changes you make offline are kept and sent to Google when you\'re back online',
+      'Tells you when your Google backend code has an update']],
     ['1.3.0', ['Notifications & emails: pick exactly which alerts you get — per type (exam, quiz, assignment…), per class, and how far ahead — for phone alerts, Google Calendar reminders and email',
       'New: announcement alerts and emails, quiet hours, test notification and test email buttons',
       'Much easier Google setup: the copied code already has your password, no “Run setup” step, paste one link and you\'re done',
@@ -33,6 +38,7 @@
       'Exam and due-date alerts, .ics export, backups']]
   ];
   var KEY = 'brightside.v1', MIN = 60000, HOUR = 3600000, DAY = 86400000;
+  var BACKEND_EXPECTED = 3;
   var APP_URL = location.origin + location.pathname.replace(/[^/]*$/, '');
 
   // ---------- state ----------
@@ -54,7 +60,7 @@
         notify: false, homeDays: 7, scales: {}, kindOverride: {},
         prefs: defaultPrefs()
       },
-      studyDone: {},
+      studyDone: {}, snooze: {}, outbox: [], prep: {}, notifLog: [], notifSeen: 0,
       custom: [], gradeNews: [], gradeHistory: {}, notes: {}, dismissed: {},
       snapshot: null, ics: null, busy: [], studyEvents: [], remoteDone: {}, done: {}, added: {}, sentAlerts: {},
       lastFetch: 0, lastFetchError: '', lastVersionSeen: '', backendInfo: null
@@ -108,7 +114,7 @@
   function rel(ms) {
     var d = ms - Date.now(), a = Math.abs(d), past = d < 0, s;
     if (a < MIN) return past ? 'just now' : 'now';
-    if (a < HOUR) s = Math.max(1, Math.round(a / MIN)) + ' min';
+    if (Math.round(a / MIN) < 60) s = Math.max(1, Math.round(a / MIN)) + ' min';
     else if (a < DAY) s = Math.round(a / HOUR) + ' hr';
     else s = Math.round(a / DAY) + ' day' + (Math.round(a / DAY) === 1 ? '' : 's');
     return past ? s + ' ago' : 'in ' + s;
@@ -251,7 +257,8 @@
       if (j.snapshot && (!S.snapshot || j.snapshot.fetchedAt !== S.snapshot.fetchedAt)) acceptSnapshot(j.snapshot);
       if (j.ics) S.ics = j.ics;
       S.busy = j.busy || []; S.studyEvents = j.study || []; S.remoteDone = j.done || {};
-      S.lastFetch = Date.now(); S.lastFetchError = ''; S.backendInfo = Object.assign(S.backendInfo || {}, { tz: j.tz, lastSync: j.lastSync, version: j.version });
+      S.lastFetch = Date.now(); S.lastFetchError = ''; S.backendInfo = Object.assign(S.backendInfo || {}, { tz: j.tz, lastSync: j.lastSync, version: j.version, backend: j.backend || 1 });
+      flushOutbox();
       save(); if (manual) toast('Up to date ✓');
       checkAlerts(); updateBadge();
     }).catch(function (e) {
@@ -259,11 +266,31 @@
       if (manual) toast('⚠️ ' + S.lastFetchError, 3500);
     }).finally(function () { fetching = false; render(); });
   }
-  function pushCustom() {
-    if (!backendReady()) return;
-    fetch(S.settings.backendUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: S.settings.token, a: 'custom', items: S.custom }) }).catch(function () {});
+  // Changes for Google go through a small outbox so nothing is lost when you're offline.
+  function post(kind, body) {
+    if (!backendReady()) return Promise.resolve(null);
+    body.t = S.settings.token; body.a = kind;
+    return fetch(S.settings.backendUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return { ok: true }; }); })
+      .then(function (j) { if (j && j.ok === false && j.error === 'bad token') throw new Error('Wrong token'); return j; });
   }
-  function setDoneRemote(key, v) { if (backendReady()) api({ a: 'done', k: key, v: v ? 1 : 0 }).catch(function () {}); }
+  function queue(kind, body, replaceKey) {
+    S.outbox = (S.outbox || []).filter(function (x) { return !(replaceKey && x.rk === replaceKey); });
+    S.outbox.push({ kind: kind, body: body, rk: replaceKey || null, at: Date.now() });
+    if (S.outbox.length > 200) S.outbox.splice(0, S.outbox.length - 200);
+    save(); flushOutbox();
+  }
+  var flushing = false;
+  function flushOutbox() {
+    if (flushing || !backendReady() || !(S.outbox || []).length || (typeof navigator.onLine === 'boolean' && !navigator.onLine)) return;
+    flushing = true;
+    var job = S.outbox[0];
+    post(job.kind, JSON.parse(JSON.stringify(job.body))).then(function () {
+      S.outbox.shift(); save(); flushing = false; if (S.outbox.length) setTimeout(flushOutbox, 300); else render();
+    }).catch(function () { flushing = false; setTimeout(flushOutbox, 60000); });
+  }
+  function pushCustom() { queue('custom', { items: S.custom }, 'custom'); }
+  function setDoneRemote(key, v) { if (backendReady()) queue('done', { k: key, v: v ? 1 : 0 }, 'done:' + key); }
 
   // ---------- import from clipboard ----------
   function decodeSync(text) {
@@ -287,7 +314,13 @@
 
   // ---------- notifications ----------
   function checkAlerts() {
-    var P = S.settings.prefs, leads = { muted: P.muted }; KIND_KEYS.forEach(function (k) { leads[k] = P.app[k]; });
+    var P = S.settings.prefs, leads = { muted: P.muted }, nowS = Date.now(); KIND_KEYS.forEach(function (k) { leads[k] = P.app[k]; });
+    // snoozed reminders that are due now
+    Object.keys(S.snooze || {}).forEach(function (k) {
+      if (S.snooze[k] > nowS || inQuiet()) return;
+      delete S.snooze[k]; var it = findItem(k); save();
+      if (it && !it.done) notify('⏰ Reminder: ' + it.title, (it.course ? BS.shortCourse(it.course) + ' · ' : '') + 'due ' + rel(BS.itemTime(it)), 'snooze-' + k, true);
+    });
     var alerts = BS.dueAlerts(allItems(), Date.now(), S.sentAlerts, leads);
     if (!alerts.length) return;
     alerts.forEach(function (a) { S.sentAlerts[a.id] = Date.now(); });
@@ -348,8 +381,9 @@
     var hr = new Date().getHours(), greet = hr < 5 ? 'Up late' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
     var name = S.snapshot && S.snapshot.user && S.snapshot.user.first;
     var out = '<div class="top"><div><div class="sub">' + h(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })) + '</div><h1>' + h(greet + (name ? ', ' + name : '')) + '</h1></div>' +
-      '<button class="iconbtn tap" data-act="refresh" aria-label="Refresh">⟳</button></div>';
-    out += '<div style="margin:-4px 0 14px">' + syncChip(fetching) + '</div>';
+      '<div style="display:flex;gap:8px"><button class="iconbtn tap" data-act="inbox" aria-label="Notifications" style="position:relative">🔔' + (unread() ? '<span style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px">' + Math.min(99, unread()) + '</span>' : '') + '</button><button class="iconbtn tap" data-act="refresh" aria-label="Refresh">⟳</button></div></div>';
+    out += '<div style="margin:-4px 0 14px">' + syncChip(fetching) + ((S.outbox || []).length ? ' <span class="syncchip">⏳ ' + S.outbox.length + ' change' + (S.outbox.length > 1 ? 's' : '') + ' waiting for Google</span>' : '') + '</div>';
+    if (backendReady() && S.backendInfo && S.backendInfo.backend && S.backendInfo.backend < BACKEND_EXPECTED) out += '<a href="#" class="banner tap" style="color:inherit" data-act="backend"><span>⬆️</span><div><b>Update your Google backend</b> to get the newest features (notification choices, announcement emails…). Takes 1 minute — tap.</div></a>';
     if (S.demo) out += '<div class="banner info"><span>🧪</span><div style="flex:1">You\'re looking at <b>sample data</b>. <a href="#" data-act="setup">Set up</a> to see your real classes.</div><button class="small b" style="color:var(--accent)" data-act="demo">Turn off</button></div>';
     if (typeof navigator.onLine === 'boolean' && !navigator.onLine) out += '<div class="banner info"><span>📴</span><div>You\'re offline — showing what was saved.</div></div>';
     else if (S.lastFetchError && backendReady()) out += '<div class="banner"><span>⚠️</span><div>Google backend: ' + h(S.lastFetchError) + '. Showing saved data.</div></div>';
@@ -362,7 +396,7 @@
       out += '<div class="card hero tap' + (days > 7 ? ' calm' : '') + '" data-item="' + h(e.key) + '"><div class="lbl">Next exam' + (exams.length > 1 ? ' · ' + exams.length + ' coming up' : '') + '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div style="min-width:0"><div class="big">' + h(e.title) + '</div><div style="opacity:.9">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(fmtFull(t)) + '</div></div>' +
         '<div style="text-align:right;flex:none"><div class="cd">' + (days >= 1 ? days : hrs) + '</div><div style="opacity:.9;font-size:13px">' + (days >= 1 ? (days === 1 ? 'day' : 'days') : (hrs === 1 ? 'hour' : 'hours')) + '</div></div></div>' +
-        '<div class="btns"><button data-act="gostudy">📚 Study plan</button>' + (exams[1] ? '<button data-act="goexams">All exams</button>' : '') + '</div></div>';
+        '<div class="btns"><button data-act="gostudy">📚 Study plan</button><button data-prep="' + h(e.key) + '">✅ Prep' + (S.prep[e.key] ? ' ' + S.prep[e.key].items.filter(function (x) { return x.d; }).length + '/' + S.prep[e.key].items.length : '') + '</button>' + (exams[1] ? '<button data-act="goexams">All exams</button>' : '') + '</div></div>';
     }
     out += todayCard(items);
     var g = gpaInfo();
@@ -590,11 +624,15 @@
       (it.graded ? '<div class="small" style="color:var(--green);margin-top:6px">✓ Graded</div>' : '') + '</div>' +
       (it.desc ? '<div class="card pad news small">' + h(it.desc) + '</div>' : '') +
       '<div class="card"><div class="field"><label>My notes</label><textarea id="itNote" style="font:15px -apple-system,system-ui,sans-serif;min-height:70px" placeholder="Chapters to review, what to bring…">' + h(S.notes[it.key] || '') + '</textarea></div></div>' +
+      (t && t > Date.now() && !it.done ? '<div class="dayhdr">Remind me</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + snoozeOpts(t).map(function (o) { return '<button class="pill tap' + (S.snooze[it.key] && Math.abs(S.snooze[it.key] - o[0]) < 3 * MIN ? ' blue' : '') + '" style="padding:8px 12px;font-size:14px" data-snooze="' + o[0] + '">' + o[1] + '</button>'; }).join('') + (S.snooze[it.key] ? '<span class="small muted" style="align-self:center">⏰ ' + h(fmtFull(S.snooze[it.key])) + '</span>' : '') + '</div>' : '') +
+      (it.kind === 'exam' && t && t > Date.now() ? '<button class="btn green" data-x="prep">🎓 Exam prep</button>' : '') +
       '<button class="btn" data-x="done">' + (it.done ? 'Mark as not done' : '✓ Mark as done') + '</button>' +
       (it.url ? '<a class="btn sec" href="' + h(safeUrl(it.url)) + '" target="_blank" rel="noopener">Open in Brightspace</a>' : '') +
       (t ? '<a class="btn sec" target="_blank" rel="noopener" href="' + h(BS.googleTemplateUrl(k.icon + ' ' + it.title + (it.course ? ' (' + BS.shortCourse(it.course) + ')' : ''), t - 30 * MIN, t, (it.course || '') + '\n' + (it.url || ''))) + '">Add to Google Calendar</a>' : '') +
       (it.custom ? '<button class="btn sec" data-x="edit">Edit</button><button class="btn danger" data-x="del">Delete</button>' : '<button class="btn sec" data-x="kind">' + (it.kind === 'exam' ? 'Not an exam' : 'This is an exam') + '</button>');
     openSheet(html, function (sh) {
+      $$('[data-snooze]', sh).forEach(function (b) { b.addEventListener('click', function () { var v = +b.dataset.snooze; if (S.snooze[it.key] && Math.abs(S.snooze[it.key] - v) < 3 * MIN) { delete S.snooze[it.key]; toast('Reminder removed'); } else { S.snooze[it.key] = v; toast('I\'ll remind you ' + rel(v) + ' (open Brightside then)', 3500); } save(); itemSheet(it.key); }); });
+      var pb = $('[data-x="prep"]', sh); if (pb) pb.addEventListener('click', function () { prepSheet(it.key); });
       $('#itNote', sh).addEventListener('change', function (e) { var v = e.target.value.trim(); if (v) S.notes[it.key] = v.slice(0, 2000); else delete S.notes[it.key]; save(); render(); });
       if (it.custom) {
         $('[data-x="edit"]', sh).addEventListener('click', function () { addItemSheet(it); });
@@ -611,6 +649,13 @@
         save(); closeSheet(); render(); toast('Updated');
       });
     });
+  }
+  function snoozeOpts(due) {
+    var now = Date.now(), out = [[now + HOUR, 'In 1 hour'], [now + 3 * HOUR, 'In 3 hours']];
+    var tonight = new Date(); tonight.setHours(20, 0, 0, 0); if (tonight.getTime() > now + 30 * MIN) out.push([tonight.getTime(), 'Tonight 8 PM']);
+    var tm = new Date(); tm.setDate(tm.getDate() + 1); tm.setHours(9, 0, 0, 0); out.push([tm.getTime(), 'Tomorrow 9 AM']);
+    if (due - DAY > now + 3 * HOUR) out.push([due - DAY, 'Day before']);
+    return out.filter(function (o) { return o[0] < due; });
   }
   function safeUrl(u) { return /^https:\/\//i.test(u) ? u : '#'; }
   function toggleDone(key, v, quiet) {
@@ -747,6 +792,30 @@
         save(); pushCustom(); closeSheet(); render(); updateBadge();
         toast(existing ? 'Saved ✓' : 'Added ✓' + (backendReady() ? ' — going to your calendar too' : ''));
       });
+    });
+  }
+
+  var PREP_DEFAULT = ['Find out the room, time & what to bring', 'List the topics / chapters covered', 'Review notes and slides', 'Redo homework & quiz problems', 'Do a practice exam or self-test', 'Ask the professor/TA about anything unclear', 'Make a one-page summary sheet', 'Sleep 7+ hours the night before'];
+  function prepSheet(key) {
+    var it = findItem(key); if (!it) return;
+    var p = S.prep[key] || (S.prep[key] = { items: PREP_DEFAULT.map(function (t) { return { t: t, d: false }; }) });
+    var t = BS.itemTime(it), left = t - Date.now(), d = Math.floor(left / DAY), hr = Math.floor((left % DAY) / HOUR);
+    var blocks = studyPlan().blocks.filter(function (b) { return b.itemKey === key; });
+    var done = p.items.filter(function (x) { return x.d; }).length;
+    var html = '<div class="pill red">🎓 Exam prep</div><h3>' + h(it.title) + '</h3><div class="muted">' + h(it.course || '') + '</div>' +
+      '<div class="card hero" style="margin-top:12px"><div class="lbl">Time left</div><div class="cd">' + (d > 0 ? d + 'd ' : '') + hr + 'h</div><div style="opacity:.9;margin-top:4px">' + h(fmtFull(t)) + '</div></div>' +
+      '<div class="dayhdr">Checklist · ' + done + '/' + p.items.length + '</div><div class="bar" style="margin:0 4px 8px"><i style="width:' + (p.items.length ? done / p.items.length * 100 : 0) + '%;background:var(--green)"></i></div><div class="card">' +
+      p.items.map(function (x, i) { return '<div class="row plain' + (x.d ? ' done' : '') + '"><button class="check' + (x.d ? ' on' : '') + '" data-pi="' + i + '" aria-label="' + h(x.t) + '">' + (x.d ? '✓' : '') + '</button><div class="grow ttl">' + h(x.t) + '</div><button class="muted" data-pdel="' + i + '" aria-label="Remove">✕</button></div>'; }).join('') +
+      '<div class="row plain"><input id="pNew" placeholder="Add your own…" style="flex:1;padding:9px 12px;border-radius:10px;border:0;background:var(--card2)"><button class="pill blue tap" style="padding:8px 12px" id="pAdd">Add</button></div></div>' +
+      '<div class="dayhdr">Study blocks</div><div class="card">' + (blocks.length ? blocks.map(function (b) { var s0 = Date.parse(b.start); return '<div class="row plain"><div class="grow"><div class="b">' + h(dayLabel(s0)) + ', ' + h(fmtTime(s0)) + '</div><div class="small muted">' + h(b.focus) + '</div></div><span class="pill ' + (S.studyDone[b.id] ? 'green">✓ Studied' : S.added[b.id] ? 'blue">On calendar' : '">Suggested') + '</span></div>'; }).join('') : '<div class="empty small">No study time found — check Study settings.</div>') + '</div>' +
+      '<button class="btn sec" data-x="study">Open Study planner</button>';
+    openSheet(html, function (sh) {
+      function again() { save(); render(); prepSheet(key); }
+      $$('[data-pi]', sh).forEach(function (b) { b.addEventListener('click', function () { var x = p.items[+b.dataset.pi]; x.d = !x.d; if (x.d && p.items.every(function (y) { return y.d; })) toast('Fully prepped 🎉 Good luck!', 3500); again(); }); });
+      $$('[data-pdel]', sh).forEach(function (b) { b.addEventListener('click', function () { p.items.splice(+b.dataset.pdel, 1); again(); }); });
+      function add() { var v = $('#pNew', sh).value.trim(); if (v) { p.items.push({ t: v.slice(0, 200), d: false }); again(); } }
+      $('#pAdd', sh).addEventListener('click', add); $('#pNew', sh).addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
+      $('[data-x="study"]', sh).addEventListener('click', function () { closeSheet(); go('study'); });
     });
   }
 
@@ -975,8 +1044,7 @@
     pushPrefsT = setTimeout(function () {
       if (!backendReady()) return;
       var P = S.settings.prefs;
-      fetch(S.settings.backendUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: S.settings.token, a: 'prefs', prefs: { cal: P.cal, email: P.email, muted: P.muted } }) })
-        .then(function () { S.prefsSyncedAt = Date.now(); save(); }).catch(function () { S.prefsDirty = true; save(); });
+      queue('prefs', { prefs: { cal: P.cal, email: P.email, muted: P.muted } }, 'prefs'); S.prefsSyncedAt = Date.now(); S.prefsDirty = false; save();
     }, 1200);
   }
   function chipRow(group, kind) {
@@ -1061,6 +1129,19 @@
   }
   function logNotif(title, body) { S.notifLog = [{ at: Date.now(), t: title, b: body }].concat(S.notifLog || []).slice(0, 50); save(); }
 
+  function unread() { return (S.notifLog || []).filter(function (n) { return n.at > (S.notifSeen || 0); }).length; }
+  function inboxSheet() {
+    var list = S.notifLog || [];
+    var html = '<h3>Notifications</h3><div class="muted small">Everything Brightside alerted you about recently.</div><div class="card" style="margin-top:12px">' +
+      (list.length ? list.map(function (n) { return '<div class="row plain"><div class="grow"><div class="b' + (n.at > (S.notifSeen || 0) ? '' : '" style="font-weight:500') + '">' + h(n.t) + '</div>' + (n.b ? '<div class="small muted" style="white-space:pre-wrap">' + h(n.b) + '</div>' : '') + '<div class="tiny muted">' + h(rel(n.at)) + '</div></div></div>'; }).join('') : '<div class="empty small">Nothing yet.</div>') +
+      '</div><button class="btn sec" data-x="settings">Notification settings</button>' + (list.length ? '<button class="btn danger" data-x="clear">Clear all</button>' : '');
+    S.notifSeen = Date.now(); save();
+    openSheet(html, function (sh) {
+      $('[data-x="settings"]', sh).addEventListener('click', function () { notifSheet(); });
+      var c = $('[data-x="clear"]', sh); if (c) c.addEventListener('click', function () { S.notifLog = []; save(); closeSheet(); render(); });
+    });
+    render();
+  }
   function changelogSheet() {
     openSheet('<h3>What’s new</h3>' + CHANGELOG.map(function (c) { return '<div class="dayhdr">Version ' + h(c[0]) + '</div><div class="card pad"><ul style="margin:0;padding-left:20px">' + c[1].map(function (x) { return '<li style="margin:4px 0">' + h(x) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '<button class="btn" data-close>Nice</button>');
   }
@@ -1130,6 +1211,7 @@
     $$('[data-course]', app).forEach(function (el) { el.addEventListener('click', function () { courseSheet(el.dataset.course); }); });
     $$('[data-news]', app).forEach(function (el) { el.addEventListener('click', function () { newsSheet(+el.dataset.news); }); });
     $$('[data-filter]', app).forEach(function (el) { el.addEventListener('click', function () { ui.todoFilter = el.dataset.filter; render(); }); });
+    $$('[data-prep]', app).forEach(function (el) { el.addEventListener('click', function (e) { e.stopPropagation(); prepSheet(el.dataset.prep); }); });
     $$('[data-skip]', app).forEach(function (el) { el.addEventListener('click', function () { var b = studyPlan().blocks.filter(function (x) { return x.id === el.dataset.skip; })[0]; if (!b) return; S.dismissed['skip:|' + b.start + '|' + b.end] = Date.now(); save(); render(); toast('Moved to another time', 4000, 'Undo', function () { delete S.dismissed['skip:|' + b.start + '|' + b.end]; save(); render(); }); }); });
     $$('[data-studydone]', app).forEach(function (el) { el.addEventListener('click', function () { var id = el.dataset.studydone; if (S.studyDone[id]) delete S.studyDone[id]; else { S.studyDone[id] = Date.now(); toast('Nice work 💪'); } save(); render(); }); });
     $$('.row[role=button]', app).forEach(function (el) { el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); });
@@ -1155,6 +1237,7 @@
           case 'sharegrades': shareGrades(); break;
           case 'notifs': notifSheet(); break;
           case 'demo': toggleDemo(); break;
+          case 'inbox': inboxSheet(); break;
           case 'dismissgrades': (S.gradeNews || []).forEach(function (g) { S.dismissed['g:' + g.courseId + ':' + g.id + ':' + g.at] = Date.now(); }); save(); render(); break;
           case 'dismisslate': allItems().forEach(function (i) { var t = BS.itemTime(i); if (t && t < Date.now()) S.dismissed['late:' + i.key] = Date.now(); }); save(); render(); break;
           case 'showdone': ui.showDone = el.checked; render(); break;
@@ -1213,7 +1296,7 @@
       if (backendReady() && Date.now() - S.lastFetch > 5 * MIN) refresh(); else { checkAlerts(); render(); }
     });
     setInterval(function () { if (document.visibilityState === 'visible') { if (backendReady() && Date.now() - S.lastFetch > 15 * MIN) refresh(); else checkAlerts(); } }, 60000);
-    window.addEventListener('online', function () { render(); if (backendReady()) refresh(); });
+    window.addEventListener('online', function () { render(); if (backendReady()) { flushOutbox(); refresh(); } });
     window.addEventListener('offline', render);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }

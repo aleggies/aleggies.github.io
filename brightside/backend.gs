@@ -147,7 +147,7 @@ function doPost(e) {
 function dataPayload_(days) {
   var now = Date.now();
   return {
-    ok: true, version: BS.VERSION, serverTime: new Date(now).toISOString(), tz: tz_(),
+    ok: true, version: BS.VERSION, backend: BACKEND_VERSION, serverTime: new Date(now).toISOString(), tz: tz_(),
     snapshot: getBig_('snap'), ics: getBig_('ics'), done: getJson_('done', {}),
     busy: busy_(now, now + Math.min(days, 45) * 86400000), study: studyEvents_(now - 86400000, now + 45 * 86400000),
     lastSync: getJson_('lastSync', null)
