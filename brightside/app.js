@@ -2,8 +2,9 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.7.0';
+  var APP_VERSION = '1.7.1';
   var CHANGELOG = [
+    ['1.7.1', ['If connecting to Google says “Load failed”, Brightside now shows exactly why and how to fix it']],
     ['1.7.0', ['Your settings, notes, goals, exam prep and own items back up to your Google account automatically — set up a new phone and restore in one tap',
       'Subscribe to your deadlines in the iPhone Calendar app for native iPhone alerts',
       'Troubleshooting page with sync status and a copyable report',
@@ -1094,6 +1095,7 @@
       var m = err.name === 'AbortError' ? 'Timed out — try again' : err.message;
       if (/Wrong token/.test(m)) m = 'Token doesn\'t match. Copy the backend code again from this screen, paste it over everything in Apps Script, then Deploy → Manage deployments → ✏️ → Version: New version → Deploy.';
       if (/web page/.test(m)) m = 'Google showed a sign-in page instead. In Deploy settings, “Who has access” must be “Anyone” (not “Anyone with Google account”). If your school account doesn\'t offer “Anyone”, use a personal Gmail.';
+      if (err.name === 'TypeError' || /load failed|failed to fetch|networkerror/i.test(m)) { loadFailedSheet(url, tok); throw err; }
       toast('⚠️ ' + m, 8000); throw err;
     });
   }
@@ -1155,6 +1157,25 @@
       var wc = $('[data-x="webcal"]', sh); if (wc) wc.addEventListener('click', function () { location.href = S.settings.backendUrl.replace(/^https:/, 'webcal:') + '?t=' + encodeURIComponent(S.settings.token) + '&a=ics'; });
       var rs = $('[data-x="restore"]', sh); if (rs) rs.addEventListener('click', function () { restoreFromGoogle(false); });
       var d = $('[data-x="disc"]', sh); if (d) d.addEventListener('click', function () { if (!confirm('Disconnect the Google backend from this phone? (Your script keeps running; delete it at script.google.com if you want it gone.)')) return; S.settings.backendUrl = ''; S.settings.token = ''; S.busy = []; S.studyEvents = []; save(); closeSheet(); render(); });
+    });
+  }
+  // "Load failed" = Google answered with a page the app isn't allowed to read. Opening the link shows which page it is.
+  function loadFailedSheet(url, tok) {
+    var test = url + (url.indexOf('?') < 0 ? '?' : '&') + 't=' + encodeURIComponent(tok) + '&a=status';
+    var html = '<h3>Google blocked the connection</h3><div class="muted">Your script is reachable, but Google showed it a page instead of answering. Tap the button below: it opens the same link in Safari so you can see that page.</div>' +
+      '<a class="btn" style="margin-top:14px" href="' + h(test) + '" target="_blank" rel="noopener">Open test link</a>' +
+      '<div class="dayhdr">What you might see → what to do</div><div class="card">' +
+      [['A Google <b>sign-in page</b>, or “You need access”', 'In Apps Script: <b>Deploy → Manage deployments → ✏️</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b> (not “Anyone with Google account”, not “University of Maine System”) → <b>Deploy</b>. If “Anyone” isn\'t in the list, your school account blocks it. Redo setup with a personal Gmail; it\'s the same steps.'],
+       ['“<b>Authorization is required</b>”', 'In the Apps Script editor, pick <b>setup</b> in the function menu → <b>Run</b> → <b>Review permissions</b> → your account → <b>Advanced</b> → <b>Go to project</b> → <b>Allow</b>. Then try Connect again.'],
+       ['“Script function not found: <b>doGet</b>”', 'The code wasn\'t saved before deploying. Paste the code again, press <b>Save 💾</b>, then <b>Deploy → Manage deployments → ✏️ → Version: New version → Deploy</b>.'],
+       ['<code>{"ok":false,"error":"bad token"}</code>', 'The script has a different password. Tap <b>Copy backend code</b> again, paste over everything in the editor, Save, then deploy a <b>New version</b>.'],
+       ['<code>{"ok":true, …}</code>', 'It works from Safari. Go back and tap <b>Connect</b> again. If it still fails, turn off any VPN or content blocker for script.google.com and try once more.']]
+        .map(function (r) { return '<div class="row plain" style="display:block"><div class="b small" style="margin-bottom:3px">' + r[0] + '</div><div class="small muted">' + r[1] + '</div></div>'; }).join('') +
+      '</div><div class="tiny muted" style="margin:10px 4px">The URL must be the <b>Web app</b> URL ending in <code>/exec</code>. After any change in Apps Script, deploy a <b>New version</b>. Changes don\'t apply to the old one.</div>' +
+      '<button class="btn sec" data-x="retry">Try Connect again</button><button class="btn sec" data-x="back">Back to setup steps</button>';
+    openSheet(html, function (sh) {
+      $('[data-x="retry"]', sh).addEventListener('click', function (e) { connectBackend(url, tok, e.target).then(function () { closeSheet(true); render(); nextStepAfterBackend(); }).catch(function () {}); });
+      $('[data-x="back"]', sh).addEventListener('click', function () { S.settings.backendUrl = ''; backendSheet(); setTimeout(function () { var i = $('#bUrl'); if (i) i.value = url; }, 50); });
     });
   }
   function nextStepAfterBackend() {
