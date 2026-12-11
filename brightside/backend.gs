@@ -24,6 +24,8 @@ var SETTINGS = {
   EMAIL_NEW_ITEMS: true,                    // email me when new Brightspace items appear
   EMAIL_NEW_GRADES: true,                   // email me when a new grade is posted (checked each time you sync)
   EMAIL_MORNING_DIGEST: false,              // email a short "today/tomorrow" list every morning
+  EMAIL_WEEKLY_PREVIEW: true,               // Sunday evening: everything due in the coming week
+  EMAIL_EXAM_COUNTDOWN: true,               // 3 days before each exam: a heads-up with your study blocks
   DIGEST_HOUR: 7,
   MAX_CREATES_PER_RUN: 60                   // Google limits how fast events can be created
 };
@@ -175,6 +177,7 @@ function syncAll(skipIcs) {
   var cal = syncCalendar_(items);
   notifyNew_(items);
   maybeDigest_(items);
+  try { maybeWeekly_(items); maybeExamCountdown_(items); } catch (e) { Logger.log('email: ' + e); }
   setJson_('lastSync', { at: new Date().toISOString(), created: cal.created, updated: cal.updated, deleted: cal.deleted, icsError: ics && ics.error || null });
   return cal;
 }
@@ -263,6 +266,28 @@ function maybeDigest_(items) {
   P.setProperty('digestDay', day);
   var soon = BS.sortItems(items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t != null && t > now.getTime() && t < now.getTime() + 2 * 86400000; }));
   if (soon.length) mail_('☀️ Brightside: ' + soon.length + ' due in the next 2 days', soon, 'Coming up');
+}
+function maybeWeekly_(items) {
+  if (!SETTINGS.EMAIL_WEEKLY_PREVIEW) return;
+  var now = new Date(), tz = tz_(), dow = Utilities.formatDate(now, tz, 'u'), hour = +Utilities.formatDate(now, tz, 'H'), wk = Utilities.formatDate(now, tz, 'yyyy-ww');
+  if (dow !== '7' || hour < 17 || P.getProperty('weeklySent') === wk) return;
+  P.setProperty('weeklySent', wk);
+  var t0 = now.getTime(), list = BS.sortItems(items.filter(function (i) { var t = BS.itemTime(i); return !i.done && !i.opensLater && t != null && t > t0 && t < t0 + 7 * 86400000; }));
+  if (list.length) mail_('🗓️ Brightside: your week — ' + list.length + ' due' + (list.some(function (i) { return i.kind === 'exam'; }) ? ', exams included' : ''), list, 'Coming up this week');
+}
+function maybeExamCountdown_(items) {
+  if (!SETTINGS.EMAIL_EXAM_COUNTDOWN) return;
+  var now = Date.now(), sent = getJson_('examSent', {}), changed = false;
+  items.forEach(function (i) {
+    var t = BS.itemTime(i);
+    if (i.kind !== 'exam' || i.done || t == null || t < now || t - now > 3 * 86400000 || sent[i.key]) return;
+    sent[i.key] = now; changed = true;
+    var c = CalendarApp.getCalendarsByName(SETTINGS.STUDY_CALENDAR)[0], blocks = c ? c.getEvents(new Date(now), new Date(t)).filter(function (e) { return e.getTitle().indexOf(i.title) >= 0; }) : [];
+    var extra = blocks.length ? blocks.map(function (e) { return { title: e.getTitle().replace(/^📚\s*/, ''), kind: 'task', course: '', due: e.getStartTime().toISOString() }; }) : [];
+    mail_('🎓 ' + i.title + ' is in ' + Math.max(1, Math.round((t - now) / 86400000)) + ' day(s)' + (i.course ? ' — ' + BS.shortCourse(i.course) : ''), [i].concat(extra), extra.length ? 'Exam + your study blocks' : 'Exam coming up (no study blocks on your calendar yet — open Brightside → Study)');
+  });
+  Object.keys(sent).forEach(function (k) { if (sent[k] < now - 60 * 86400000) { delete sent[k]; changed = true; } });
+  if (changed) setJson_('examSent', sent);
 }
 function mail_(subject, list, heading) {
   function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -837,11 +862,12 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
 
   // ---------- notifications ----------
   // Which reminders are due right now? thresholds in minutes before.
-  BS.dueAlerts = function (items, now, sent) {
-    sent = sent || {}; var out = [];
+  BS.dueAlerts = function (items, now, sent, leads) {
+    sent = sent || {}; var out = []; leads = leads || {};
     (items || []).forEach(function (it) {
       if (it.done) return; var t = BS.itemTime(it); if (t == null || t < now) return;
-      var th = it.kind === 'exam' ? [7 * 1440, 3 * 1440, 1440, 180] : [1440, 180];
+      var th = (it.kind === 'exam' ? leads.exam || [7 * 1440, 3 * 1440, 1440, 180] : leads.other || [1440, 180]).slice().sort(function (a, b) { return b - a; });
+      if (!th.length) return;
       for (var i = th.length - 1; i >= 0; i--) { // smallest window first
         var m = th[i];
         if (t - now <= m * MIN) { var id = it.key + '@' + m; if (!sent[id]) out.push({ id: id, item: it, minutes: m }); break; }

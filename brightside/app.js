@@ -2,8 +2,16 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.1.0';
+  var APP_VERSION = '1.2.0';
   var CHANGELOG = [
+    ['1.2.0', ['“Today” on Home: your classes and shifts, study blocks and anything due today, in order',
+      'Study: “Other time” moves a suggestion somewhere else; tick off study blocks you did and see progress per exam',
+      'Each class has its own color across the app',
+      'Share your grades and GPA from the Grades tab',
+      'Pick when you get alerts (1 week, 3 days, 1 day, 3 hours… before)',
+      'Offline notice; a stale-grades reminder you can tap to open Brightspace',
+      'Better VoiceOver labels and keyboard support; calmer animations if Reduce Motion is on',
+      'Google backend: Sunday evening “your week” email and a heads-up 3 days before each exam (update the backend code to get these)']],
     ['1.1.0', ['Letter grades now follow each class\'s syllabus: the sync button finds the syllabus in Brightspace (PDF, Word or page) and reads its grading scale. You can also upload a syllabus, paste its text, or type the scale yourself',
       'GPA uses each class\'s own scale (and Brightspace\'s letter when it shows one)',
       'New grades: shown on Home and emailed to you by the Google backend when they\'re posted',
@@ -27,8 +35,10 @@
       v: 1, settings: {
         backendUrl: '', token: '', credits: {}, hidden: {}, names: {}, letter: {}, priorGpa: '', priorCredits: '',
         study: { dayStart: 8, dayEnd: 22, blockMin: 60, daysBefore: 4, prefer: 'afternoon', includeAssignments: false },
-        notify: false, homeDays: 7, scales: {}, kindOverride: {}
+        notify: false, homeDays: 7, scales: {}, kindOverride: {},
+        leads: { exam: [10080, 4320, 1440, 180], other: [1440, 180] }
       },
+      studyDone: {},
       custom: [], gradeNews: [], gradeHistory: {}, notes: {}, dismissed: {},
       snapshot: null, ics: null, busy: [], studyEvents: [], remoteDone: {}, done: {}, added: {}, sentAlerts: {},
       lastFetch: 0, lastFetchError: '', lastVersionSeen: '', backendInfo: null
@@ -84,6 +94,14 @@
   }
   function ago(iso) { var t = Date.parse(iso || ''); return isFinite(t) ? rel(t) : 'never'; }
   function letterColor(l) { l = (l || '').charAt(0); return { A: 'var(--green)', B: 'var(--accent)', C: 'var(--orange)', D: 'var(--red)', F: 'var(--red)' }[l] || 'var(--sub)'; }
+  var PALETTE = ['#007aff', '#34c759', '#ff9500', '#af52de', '#ff2d55', '#30b0c7', '#a2845e', '#5856d6', '#ffcc00', '#64d2ff'];
+  function courseColor(id) {
+    if (!id) return 'var(--sub)';
+    var cs = (S.snapshot && S.snapshot.courses) || [], i = -1;
+    for (var k = 0; k < cs.length; k++) if (cs[k].id === id) { i = k; break; }
+    if (i < 0) { i = 0; for (var j = 0; j < String(id).length; j++) i = (i * 31 + String(id).charCodeAt(j)) >>> 0; }
+    return PALETTE[i % PALETTE.length];
+  }
   function kindOf(k) { return BS.KINDS[k] || BS.KINDS.event; }
   function standalone() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
 
@@ -217,7 +235,7 @@
 
   // ---------- notifications ----------
   function checkAlerts() {
-    var alerts = BS.dueAlerts(allItems(), Date.now(), S.sentAlerts);
+    var alerts = BS.dueAlerts(allItems(), Date.now(), S.sentAlerts, S.settings.leads);
     if (!alerts.length) return;
     alerts.forEach(function (a) { S.sentAlerts[a.id] = Date.now(); });
     // prune old
@@ -263,11 +281,11 @@
     opts = opts || {}; var k = kindOf(it.kind), t = BS.itemTime(it), soon = t && !it.done && t - Date.now() < DAY && t > Date.now();
     var when = t ? (opts.noDay ? (it.allDay ? 'All day' : fmtTime(t)) : dayLabel(t) + (it.allDay ? '' : ', ' + fmtTime(t))) : 'No date';
     var overdue = t && t < Date.now() && !it.done;
-    return '<div class="row tap' + (it.done ? ' done' : '') + '" data-item="' + h(it.key) + '">' +
+    return '<div class="row tap' + (it.done ? ' done' : '') + '" data-item="' + h(it.key) + '" role="button" tabindex="0" aria-label="' + h(kindOf(it.kind).label + ': ' + it.title + (t ? ', ' + (it.done ? 'done' : 'due ' + fmtFull(t)) : '')) + '">' +
       '<button class="check' + (it.done ? ' on' : '') + '" data-check="' + h(it.key) + '" aria-label="Mark done">' + (it.done ? '✓' : '') + '</button>' +
       '<div class="kicon" style="background:color-mix(in srgb,' + k.color + ' 16%,transparent)">' + k.icon + '</div>' +
       '<div class="grow"><div class="ttl ell b" style="font-weight:600">' + h(it.title) + '</div>' +
-      '<div class="small muted ell">' + (it.custom ? '✍️ ' : '') + (S.notes[it.key] ? '📝 ' : '') + h(it.course ? BS.shortCourse(it.course) + ' · ' : '') + h(when) + '</div></div>' +
+      '<div class="small muted ell">' + (it.course ? '<span class="cdot" style="background:' + courseColor(it.courseId) + '"></span>' : '') + (it.custom ? '✍️ ' : '') + (S.notes[it.key] ? '📝 ' : '') + h(it.course ? BS.shortCourse(it.course) + ' · ' : '') + h(when) + '</div></div>' +
       (it.kind === 'exam' ? '<span class="pill red">Exam</span>' : soon ? '<span class="pill orange">' + h(rel(t).replace('in ', '')) + '</span>' : overdue ? '<span class="pill red">Late</span>' : '') +
       '</div>';
   }
@@ -284,9 +302,10 @@
     var out = '<div class="top"><div><div class="sub">' + h(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })) + '</div><h1>' + h(greet + (name ? ', ' + name : '')) + '</h1></div>' +
       '<button class="iconbtn tap" data-act="refresh" aria-label="Refresh">⟳</button></div>';
     out += '<div style="margin:-4px 0 14px">' + syncChip(fetching) + '</div>';
-    if (S.lastFetchError && backendReady()) out += '<div class="banner"><span>⚠️</span><div>Google backend: ' + h(S.lastFetchError) + '. Showing saved data.</div></div>';
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) out += '<div class="banner info"><span>📴</span><div>You\'re offline — showing what was saved.</div></div>';
+    else if (S.lastFetchError && backendReady()) out += '<div class="banner"><span>⚠️</span><div>Google backend: ' + h(S.lastFetchError) + '. Showing saved data.</div></div>';
     if (!S.snapshot && !S.ics) return out + noData();
-    if (S.snapshot && Date.now() - Date.parse(S.snapshot.fetchedAt) > 3 * DAY) out += '<div class="banner info"><span>ℹ️</span><div>Grades were last synced ' + h(ago(S.snapshot.fetchedAt)) + '. Tap your <b>Brightside Sync</b> bookmark on Brightspace to update.</div></div>';
+    if (S.snapshot && Date.now() - Date.parse(S.snapshot.fetchedAt) > 3 * DAY) out += '<a class="banner info tap" style="color:inherit" href="' + h(safeUrl((S.snapshot.host || 'https://courses.maine.edu') + '/d2l/home')) + '" target="_blank" rel="noopener"><span>ℹ️</span><div>Grades were last synced ' + h(ago(S.snapshot.fetchedAt)) + '. <b>Tap to open Brightspace</b>, then use your <b>Brightside Sync</b> bookmark.</div></a>';
     var items = allItems(), now = Date.now();
     var exams = items.filter(function (i) { var t = BS.itemTime(i); return i.kind === 'exam' && !i.done && t && t > now; });
     if (exams.length) {
@@ -296,6 +315,7 @@
         '<div style="text-align:right;flex:none"><div class="cd">' + (days >= 1 ? days : hrs) + '</div><div style="opacity:.9;font-size:13px">' + (days >= 1 ? (days === 1 ? 'day' : 'days') : (hrs === 1 ? 'hour' : 'hours')) + '</div></div></div>' +
         '<div class="btns"><button data-act="gostudy">📚 Study plan</button>' + (exams[1] ? '<button data-act="goexams">All exams</button>' : '') + '</div></div>';
     }
+    out += todayCard(items);
     var g = gpaInfo();
     if (g.gpa != null) {
       var frac = Math.min(1, g.gpa / 4), C = 2 * Math.PI * 36;
@@ -318,7 +338,7 @@
     if (cs.length) {
       out += '<div class="h2">Classes <a href="#grades" data-act="gogrades">Grades</a></div><div class="grid">' + cs.map(function (c) {
         var col = letterColor(c.letter), nxt = items.filter(function (i) { var t = BS.itemTime(i); return i.courseId === c.id && !i.done && t && t > now; })[0];
-        return '<button class="tile tap" data-course="' + h(c.id) + '"><div class="code ell" style="width:100%">' + h(c.short) + '</div>' +
+        return '<button class="tile tap" data-course="' + h(c.id) + '" aria-label="' + h(c.name + ', ' + (c.pct != null ? BS.round(c.pct, 1) + ' percent, ' + c.letter : 'no grade yet')) + '"><div class="code ell" style="width:100%"><span class="cdot" style="background:' + courseColor(c.id) + '"></span>' + h(c.short) + '</div>' +
           '<div><span class="pct" style="color:' + col + '">' + (c.pct != null ? Math.floor(c.pct) + '%' : '—') + '</span>' + (c.letter && c.pct != null ? '<span class="let" style="color:' + col + '">' + h(c.letter) + '</span>' : '') +
           '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, c.pct || 0)) + '%;background:' + col + '"></i></div></div>' +
           '<div class="tiny muted ell" style="width:100%">' + (nxt ? 'Next: ' + h(nxt.title) : 'Nothing upcoming') + '</div></button>';
@@ -329,6 +349,20 @@
       return '<div class="row plain tap" data-news="' + idx + '"><div class="grow"><div class="b ell">' + h(n.title) + '</div><div class="small muted ell">' + h(BS.shortCourse(n.course)) + (n.date ? ' · ' + h(ago(n.date)) : '') + '</div></div><span class="chev">›</span></div>';
     }).join('') + '</div>';
     return out;
+  }
+
+  function todayCard(items) {
+    var now = Date.now(), end = startOfDay(now) + DAY, rows = [];
+    (S.busy || []).forEach(function (b) { var s = Date.parse(b.s), e = Date.parse(b.e); if (e > now && s < end) rows.push({ s: s, e: e, t: b.t || 'Busy', c: b.c, type: 'busy' }); });
+    (S.studyEvents || []).forEach(function (b) { var s = Date.parse(b.s), e = Date.parse(b.e); if (e > now && s < end && !rows.some(function (r) { return r.s === s && r.t === b.t; })) rows.push({ s: s, e: e, t: b.t, type: 'study' }); });
+    items.forEach(function (i) { var t = BS.itemTime(i); if (!i.done && t && t > now && t < end) rows.push({ s: t, t: i.title, sub: BS.shortCourse(i.course || ''), type: i.kind === 'exam' ? 'exam' : 'due', key: i.key }); });
+    if (!rows.length) return '';
+    rows.sort(function (a, b) { return a.s - b.s; });
+    var icon = { busy: '🗓️', study: '📚', exam: '🎓', due: '⏰' };
+    return '<div class="h2">Today</div><div class="card" style="padding:6px 0">' + rows.slice(0, 8).map(function (r) {
+      var now2 = r.s <= now && r.e > now;
+      return '<div class="row plain' + (r.key ? ' tap" data-item="' + h(r.key) : '') + '" style="min-height:44px;padding:8px 16px"><div style="width:62px;flex:none;font-size:14px;font-weight:600;color:' + (now2 ? 'var(--green)' : 'var(--sub)') + '">' + (now2 ? 'Now' : h(fmtTime(r.s))) + '</div><div class="grow"><div class="ell" style="font-weight:' + (r.type === 'busy' ? 400 : 600) + '">' + icon[r.type] + ' ' + h(r.t) + '</div>' + (r.e ? '<div class="tiny muted">until ' + h(fmtTime(r.e)) + (r.c ? ' · ' + h(r.c) : '') + '</div>' : r.sub ? '<div class="tiny muted">' + (r.type === 'exam' ? 'Exam · ' : 'Due · ') + h(r.sub) + '</div>' : '') + '</div></div>';
+    }).join('') + '</div>';
   }
 
   // ---------- TO-DO ----------
@@ -371,7 +405,7 @@
 
   // ---------- GRADES ----------
   function viewGrades() {
-    var out = '<div class="top"><div><h1>Grades</h1></div><button class="iconbtn tap" data-act="refresh">⟳</button></div>';
+    var out = '<div class="top"><div><h1>Grades</h1></div><div style="display:flex;gap:8px"><button class="iconbtn tap" data-act="sharegrades" aria-label="Share grades">⇪</button><button class="iconbtn tap" data-act="refresh" aria-label="Refresh">⟳</button></div></div>';
     if (!S.snapshot) return out + noData();
     var g = gpaInfo();
     out += '<div class="card pad"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="muted small b">ESTIMATED TERM GPA</div><div style="font-size:44px;font-weight:800;letter-spacing:-1px">' + (g.gpa != null ? g.gpa.toFixed(2) : '—') + '</div></div>' +
@@ -390,10 +424,15 @@
 
   // ---------- STUDY ----------
   function studyPlan() {
+    if (memo.plan && memo.rev === rev) return memo.plan;
     var st = S.settings.study;
-    return BS.planStudy(allItems(), S.busy.concat(S.studyEvents.map(function (e) { return { s: e.s, e: e.e }; })), {
+    // skipped suggestions count as busy so the planner finds a different time
+    var skipped = Object.keys(S.dismissed || {}).filter(function (k) { return k.indexOf('skip:') === 0; }).map(function (k) { var p = k.split('|'); return { s: p[1], e: p[2] }; });
+    var added = S.studyEvents.map(function (e) { return { s: e.s, e: e.e }; });
+    memo.rev = rev;
+    return (memo.plan = BS.planStudy(allItems(), S.busy.concat(added, skipped), {
       dayStart: +st.dayStart, dayEnd: +st.dayEnd, blockMin: +st.blockMin, daysBefore: +st.daysBefore, prefer: st.prefer, includeAssignments: !!st.includeAssignments
-    });
+    }));
   }
   function viewStudy() {
     var out = '<div class="top"><div><h1>Study</h1><div class="sub">Suggested times before your exams</div></div><button class="iconbtn tap" data-act="studyset" aria-label="Study settings">⚙︎</button></div>';
@@ -404,8 +443,8 @@
     if (!exams.length) out += '<div class="card empty"><div class="e">🎓</div>No upcoming exams found.<div class="small" style="margin-top:6px">Exams are spotted from quiz and calendar names (Exam, Midterm, Final, Test). Mark anything else as an exam from its detail page.</div></div>';
     else {
       out += '<div class="h2">Upcoming exams</div><div class="card">' + exams.slice(0, 8).map(function (e) {
-        var n = plan.blocks.filter(function (b) { return b.itemKey === e.key; }).length, added = plan.blocks.filter(function (b) { return b.itemKey === e.key && S.added[b.id]; }).length;
-        return '<div class="row tap" data-item="' + h(e.key) + '"><div class="kicon" style="background:color-mix(in srgb,var(--red) 16%,transparent)">🎓</div><div class="grow"><div class="b ell">' + h(e.title) + '</div><div class="small muted ell">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(fmtDay(BS.itemTime(e))) + ' · ' + h(rel(BS.itemTime(e))) + '</div></div><span class="pill ' + (added ? 'green' : 'blue') + '">' + (added ? added + '/' + n + ' added' : n + ' blocks') + '</span></div>';
+        var n = plan.blocks.filter(function (b) { return b.itemKey === e.key; }).length, added = plan.blocks.filter(function (b) { return b.itemKey === e.key && S.added[b.id]; }).length, studied = plan.blocks.filter(function (b) { return b.itemKey === e.key && S.studyDone[b.id]; }).length;
+        return '<div class="row tap" data-item="' + h(e.key) + '"><div class="kicon" style="background:color-mix(in srgb,var(--red) 16%,transparent)">🎓</div><div class="grow"><div class="b ell">' + h(e.title) + '</div><div class="small muted ell">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(fmtDay(BS.itemTime(e))) + ' · ' + h(rel(BS.itemTime(e))) + '</div></div><span class="pill ' + (added ? 'green' : 'blue') + '">' + (studied ? studied + '/' + n + ' studied' : added ? added + '/' + n + ' added' : n + ' blocks') + '</span></div>';
       }).join('') + '</div>';
     }
     plan.warnings.forEach(function (w) { out += '<div class="banner"><span>⏰</span><div>Only found ' + w.got + ' of ' + w.wanted + ' study blocks for <b>' + h(w.title) + '</b>' + (w.days.length ? ' — ' + w.days.map(function (d) { return fmtDay(d); }).join(', ') + ' look full' : '') + '. Try widening your study hours.</div></div>'; });
@@ -418,7 +457,8 @@
         if (d !== last) { if (buf) out += buf + '</div>'; out += '<div class="dayhdr">' + h(dayLabel(s)) + (dayLabel(s) === fmtDay(s) ? '' : ' · ' + h(fmtDay(s))) + '</div>'; buf = '<div class="card">'; last = d; }
         var isAdded = !!S.added[b.id];
         buf += '<div class="row plain"><div class="grow"><div class="b">' + h(fmtTime(s)) + ' – ' + h(fmtTime(e)) + ' <span class="muted small">(' + Math.round((e - s) / MIN) + ' min)</span></div><div class="small ell">' + h(b.examTitle) + (b.course ? ' · ' + h(BS.shortCourse(b.course)) : '') + '</div><div class="tiny muted">' + h(b.focus) + (b.daysOut ? ' · ' + b.daysOut + ' day' + (b.daysOut > 1 ? 's' : '') + ' before' : ' · exam day') + '</div></div>' +
-          '<button class="pill ' + (isAdded ? 'green' : 'blue') + ' tap" style="padding:7px 12px;font-size:14px" data-addblock="' + h(b.id) + '">' + (isAdded ? '✓ Added' : '+ Calendar') + '</button></div>';
+          '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none"><button class="pill ' + (isAdded ? 'green' : 'blue') + ' tap" style="padding:7px 12px;font-size:14px" data-addblock="' + h(b.id) + '" aria-label="' + (isAdded ? 'Remove from calendar' : 'Add to calendar') + '">' + (isAdded ? '✓ Added' : '+ Calendar') + '</button>' +
+          (isAdded ? (Date.parse(b.start) < Date.now() ? '<button class="pill tap' + (S.studyDone[b.id] ? ' green' : '') + '" data-studydone="' + h(b.id) + '">' + (S.studyDone[b.id] ? '✓ Studied' : 'Did it?') + '</button>' : '') : '<button class="pill tap" data-skip="' + h(b.id) + '" aria-label="Find another time">↻ Other time</button>') + '</div></div>';
       });
       if (buf) out += buf + '</div>';
     }
@@ -444,6 +484,8 @@
       '</div>';
     out += '<div class="h2">Calendar & alerts</div><div class="card">' +
       rowBtn('📅', 'Export deadlines (.ics)', 'Adds everything to Apple or Google Calendar with alerts', 'exportics') +
+      '<div class="field"><label>Exam alerts</label><div style="display:flex;flex-wrap:wrap;gap:8px">' + [[10080, '1 week'], [4320, '3 days'], [2880, '2 days'], [1440, '1 day'], [180, '3 hours'], [60, '1 hour']].map(function (x) { var on = (st.leads.exam || []).indexOf(x[0]) >= 0; return '<button class="pill tap' + (on ? ' blue' : '') + '" style="padding:7px 12px;font-size:14px" data-lead="exam:' + x[0] + '" aria-pressed="' + on + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="field"><label>Assignment, quiz & discussion alerts</label><div style="display:flex;flex-wrap:wrap;gap:8px">' + [[2880, '2 days'], [1440, '1 day'], [360, '6 hours'], [180, '3 hours'], [60, '1 hour']].map(function (x) { var on = (st.leads.other || []).indexOf(x[0]) >= 0; return '<button class="pill tap' + (on ? ' blue' : '') + '" style="padding:7px 12px;font-size:14px" data-lead="other:' + x[0] + '" aria-pressed="' + on + '">' + x[1] + '</button>'; }).join('') + '</div><div class="tiny muted" style="margin-top:6px">For in-app alerts. Google Calendar reminders are set in the backend code (EXAM_REMINDERS_MIN).</div></div>' +
       '<div class="row plain"><div class="grow"><div class="b">In-app alerts</div><div class="small muted">While Brightside is open or reopened. For alerts when it’s closed, use the Google backend (calendar reminders + email).</div></div><label class="switch"><input type="checkbox" data-act="notify"' + (st.notify ? ' checked' : '') + '><i></i></label></div>' +
       '</div>';
     out += '<div class="h2">Grades</div><div class="card">' +
@@ -861,6 +903,11 @@
     L.push('END:VCALENDAR'); save(); render();
     shareFile('study-plan.ics', L.join('\r\n'), 'text/calendar');
   }
+  function shareGrades() {
+    var g = gpaInfo(), lines = courseList().filter(function (c) { return !c.hidden; }).map(function (c) { return c.short + ': ' + (c.pct != null ? BS.round(c.pct, 1) + '% ' + (c.letter || '') : 'no grade yet'); });
+    var text = 'My grades (' + new Date().toLocaleDateString() + ')\n' + lines.join('\n') + (g.gpa != null ? '\nEstimated term GPA: ' + g.gpa.toFixed(2) : '');
+    if (navigator.share) navigator.share({ title: 'My grades', text: text }).catch(function () {}); else copyText(text, 'Grades copied');
+  }
   function backup() { shareFile('brightside-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ brightsideBackup: 1, at: new Date().toISOString(), state: S }), 'application/json'); }
   function restore(file) {
     var r = new FileReader();
@@ -879,7 +926,11 @@
     $$('[data-course]', app).forEach(function (el) { el.addEventListener('click', function () { courseSheet(el.dataset.course); }); });
     $$('[data-news]', app).forEach(function (el) { el.addEventListener('click', function () { newsSheet(+el.dataset.news); }); });
     $$('[data-filter]', app).forEach(function (el) { el.addEventListener('click', function () { ui.todoFilter = el.dataset.filter; render(); }); });
+    $$('[data-skip]', app).forEach(function (el) { el.addEventListener('click', function () { var b = studyPlan().blocks.filter(function (x) { return x.id === el.dataset.skip; })[0]; if (!b) return; S.dismissed['skip:|' + b.start + '|' + b.end] = Date.now(); save(); render(); toast('Moved to another time', 4000, 'Undo', function () { delete S.dismissed['skip:|' + b.start + '|' + b.end]; save(); render(); }); }); });
+    $$('[data-studydone]', app).forEach(function (el) { el.addEventListener('click', function () { var id = el.dataset.studydone; if (S.studyDone[id]) delete S.studyDone[id]; else { S.studyDone[id] = Date.now(); toast('Nice work 💪'); } save(); render(); }); });
+    $$('.row[role=button]', app).forEach(function (el) { el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); });
     $$('[data-addblock]', app).forEach(function (el) { el.addEventListener('click', function () { el.textContent = '…'; addBlock(el.dataset.addblock).catch(function (e) { toast('⚠️ ' + e.message); render(); }); }); });
+    $$('[data-lead]', app).forEach(function (el) { el.addEventListener('click', function () { var p = el.dataset.lead.split(':'), arr = S.settings.leads[p[0]] = (S.settings.leads[p[0]] || []).slice(), m = +p[1], i = arr.indexOf(m); if (i >= 0) arr.splice(i, 1); else arr.push(m); arr.sort(function (a, b) { return b - a; }); save(); render(); }); });
     $$('[data-set]', app).forEach(function (el) { el.addEventListener('change', function () { S.settings[el.dataset.set] = el.value.trim(); save(); }); });
     $$('[data-act]', app).forEach(function (el) {
       var act = el.dataset.act, evt = el.tagName === 'INPUT' ? 'change' : 'click';
@@ -898,6 +949,7 @@
           case 'goexams': e.stopPropagation(); ui.todoFilter = 'exam'; go('todo'); break;
           case 'exportics': exportIcs(); break;
           case 'additem': addItemSheet(); break;
+          case 'sharegrades': shareGrades(); break;
           case 'dismissgrades': (S.gradeNews || []).forEach(function (g) { S.dismissed['g:' + g.courseId + ':' + g.id + ':' + g.at] = Date.now(); }); save(); render(); break;
           case 'dismisslate': allItems().forEach(function (i) { var t = BS.itemTime(i); if (t && t < Date.now()) S.dismissed['late:' + i.key] = Date.now(); }); save(); render(); break;
           case 'showdone': ui.showDone = el.checked; render(); break;
@@ -956,6 +1008,8 @@
       if (backendReady() && Date.now() - S.lastFetch > 5 * MIN) refresh(); else { checkAlerts(); render(); }
     });
     setInterval(function () { if (document.visibilityState === 'visible') { if (backendReady() && Date.now() - S.lastFetch > 15 * MIN) refresh(); else checkAlerts(); } }, 60000);
+    window.addEventListener('online', function () { render(); if (backendReady()) refresh(); });
+    window.addEventListener('offline', render);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
   window.addEventListener('error', function (e) { try { toast('⚠️ ' + (e.message || 'Error'), 4000); } catch (x) {} });

@@ -546,11 +546,12 @@
 
   // ---------- notifications ----------
   // Which reminders are due right now? thresholds in minutes before.
-  BS.dueAlerts = function (items, now, sent) {
-    sent = sent || {}; var out = [];
+  BS.dueAlerts = function (items, now, sent, leads) {
+    sent = sent || {}; var out = []; leads = leads || {};
     (items || []).forEach(function (it) {
       if (it.done) return; var t = BS.itemTime(it); if (t == null || t < now) return;
-      var th = it.kind === 'exam' ? [7 * 1440, 3 * 1440, 1440, 180] : [1440, 180];
+      var th = (it.kind === 'exam' ? leads.exam || [7 * 1440, 3 * 1440, 1440, 180] : leads.other || [1440, 180]).slice().sort(function (a, b) { return b - a; });
+      if (!th.length) return;
       for (var i = th.length - 1; i >= 0; i--) { // smallest window first
         var m = th[i];
         if (t - now <= m * MIN) { var id = it.key + '@' + m; if (!sent[id]) out.push({ id: id, item: it, minutes: m }); break; }
