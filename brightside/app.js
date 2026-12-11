@@ -1,0 +1,767 @@
+/* Brightside app. Data lives only on this phone (localStorage) and in your own Google backend. */
+(function () {
+  'use strict';
+  var BS = window.BS;
+  var APP_VERSION = '1.0.0';
+  var CHANGELOG = [
+    ['1.0.0', ['First version: Home, To-Do, Grades with estimated GPA, Study planner and Settings',
+      'Brightspace sync button (reads grades, due dates, quizzes, exams, discussions and announcements)',
+      'Optional Google backend: puts deadlines in Google Calendar with reminders, emails new items, finds free time for studying',
+      'Exam and due-date alerts, .ics export, backups']]
+  ];
+  var KEY = 'brightside.v1', MIN = 60000, HOUR = 3600000, DAY = 86400000;
+  var APP_URL = location.origin + location.pathname.replace(/[^/]*$/, '');
+
+  // ---------- state ----------
+  function defaults() {
+    return {
+      v: 1, settings: {
+        backendUrl: '', token: '', credits: {}, hidden: {}, names: {}, letter: {}, priorGpa: '', priorCredits: '',
+        study: { dayStart: 8, dayEnd: 22, blockMin: 60, daysBefore: 4, prefer: 'afternoon', includeAssignments: false },
+        notify: false, homeDays: 7
+      },
+      snapshot: null, ics: null, busy: [], studyEvents: [], remoteDone: {}, done: {}, added: {}, sentAlerts: {},
+      lastFetch: 0, lastFetchError: '', lastVersionSeen: '', backendInfo: null
+    };
+  }
+  function load() {
+    var raw = null; try { raw = localStorage.getItem(KEY); } catch (e) {}
+    var s = defaults();
+    if (raw) { try { var o = JSON.parse(raw); merge(s, o); } catch (e) { try { var b = JSON.parse(localStorage.getItem(KEY + '.bak') || 'null'); if (b) merge(s, b); } catch (e2) {} } }
+    return s;
+  }
+  function merge(dst, src) { for (var k in src) { if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) merge(dst[k], src[k]); else dst[k] = src[k]; } return dst; }
+  var S = load();
+  var saveTimer = null;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () {
+      try {
+        var prev = localStorage.getItem(KEY); if (prev) localStorage.setItem(KEY + '.bak', prev);
+        localStorage.setItem(KEY, JSON.stringify(S));
+      } catch (e) { toast('⚠️ Could not save: storage full?'); }
+    }, 150);
+  }
+
+  // ---------- helpers ----------
+  function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function $(s, r) { return (r || document).querySelector(s); }
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  var toastT;
+  function toast(msg, ms) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove('show'); }, ms || 2400); }
+  function fmtTime(ms) { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+  function fmtDay(ms) { return new Date(ms).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function fmtFull(ms) { return new Date(ms).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function startOfDay(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
+  function dayLabel(ms) {
+    var d0 = startOfDay(Date.now()), d = startOfDay(ms), diff = Math.round((d - d0) / DAY);
+    if (diff === 0) return 'Today'; if (diff === 1) return 'Tomorrow'; if (diff === -1) return 'Yesterday';
+    if (diff > 1 && diff < 7) return new Date(ms).toLocaleDateString([], { weekday: 'long' });
+    return fmtDay(ms);
+  }
+  function rel(ms) {
+    var d = ms - Date.now(), a = Math.abs(d), past = d < 0, s;
+    if (a < HOUR) s = Math.max(1, Math.round(a / MIN)) + ' min';
+    else if (a < DAY) s = Math.round(a / HOUR) + ' hr';
+    else s = Math.round(a / DAY) + ' day' + (Math.round(a / DAY) === 1 ? '' : 's');
+    return past ? s + ' ago' : 'in ' + s;
+  }
+  function ago(iso) { var t = Date.parse(iso || ''); return isFinite(t) ? rel(t) : 'never'; }
+  function letterColor(l) { l = (l || '').charAt(0); return { A: 'var(--green)', B: 'var(--accent)', C: 'var(--orange)', D: 'var(--red)', F: 'var(--red)' }[l] || 'var(--sub)'; }
+  function kindOf(k) { return BS.KINDS[k] || BS.KINDS.event; }
+  function standalone() { return window.navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches); }
+
+  // ---------- derived data ----------
+  function allItems() {
+    var snap = S.snapshot, ics = S.ics;
+    var items = BS.mergeItems([(snap && snap.items) || [], (ics && ics.items) || []]);
+    var courses = (snap && snap.courses) || [];
+    var byId = {}; courses.forEach(function (c) { byId[c.id] = c; });
+    items.forEach(function (i) {
+      if (S.done[i.key] === true || S.remoteDone[i.key]) i.done = true;
+      if (S.done[i.key] === false) i.done = false; // user un-checked
+      if (i.courseId && S.settings.hidden[i.courseId]) i.hiddenCourse = true;
+      if (i.courseId && S.settings.names[i.courseId]) i.course = S.settings.names[i.courseId];
+    });
+    return BS.sortItems(items.filter(function (i) { return !i.hiddenCourse; }));
+  }
+  function courseList() {
+    var snap = S.snapshot; if (!snap || !snap.courses) return [];
+    return snap.courses.map(function (c) {
+      var st = S.settings, disp = c.final && c.final.display || '';
+      var letter = st.letter[c.id] || (/^[A-F][+-]?$/i.test(disp.trim()) ? disp.trim().toUpperCase() : null);
+      var lf = BS.letterFor(c.pct);
+      return {
+        id: c.id, raw: c, name: st.names[c.id] || c.name, code: c.code, short: BS.shortCourse(st.names[c.id] || c.name),
+        pct: c.pct, source: c.pctSource, letter: letter || (lf && lf.letter) || null,
+        credits: st.credits[c.id] != null && st.credits[c.id] !== '' ? +st.credits[c.id] : 3,
+        hidden: !!st.hidden[c.id], grades: c.grades || []
+      };
+    });
+  }
+  function gpaInfo() {
+    var cs = courseList().filter(function (c) { return !c.hidden && (c.pct != null || S.settings.letter[c.id]); });
+    var g = BS.gpa(cs.map(function (c) { return { credits: c.credits, pct: c.pct, letter: S.settings.letter[c.id] || (c.letter && c.pct == null ? c.letter : null) }; }));
+    g.cumulative = BS.cumulativeGpa(g.gpa, g.credits, S.settings.priorGpa, S.settings.priorCredits);
+    return g;
+  }
+
+  // ---------- network: Google backend ----------
+  var fetching = false;
+  function backendReady() { return !!(S.settings.backendUrl && S.settings.token); }
+  function api(params, timeoutMs) {
+    var u = S.settings.backendUrl + (S.settings.backendUrl.indexOf('?') < 0 ? '?' : '&') + 't=' + encodeURIComponent(S.settings.token);
+    Object.keys(params).forEach(function (k) { if (params[k] != null) u += '&' + k + '=' + encodeURIComponent(params[k]); });
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, timeoutMs || 30000);
+    return fetch(u, { redirect: 'follow', signal: ctl && ctl.signal }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.text();
+    }).then(function (t) {
+      var j; try { j = JSON.parse(t); } catch (e) { throw new Error(/<html/i.test(t) ? 'Backend returned a web page — is the deployment set to "Anyone"?' : 'Bad reply from backend'); }
+      if (!j.ok) throw new Error(j.error === 'bad token' ? 'Wrong token' : (j.error || 'Backend error'));
+      return j;
+    }).finally(function () { clearTimeout(timer); });
+  }
+  function refresh(manual) {
+    if (!backendReady()) { if (manual) toast('Set up the Google backend in Settings, or paste a sync.'); return Promise.resolve(); }
+    if (fetching) return Promise.resolve(); fetching = true; renderSyncChip(true);
+    return api({ a: 'data', days: 21 }).then(function (j) {
+      if (j.snapshot && (!S.snapshot || Date.parse(j.snapshot.fetchedAt) >= Date.parse(S.snapshot.fetchedAt || 0))) S.snapshot = j.snapshot;
+      if (j.ics) S.ics = j.ics;
+      S.busy = j.busy || []; S.studyEvents = j.study || []; S.remoteDone = j.done || {};
+      S.lastFetch = Date.now(); S.lastFetchError = ''; S.backendInfo = { tz: j.tz, lastSync: j.lastSync, version: j.version };
+      save(); if (manual) toast('Up to date ✓');
+      checkAlerts();
+    }).catch(function (e) {
+      S.lastFetchError = e.name === 'AbortError' ? 'Timed out' : e.message; save();
+      if (manual) toast('⚠️ ' + S.lastFetchError, 3500);
+    }).finally(function () { fetching = false; render(); });
+  }
+  function setDoneRemote(key, v) { if (backendReady()) api({ a: 'done', k: key, v: v ? 1 : 0 }).catch(function () {}); }
+
+  // ---------- import from clipboard ----------
+  function decodeSync(text) {
+    text = String(text || '').trim();
+    if (text.indexOf('BSJ:') === 0) return Promise.resolve(JSON.parse(text.slice(4)));
+    if (text.charAt(0) === '{') return Promise.resolve(JSON.parse(text));
+    if (text.indexOf('BS1:') !== 0) return Promise.reject(new Error('That isn\'t Brightside sync data. Run the sync button on Brightspace and tap Copy first.'));
+    if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('This browser can\'t unpack the data. Update iOS.'));
+    var bin = atob(text.slice(4)), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(JSON.parse);
+  }
+  function importSnapshot(text) {
+    return decodeSync(text).then(function (snap) {
+      if (!snap || snap.app !== 'brightside' || !Array.isArray(snap.courses)) throw new Error('Data not recognised');
+      S.snapshot = snap; save(); checkAlerts(); render();
+      toast('Imported ' + snap.courses.length + ' courses ✓');
+      return true;
+    });
+  }
+
+  // ---------- notifications ----------
+  function checkAlerts() {
+    var alerts = BS.dueAlerts(allItems(), Date.now(), S.sentAlerts);
+    if (!alerts.length) return;
+    alerts.forEach(function (a) { S.sentAlerts[a.id] = Date.now(); });
+    // prune old
+    Object.keys(S.sentAlerts).forEach(function (k) { if (S.sentAlerts[k] < Date.now() - 60 * DAY) delete S.sentAlerts[k]; });
+    save();
+    var first = alerts[0];
+    var text = alerts.length === 1 ? kindOf(first.item.kind).icon + ' ' + first.item.title + ' is due ' + rel(BS.itemTime(first.item)) : '🔔 ' + alerts.length + ' things due soon';
+    toast(text, 4000);
+    if (S.settings.notify && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then(function (reg) {
+        alerts.slice(0, 4).forEach(function (a) {
+          var it = a.item, t = BS.itemTime(it);
+          reg.showNotification((it.kind === 'exam' ? '🎓 Exam ' : kindOf(it.kind).icon + ' Due ') + rel(t), { body: it.title + (it.course ? ' · ' + BS.shortCourse(it.course) : '') + '\n' + fmtFull(t), tag: a.id, icon: 'icon-192.png', badge: 'icon-192.png' });
+        });
+      }).catch(function () {});
+    }
+  }
+
+  // ---------- routing ----------
+  var tab = (location.hash.replace('#', '').split('?')[0]) || 'home';
+  var VALID = { home: 1, todo: 1, grades: 1, study: 1, settings: 1 };
+  if (!VALID[tab]) tab = 'home';
+  var ui = { todoFilter: 'upcoming', showDone: false, openCourse: null };
+  function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
+  $$('#tabs button').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.tab); }); });
+
+  function render() {
+    $$('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+    var html = ({ home: viewHome, todo: viewTodo, grades: viewGrades, study: viewStudy, settings: viewSettings })[tab]();
+    $('#app').innerHTML = html;
+    bind();
+  }
+
+  // ---------- shared fragments ----------
+  function syncChip(spinning) {
+    var snapAt = S.snapshot && Date.parse(S.snapshot.fetchedAt), cls = 'none', txt = 'Not synced';
+    if (snapAt) { var age = Date.now() - snapAt; cls = age > 2 * DAY ? 'old' : ''; txt = 'Brightspace ' + rel(snapAt); }
+    if (spinning) txt = '<span class="spin">⟳</span> Refreshing…';
+    return '<button class="syncchip tap" data-act="syncmenu" id="syncchip"><span class="dot ' + cls + '"></span>' + txt + '</button>';
+  }
+  function renderSyncChip(sp) { var c = $('#syncchip'); if (c) c.outerHTML = syncChip(sp); var n = $('#syncchip'); if (n) n.addEventListener('click', syncMenu); }
+  function itemRow(it, opts) {
+    opts = opts || {}; var k = kindOf(it.kind), t = BS.itemTime(it), soon = t && !it.done && t - Date.now() < DAY && t > Date.now();
+    var when = t ? (opts.noDay ? (it.allDay ? 'All day' : fmtTime(t)) : dayLabel(t) + (it.allDay ? '' : ', ' + fmtTime(t))) : 'No date';
+    var overdue = t && t < Date.now() && !it.done;
+    return '<div class="row tap' + (it.done ? ' done' : '') + '" data-item="' + h(it.key) + '">' +
+      '<button class="check' + (it.done ? ' on' : '') + '" data-check="' + h(it.key) + '" aria-label="Mark done">' + (it.done ? '✓' : '') + '</button>' +
+      '<div class="kicon" style="background:color-mix(in srgb,' + k.color + ' 16%,transparent)">' + k.icon + '</div>' +
+      '<div class="grow"><div class="ttl ell b" style="font-weight:600">' + h(it.title) + '</div>' +
+      '<div class="small muted ell">' + h(it.course ? BS.shortCourse(it.course) + ' · ' : '') + h(when) + '</div></div>' +
+      (it.kind === 'exam' ? '<span class="pill red">Exam</span>' : soon ? '<span class="pill orange">' + h(rel(t).replace('in ', '')) + '</span>' : overdue ? '<span class="pill red">Late</span>' : '') +
+      '</div>';
+  }
+  function noData() {
+    return '<div class="card pad"><div style="font-size:40px">☀️</div><div class="b" style="font-size:20px;margin:6px 0">Connect Brightspace</div>' +
+      '<div class="muted" style="margin-bottom:14px">Brightside reads your grades, due dates and exams from Brightspace. Setup takes about 5 minutes and you only do it once.</div>' +
+      '<button class="btn" data-act="setup">Start setup</button><button class="btn sec" data-act="paste">I already copied a sync</button></div>';
+  }
+
+  // ---------- HOME ----------
+  function viewHome() {
+    var hr = new Date().getHours(), greet = hr < 5 ? 'Up late' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+    var name = S.snapshot && S.snapshot.user && S.snapshot.user.first;
+    var out = '<div class="top"><div><div class="sub">' + h(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })) + '</div><h1>' + h(greet + (name ? ', ' + name : '')) + '</h1></div>' +
+      '<button class="iconbtn tap" data-act="refresh" aria-label="Refresh">⟳</button></div>';
+    out += '<div style="margin:-4px 0 14px">' + syncChip(fetching) + '</div>';
+    if (S.lastFetchError && backendReady()) out += '<div class="banner"><span>⚠️</span><div>Google backend: ' + h(S.lastFetchError) + '. Showing saved data.</div></div>';
+    if (!S.snapshot && !S.ics) return out + noData();
+    if (S.snapshot && Date.now() - Date.parse(S.snapshot.fetchedAt) > 3 * DAY) out += '<div class="banner info"><span>ℹ️</span><div>Grades were last synced ' + h(ago(S.snapshot.fetchedAt)) + '. Tap your <b>Brightside Sync</b> bookmark on Brightspace to update.</div></div>';
+    var items = allItems(), now = Date.now();
+    var exams = items.filter(function (i) { var t = BS.itemTime(i); return i.kind === 'exam' && !i.done && t && t > now; });
+    if (exams.length) {
+      var e = exams[0], t = BS.itemTime(e), days = Math.floor((t - now) / DAY), hrs = Math.floor((t - now) / HOUR);
+      out += '<div class="card hero tap' + (days > 7 ? ' calm' : '') + '" data-item="' + h(e.key) + '"><div class="lbl">Next exam' + (exams.length > 1 ? ' · ' + exams.length + ' coming up' : '') + '</div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div style="min-width:0"><div class="big">' + h(e.title) + '</div><div style="opacity:.9">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(fmtFull(t)) + '</div></div>' +
+        '<div style="text-align:right;flex:none"><div class="cd">' + (days >= 1 ? days : hrs) + '</div><div style="opacity:.9;font-size:13px">' + (days >= 1 ? (days === 1 ? 'day' : 'days') : (hrs === 1 ? 'hour' : 'hours')) + '</div></div></div>' +
+        '<div class="btns"><button data-act="gostudy">📚 Study plan</button>' + (exams[1] ? '<button data-act="goexams">All exams</button>' : '') + '</div></div>';
+    }
+    var g = gpaInfo();
+    if (g.gpa != null) {
+      var frac = Math.min(1, g.gpa / 4), C = 2 * Math.PI * 36;
+      out += '<div class="card gpa tap" data-act="gogrades"><div class="ring"><svg width="84" height="84"><circle cx="42" cy="42" r="36" stroke="var(--card2)" stroke-width="9" fill="none"/><circle cx="42" cy="42" r="36" stroke="' + (g.gpa >= 3.5 ? 'var(--green)' : g.gpa >= 3 ? 'var(--accent)' : g.gpa >= 2 ? 'var(--orange)' : 'var(--red)') + '" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="' + (C * frac).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg><b>' + g.gpa.toFixed(2) + '</b></div>' +
+        '<div class="grow"><div class="b" style="font-size:18px">Estimated term GPA</div><div class="muted small">' + g.used + ' class' + (g.used === 1 ? '' : 'es') + ' · ' + g.credits + ' credits' + (g.cumulative != null && g.cumulative !== g.gpa ? ' · cumulative ≈ ' + g.cumulative.toFixed(2) : '') + '</div><div class="muted tiny" style="margin-top:4px">Based on current Brightspace grades</div></div><span class="chev">›</span></div>';
+    }
+    var horizon = now + (S.settings.homeDays || 7) * DAY;
+    var due = items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t && t > now - 12 * HOUR && t < horizon; });
+    out += '<div class="h2">To-do this week <a href="#todo" data-act="gotodo">See all</a></div>';
+    if (due.length) out += '<div class="card">' + due.slice(0, 8).map(function (i) { return itemRow(i); }).join('') + (due.length > 8 ? '<div class="row plain tap" data-act="gotodo"><div class="grow muted">+' + (due.length - 8) + ' more</div><span class="chev">›</span></div>' : '') + '</div>';
+    else out += '<div class="card empty"><div class="e">🎉</div>Nothing due in the next ' + (S.settings.homeDays || 7) + ' days.</div>';
+    var cs = courseList().filter(function (c) { return !c.hidden; });
+    if (cs.length) {
+      out += '<div class="h2">Classes <a href="#grades" data-act="gogrades">Grades</a></div><div class="grid">' + cs.map(function (c) {
+        var col = letterColor(c.letter), nxt = items.filter(function (i) { var t = BS.itemTime(i); return i.courseId === c.id && !i.done && t && t > now; })[0];
+        return '<button class="tile tap" data-course="' + h(c.id) + '"><div class="code ell" style="width:100%">' + h(c.short) + '</div>' +
+          '<div><span class="pct" style="color:' + col + '">' + (c.pct != null ? Math.floor(c.pct) + '%' : '—') + '</span>' + (c.letter && c.pct != null ? '<span class="let" style="color:' + col + '">' + h(c.letter) + '</span>' : '') +
+          '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, c.pct || 0)) + '%;background:' + col + '"></i></div></div>' +
+          '<div class="tiny muted ell" style="width:100%">' + (nxt ? 'Next: ' + h(nxt.title) : 'Nothing upcoming') + '</div></button>';
+      }).join('') + '</div>';
+    }
+    var news = ((S.snapshot && S.snapshot.news) || []).filter(function (n) { return !S.settings.hidden[n.courseId]; }).slice(0, 4);
+    if (news.length) out += '<div class="h2">Announcements</div><div class="card">' + news.map(function (n, idx) {
+      return '<div class="row plain tap" data-news="' + idx + '"><div class="grow"><div class="b ell">' + h(n.title) + '</div><div class="small muted ell">' + h(BS.shortCourse(n.course)) + (n.date ? ' · ' + h(ago(n.date)) : '') + '</div></div><span class="chev">›</span></div>';
+    }).join('') + '</div>';
+    return out;
+  }
+
+  // ---------- TO-DO ----------
+  function viewTodo() {
+    var out = '<div class="top"><div><h1>To-Do</h1></div><button class="iconbtn tap" data-act="exportics" aria-label="Export to calendar">📅</button></div>';
+    if (!S.snapshot && !S.ics) return out + noData();
+    var f = ui.todoFilter, now = Date.now();
+    var filters = [['upcoming', 'Upcoming'], ['exam', 'Exams'], ['assignment', 'Assignments'], ['quiz', 'Quizzes'], ['discussion', 'Discussions'], ['past', 'Past']];
+    out += '<div class="seg">' + filters.map(function (x) { return '<button data-filter="' + x[0] + '" class="' + (f === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    var items = allItems().filter(function (i) {
+      var t = BS.itemTime(i);
+      if (f === 'past') return t && t < now - 12 * HOUR;
+      if (!t || t < now - 12 * HOUR) return false;
+      if (!ui.showDone && i.done) return false;
+      if (f === 'upcoming') return true;
+      if (f === 'assignment') return i.kind === 'assignment' || i.kind === 'task';
+      return i.kind === f;
+    });
+    if (f === 'past') items.reverse();
+    var notime = f === 'upcoming' ? allItems().filter(function (i) { return BS.itemTime(i) == null && !i.done && i.kind !== 'event'; }) : [];
+    if (!items.length && !notime.length) out += '<div class="card empty"><div class="e">' + (f === 'exam' ? '🎓' : '✨') + '</div>' + (f === 'past' ? 'Nothing in the past two weeks.' : 'All clear here.') + '</div>';
+    var lastDay = null, buf = '';
+    items.forEach(function (i) {
+      var t = BS.itemTime(i), d = startOfDay(t);
+      if (d !== lastDay) { if (buf) out += buf + '</div>'; out += '<div class="dayhdr">' + h(dayLabel(t)) + (Math.abs(d - startOfDay(now)) > 6 * DAY ? '' : ' · ' + h(fmtDay(t).split(', ').pop())) + '</div>'; buf = '<div class="card">'; lastDay = d; }
+      buf += itemRow(i, { noDay: true });
+    });
+    if (buf) out += buf + '</div>';
+    if (notime.length) out += '<div class="dayhdr">No due date</div><div class="card">' + notime.map(function (i) { return itemRow(i); }).join('') + '</div>';
+    if (f !== 'past') out += '<div style="margin:16px 4px" class="small"><label style="display:flex;align-items:center;gap:10px"><span class="switch"><input type="checkbox" data-act="showdone"' + (ui.showDone ? ' checked' : '') + '><i></i></span> Show completed</label></div>';
+    return out;
+  }
+
+  // ---------- GRADES ----------
+  function viewGrades() {
+    var out = '<div class="top"><div><h1>Grades</h1></div><button class="iconbtn tap" data-act="refresh">⟳</button></div>';
+    if (!S.snapshot) return out + noData();
+    var g = gpaInfo();
+    out += '<div class="card pad"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="muted small b">ESTIMATED TERM GPA</div><div style="font-size:44px;font-weight:800;letter-spacing:-1px">' + (g.gpa != null ? g.gpa.toFixed(2) : '—') + '</div></div>' +
+      '<div style="text-align:right"><div class="muted small">' + g.credits + ' credits</div>' + (g.cumulative != null && S.settings.priorCredits ? '<div class="b">Cumulative ≈ ' + g.cumulative.toFixed(2) + '</div>' : '<button class="small" style="color:var(--accent)" data-act="gpaset">Add past GPA</button>') + '</div></div>' +
+      '<div class="muted tiny" style="margin-top:6px">Uses UMaine letter grades (A = 93+, A- = 90, B+ = 87…). Tap a class to change credits, letter or scale. Final grades can differ from Brightspace\'s running totals.</div></div>';
+    var cs = courseList();
+    cs.forEach(function (c) {
+      var col = letterColor(c.letter);
+      out += '<div class="card' + (c.hidden ? '" style="opacity:.55' : '') + '"><div class="row plain tap" data-course="' + h(c.id) + '"><div class="grow"><div class="b ell">' + h(c.name) + '</div><div class="small muted">' + h(c.code || '') + ' · ' + c.credits + ' cr' + (c.hidden ? ' · hidden' : '') + ' · ' + (c.source === 'brightspace' ? 'Brightspace grade' : c.source === 'weighted' ? 'estimated (weighted)' : c.source === 'points' ? 'estimated (points)' : 'no grades yet') + '</div>' +
+        '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, c.pct || 0)) + '%;background:' + col + '"></i></div></div>' +
+        '<div style="text-align:right;flex:none;margin-left:8px"><div style="font-size:24px;font-weight:800;color:' + col + '">' + (c.pct != null ? BS.round(c.pct, 1) + '%' : '—') + '</div><div class="grade-l" style="color:' + col + '">' + h(c.letter || '') + '</div></div></div></div>';
+    });
+    if (!cs.length) out += '<div class="card empty">No courses in the last sync.</div>';
+    return out;
+  }
+
+  // ---------- STUDY ----------
+  function studyPlan() {
+    var st = S.settings.study;
+    return BS.planStudy(allItems(), S.busy.concat(S.studyEvents.map(function (e) { return { s: e.s, e: e.e }; })), {
+      dayStart: +st.dayStart, dayEnd: +st.dayEnd, blockMin: +st.blockMin, daysBefore: +st.daysBefore, prefer: st.prefer, includeAssignments: !!st.includeAssignments
+    });
+  }
+  function viewStudy() {
+    var out = '<div class="top"><div><h1>Study</h1><div class="sub">Suggested times before your exams</div></div><button class="iconbtn tap" data-act="studyset" aria-label="Study settings">⚙︎</button></div>';
+    if (!S.snapshot && !S.ics) return out + noData();
+    if (!backendReady()) out += '<div class="banner info"><span>💡</span><div>Connect the Google backend in Settings so suggestions skip your classes, work shifts and other events. Right now it only knows your study hours (' + S.settings.study.dayStart + ':00–' + S.settings.study.dayEnd + ':00).</div></div>';
+    var plan = studyPlan(), now = Date.now();
+    var exams = allItems().filter(function (i) { var t = BS.itemTime(i); return i.kind === 'exam' && !i.done && t && t > now; });
+    if (!exams.length) out += '<div class="card empty"><div class="e">🎓</div>No upcoming exams found.<div class="small" style="margin-top:6px">Exams are spotted from quiz and calendar names (Exam, Midterm, Final, Test). Mark anything else as an exam from its detail page.</div></div>';
+    else {
+      out += '<div class="h2">Upcoming exams</div><div class="card">' + exams.slice(0, 8).map(function (e) {
+        var n = plan.blocks.filter(function (b) { return b.itemKey === e.key; }).length, added = plan.blocks.filter(function (b) { return b.itemKey === e.key && S.added[b.id]; }).length;
+        return '<div class="row tap" data-item="' + h(e.key) + '"><div class="kicon" style="background:color-mix(in srgb,var(--red) 16%,transparent)">🎓</div><div class="grow"><div class="b ell">' + h(e.title) + '</div><div class="small muted ell">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(fmtDay(BS.itemTime(e))) + ' · ' + h(rel(BS.itemTime(e))) + '</div></div><span class="pill ' + (added ? 'green' : 'blue') + '">' + (added ? added + '/' + n + ' added' : n + ' blocks') + '</span></div>';
+      }).join('') + '</div>';
+    }
+    plan.warnings.forEach(function (w) { out += '<div class="banner"><span>⏰</span><div>Only found ' + w.got + ' of ' + w.wanted + ' study blocks for <b>' + h(w.title) + '</b>' + (w.days.length ? ' — ' + w.days.map(function (d) { return fmtDay(d); }).join(', ') + ' look full' : '') + '. Try widening your study hours.</div></div>'; });
+    if (plan.blocks.length) {
+      var notAdded = plan.blocks.filter(function (b) { return !S.added[b.id]; });
+      out += '<div class="h2">Suggested blocks ' + (notAdded.length ? '<button data-act="addall">Add all (' + notAdded.length + ')</button>' : '') + '</div>';
+      var last = null, buf = '';
+      plan.blocks.forEach(function (b) {
+        var s = Date.parse(b.start), e = Date.parse(b.end), d = startOfDay(s);
+        if (d !== last) { if (buf) out += buf + '</div>'; out += '<div class="dayhdr">' + h(dayLabel(s)) + (dayLabel(s) === fmtDay(s) ? '' : ' · ' + h(fmtDay(s))) + '</div>'; buf = '<div class="card">'; last = d; }
+        var isAdded = !!S.added[b.id];
+        buf += '<div class="row plain"><div class="grow"><div class="b">' + h(fmtTime(s)) + ' – ' + h(fmtTime(e)) + ' <span class="muted small">(' + Math.round((e - s) / MIN) + ' min)</span></div><div class="small ell">' + h(b.examTitle) + (b.course ? ' · ' + h(BS.shortCourse(b.course)) : '') + '</div><div class="tiny muted">' + h(b.focus) + (b.daysOut ? ' · ' + b.daysOut + ' day' + (b.daysOut > 1 ? 's' : '') + ' before' : ' · exam day') + '</div></div>' +
+          '<button class="pill ' + (isAdded ? 'green' : 'blue') + ' tap" style="padding:7px 12px;font-size:14px" data-addblock="' + h(b.id) + '">' + (isAdded ? '✓ Added' : '+ Calendar') + '</button></div>';
+      });
+      if (buf) out += buf + '</div>';
+    }
+    if (backendReady() && S.busy) {
+      var free = BS.freeByDay(S.busy.concat(S.studyEvents.map(function (e) { return { s: e.s, e: e.e }; })), { dayStart: +S.settings.study.dayStart, dayEnd: +S.settings.study.dayEnd, days: 7 });
+      var span = (S.settings.study.dayEnd - S.settings.study.dayStart) * 60;
+      out += '<div class="h2">Free time this week</div><div class="card" style="padding:8px 0">' + free.map(function (f) {
+        var d = new Date(f.day + 'T12:00:00');
+        return '<div class="freebar"><span class="d">' + h(d.toLocaleDateString([], { weekday: 'short' })) + '</span><span class="t"><i style="width:' + Math.max(0, Math.min(100, f.freeMin / span * 100)) + '%"></i></span><span class="v">' + (f.freeMin >= 60 ? (f.freeMin / 60).toFixed(1) + ' h' : f.freeMin + ' m') + '</span></div>';
+      }).join('') + '</div>';
+    }
+    return out;
+  }
+
+  // ---------- SETTINGS ----------
+  function viewSettings() {
+    var st = S.settings, out = '<div class="top"><div><h1>Settings</h1></div></div>';
+    out += '<div class="h2">Connect</div><div class="card">' +
+      rowBtn('🧭', 'Setup guide', 'Step by step, about 5 minutes', 'setup') +
+      rowBtn('🔖', 'Brightspace sync button', 'Copy the bookmark that pulls your data', 'bookmarklet') +
+      rowBtn('📋', 'Paste a sync', 'If you used “Copy for Brightside”', 'paste') +
+      rowBtn('☁️', 'Google backend', backendReady() ? 'Connected' + (S.lastFetch ? ' · checked ' + rel(S.lastFetch) : '') + (S.lastFetchError ? ' · ⚠️ ' + S.lastFetchError : '') : 'Not connected — calendar, reminders, free time', 'backend') +
+      '</div>';
+    out += '<div class="h2">Calendar & alerts</div><div class="card">' +
+      rowBtn('📅', 'Export deadlines (.ics)', 'Adds everything to Apple or Google Calendar with alerts', 'exportics') +
+      '<div class="row plain"><div class="grow"><div class="b">In-app alerts</div><div class="small muted">While Brightside is open or reopened. For alerts when it’s closed, use the Google backend (calendar reminders + email).</div></div><label class="switch"><input type="checkbox" data-act="notify"' + (st.notify ? ' checked' : '') + '><i></i></label></div>' +
+      '</div>';
+    out += '<div class="h2">Grades</div><div class="card">' +
+      '<div class="field"><label>Past cumulative GPA (before this term)</label><div class="inl"><input inputmode="decimal" placeholder="e.g. 3.40" data-set="priorGpa" value="' + h(st.priorGpa) + '"><input inputmode="numeric" placeholder="credits earned" data-set="priorCredits" value="' + h(st.priorCredits) + '"></div></div>' +
+      '<div class="field"><label>Home screen shows to-dos for the next</label><select data-set="homeDays">' + [3, 7, 14].map(function (d) { return '<option value="' + d + '"' + (+st.homeDays === d ? ' selected' : '') + '>' + d + ' days</option>'; }).join('') + '</select></div>' +
+      '</div>';
+    out += '<div class="h2">Your data</div><div class="card">' +
+      rowBtn('💾', 'Back up', 'Save settings & data to a file', 'backup') +
+      rowBtn('📥', 'Restore backup', 'From a Brightside backup file', 'restore') +
+      rowBtn('📝', 'What’s new', 'Version ' + APP_VERSION, 'changelog') +
+      rowBtn('🧹', 'Erase everything on this phone', 'Your Brightspace and Google data are untouched', 'reset', true) +
+      '</div><input type="file" id="restoreFile" accept="application/json,.json" style="display:none">';
+    out += '<div class="muted tiny center" style="margin:20px 0">Brightside ' + APP_VERSION + ' · data stays on this phone and in your own Google account.<br>Not affiliated with D2L or the University of Maine.</div>';
+    return out;
+  }
+  function rowBtn(icon, title, sub, act, danger) {
+    return '<div class="row tap" data-act="' + act + '"><div class="kicon" style="background:var(--card2)">' + icon + '</div><div class="grow"><div class="b"' + (danger ? ' style="color:var(--red)"' : '') + '>' + h(title) + '</div><div class="small muted">' + h(sub) + '</div></div><span class="chev">›</span></div>';
+  }
+
+  // ---------- sheets ----------
+  var sheetEl = null;
+  function openSheet(html, onBind) {
+    closeSheet(true);
+    var bg = document.createElement('div'); bg.className = 'sheetbg';
+    var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog');
+    sh.innerHTML = '<div class="grab"></div><button class="close" data-close>✕</button>' + html;
+    document.body.appendChild(bg); document.body.appendChild(sh);
+    sheetEl = { bg: bg, sh: sh };
+    requestAnimationFrame(function () { bg.classList.add('open'); sh.classList.add('open'); });
+    bg.addEventListener('click', function () { closeSheet(); });
+    $$('[data-close]', sh).forEach(function (b) { b.addEventListener('click', function () { closeSheet(); }); });
+    // swipe down to close
+    var y0 = null;
+    sh.addEventListener('touchstart', function (e) { y0 = sh.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+    sh.addEventListener('touchmove', function (e) { if (y0 != null) { var dy = e.touches[0].clientY - y0; if (dy > 0) sh.style.transform = 'translateY(' + dy + 'px)'; } }, { passive: true });
+    sh.addEventListener('touchend', function (e) { if (y0 != null) { var dy = (e.changedTouches[0].clientY - y0); sh.style.transform = ''; if (dy > 110) closeSheet(); } y0 = null; });
+    if (onBind) onBind(sh);
+    return sh;
+  }
+  function closeSheet(instant) {
+    if (!sheetEl) return; var s = sheetEl; sheetEl = null;
+    if (instant) { s.bg.remove(); s.sh.remove(); return; }
+    s.bg.classList.remove('open'); s.sh.classList.remove('open');
+    setTimeout(function () { s.bg.remove(); s.sh.remove(); }, 320);
+  }
+
+  function findItem(key) { var all = allItems(); for (var i = 0; i < all.length; i++) if (all[i].key === key) return all[i]; return null; }
+  function itemSheet(key) {
+    var it = findItem(key); if (!it) return;
+    var k = kindOf(it.kind), t = BS.itemTime(it);
+    var html = '<div class="pill" style="background:color-mix(in srgb,' + k.color + ' 16%,transparent);color:' + k.color + '">' + k.icon + ' ' + h(k.label) + '</div>' +
+      '<h3>' + h(it.title) + '</h3><div class="muted">' + h(it.course || '') + '</div>' +
+      '<div class="card pad" style="margin-top:14px"><div class="b">' + (t ? h(fmtFull(t)) : 'No date') + '</div><div class="muted small">' + (t ? (it.opensLater ? 'Opens ' : t > Date.now() ? 'Due ' : 'Was due ') + h(rel(t)) : '') + (it.start && it.kind !== 'event' ? ' · opens ' + h(fmtDay(Date.parse(it.start))) : '') + '</div>' +
+      (it.graded ? '<div class="small" style="color:var(--green);margin-top:6px">✓ Graded</div>' : '') + '</div>' +
+      (it.desc ? '<div class="card pad news small">' + h(it.desc) + '</div>' : '') +
+      '<button class="btn" data-x="done">' + (it.done ? 'Mark as not done' : '✓ Mark as done') + '</button>' +
+      (it.url ? '<a class="btn sec" href="' + h(safeUrl(it.url)) + '" target="_blank" rel="noopener">Open in Brightspace</a>' : '') +
+      (t ? '<a class="btn sec" target="_blank" rel="noopener" href="' + h(BS.googleTemplateUrl(k.icon + ' ' + it.title + (it.course ? ' (' + BS.shortCourse(it.course) + ')' : ''), t - 30 * MIN, t, (it.course || '') + '\n' + (it.url || ''))) + '">Add to Google Calendar</a>' : '') +
+      '<button class="btn sec" data-x="kind">' + (it.kind === 'exam' ? 'Not an exam' : 'This is an exam') + '</button>';
+    openSheet(html, function (sh) {
+      $('[data-x="done"]', sh).addEventListener('click', function () { toggleDone(it.key, !it.done); closeSheet(); });
+      $('[data-x="kind"]', sh).addEventListener('click', function () {
+        S.settings.kindOverride = S.settings.kindOverride || {}; S.settings.kindOverride[it.key] = it.kind === 'exam' ? (it._origKind && it._origKind !== 'exam' ? it._origKind : 'assignment') : 'exam';
+        save(); closeSheet(); render(); toast('Updated');
+      });
+    });
+  }
+  function safeUrl(u) { return /^https:\/\//i.test(u) ? u : '#'; }
+  function toggleDone(key, v) {
+    S.done[key] = v; if (!v && S.remoteDone[key]) delete S.remoteDone[key];
+    save(); setDoneRemote(key, v); render();
+    if (v) toast('Done ✓');
+  }
+
+  function courseSheet(id) {
+    var c = courseList().filter(function (x) { return x.id === id; })[0]; if (!c) return;
+    var col = letterColor(c.letter), st = S.settings;
+    var leaf = c.grades.filter(function (g) { return g.type !== 10 && g.type !== 8 && g.type !== 9; });
+    var weighted = leaf.some(function (g) { return g.wden > 0; });
+    var doneWeight = weighted ? BS.round(leaf.reduce(function (a, g) { return a + (g.wnum != null && g.wden > 0 ? g.wden : 0); }, 0), 1) : null;
+    var items = allItems().filter(function (i) { return i.courseId === id && !i.done && BS.itemTime(i) > Date.now(); }).slice(0, 5);
+    var html = '<div class="muted small b">' + h(c.code || '') + '</div><h3>' + h(c.name) + '</h3>' +
+      '<div class="card pad" style="display:flex;align-items:center;justify-content:space-between"><div><div style="font-size:40px;font-weight:800;color:' + col + '">' + (c.pct != null ? BS.round(c.pct, 2) + '%' : '—') + '</div><div class="muted small">' + (c.source === 'brightspace' ? 'Calculated by Brightspace' : c.source === 'none' ? 'No grades yet' : 'Estimated from graded items') + '</div></div><div style="font-size:40px;font-weight:800;color:' + col + '">' + h(c.letter || '') + '</div></div>';
+    if (items.length) html += '<div class="dayhdr">Coming up</div><div class="card">' + items.map(function (i) { return itemRow(i); }).join('') + '</div>';
+    html += '<div class="dayhdr">Grade items</div><div class="card">' + (leaf.length ? leaf.map(function (g) {
+      var p = g.pct;
+      return '<div class="row plain"><div class="grow"><div class="ell">' + h(g.name) + '</div>' + (g.comment ? '<div class="tiny muted ell">💬 ' + h(g.comment) + '</div>' : '') + (g.wden > 0 ? '<div class="tiny muted">worth ' + BS.round(g.wden, 2) + '% of grade</div>' : '') + '</div><div style="text-align:right;flex:none"><div class="b">' + (g.num != null && g.den ? BS.round(g.num, 2) + ' / ' + BS.round(g.den, 2) : h(g.display || '—')) + '</div>' + (p != null ? '<div class="small" style="color:' + letterColor((BS.letterFor(p) || {}).letter) + '">' + BS.round(p, 1) + '%</div>' : '') + '</div></div>';
+    }).join('') : '<div class="empty small">Nothing graded yet.</div>') + '</div>';
+    html += '<div class="dayhdr">What do I need?</div><div class="card"><div class="field"><div class="inl"><div><label>Target grade</label><select id="wTarget">' + BS.DEFAULT_SCALE.slice(0, -1).map(function (s) { return '<option value="' + s[1] + '"' + (s[0] === 'B' ? ' selected' : '') + '>' + s[0] + ' (' + s[1] + '%)</option>'; }).join('') + '</select></div><div><label>% of grade still left</label><input id="wLeft" inputmode="decimal" value="' + (doneWeight != null && doneWeight < 100 ? BS.round(100 - doneWeight, 1) : '') + '" placeholder="e.g. 25"></div></div></div><div class="pad" id="wOut" style="padding-top:0"></div></div>';
+    html += '<div class="dayhdr">Settings for this class</div><div class="card"><div class="field"><div class="inl"><div><label>Credits</label><input id="cCred" inputmode="decimal" value="' + h(st.credits[id] != null ? st.credits[id] : 3) + '"></div><div><label>Letter override</label><select id="cLet"><option value="">Auto (' + h((BS.letterFor(c.pct) || {}).letter || '—') + ')</option>' + BS.DEFAULT_SCALE.map(function (s) { return '<option' + (st.letter[id] === s[0] ? ' selected' : '') + '>' + s[0] + '</option>'; }).join('') + '<option value="P"' + (st.letter[id] === 'P' ? ' selected' : '') + '>Pass (no GPA)</option></select></div></div></div>' +
+      '<div class="field"><label>Nickname</label><input id="cName" value="' + h(st.names[id] || '') + '" placeholder="' + h(c.raw.name) + '"></div>' +
+      '<div class="row plain"><div class="grow">Hide this class (old course, club, sandbox…)</div><label class="switch"><input type="checkbox" id="cHide"' + (st.hidden[id] ? ' checked' : '') + '><i></i></label></div></div>' +
+      '<a class="btn sec" target="_blank" rel="noopener" href="' + h(safeUrl((S.snapshot.host || 'https://courses.maine.edu') + '/d2l/lms/grades/my_grades/main.d2l?ou=' + encodeURIComponent(id))) + '">Open grades in Brightspace</a>';
+    openSheet(html, function (sh) {
+      function calc() {
+        var need = BS.neededScore(c.pct, +$('#wTarget', sh).value, +$('#wLeft', sh).value), o = $('#wOut', sh);
+        if (c.pct == null) { o.innerHTML = '<span class="muted small">No current grade to work from yet.</span>'; return; }
+        if (need == null) { o.innerHTML = '<span class="muted small">Enter how much of the grade is still to come (for example, a final worth 25%).</span>'; return; }
+        o.innerHTML = need <= 0 ? '<b style="color:var(--green)">You\'ve already locked it in 🎉</b>' : need > 100 ? '<b style="color:var(--red)">You\'d need ' + need + '% — not reachable without extra credit.</b>' : 'You need about <b>' + need + '%</b> on the rest of the class.';
+      }
+      $('#wTarget', sh).addEventListener('change', calc); $('#wLeft', sh).addEventListener('input', calc); calc();
+      $('#cCred', sh).addEventListener('change', function (e) { var v = parseFloat(e.target.value); S.settings.credits[id] = isFinite(v) && v >= 0 ? v : 3; save(); render(); });
+      $('#cLet', sh).addEventListener('change', function (e) { var v = e.target.value; if (v === 'P') { S.settings.letter[id] = 'P'; S.settings.credits[id] = 0; } else if (v) S.settings.letter[id] = v; else delete S.settings.letter[id]; save(); render(); });
+      $('#cName', sh).addEventListener('change', function (e) { var v = e.target.value.trim(); if (v) S.settings.names[id] = v; else delete S.settings.names[id]; save(); render(); });
+      $('#cHide', sh).addEventListener('change', function (e) { if (e.target.checked) S.settings.hidden[id] = true; else delete S.settings.hidden[id]; save(); render(); });
+    });
+  }
+
+  function newsSheet(idx) {
+    var news = ((S.snapshot && S.snapshot.news) || []).filter(function (n) { return !S.settings.hidden[n.courseId]; });
+    var n = news[idx]; if (!n) return;
+    openSheet('<div class="muted small b">' + h(n.course) + '</div><h3>' + h(n.title) + '</h3><div class="muted small">' + (n.date ? h(fmtFull(Date.parse(n.date))) : '') + '</div><div class="card pad news" style="margin-top:12px">' + h(n.body || '(no text)') + '</div><a class="btn sec" target="_blank" rel="noopener" href="' + h(safeUrl(n.url)) + '">Open in Brightspace</a>');
+  }
+
+  function syncMenu() {
+    var html = '<h3>Sync</h3><div class="card pad small">' +
+      '<div>Brightspace data: <b>' + (S.snapshot ? h(ago(S.snapshot.fetchedAt)) : 'never') + '</b></div>' +
+      (S.ics ? '<div>Calendar feed: <b>' + h(ago(S.ics.fetchedAt)) + '</b> (' + (S.ics.items || []).length + ' items)</div>' : '') +
+      '<div>Google backend: <b>' + (backendReady() ? (S.lastFetch ? 'checked ' + h(rel(S.lastFetch)) : 'not checked yet') : 'not set up') + '</b></div>' +
+      (S.backendInfo && S.backendInfo.lastSync ? '<div>Google Calendar sync: <b>' + h(ago(S.backendInfo.lastSync.at)) + '</b></div>' : '') +
+      (S.snapshot && S.snapshot.errors && S.snapshot.errors.length ? '<div class="muted tiny" style="margin-top:6px">Skipped (not available to students): ' + h(S.snapshot.errors.slice(0, 6).join('; ')) + '</div>' : '') +
+      '</div><div class="muted small" style="margin:0 4px 12px">Grades only update when you tap the <b>Brightside Sync</b> bookmark on Brightspace (Brightspace needs you logged in). Due dates can also update hourly through the calendar feed.</div>' +
+      (backendReady() ? '<button class="btn" data-x="pull">Refresh from Google now</button><button class="btn sec" data-x="srv">Re-sync Google Calendar now</button>' : '') +
+      '<a class="btn sec" href="' + h((S.snapshot && S.snapshot.host) || 'https://courses.maine.edu') + '/d2l/home" target="_blank" rel="noopener">Open Brightspace</a><button class="btn sec" data-x="paste">Paste a sync</button>';
+    openSheet(html, function (sh) {
+      var p = $('[data-x="pull"]', sh); if (p) p.addEventListener('click', function () { closeSheet(); refresh(true); });
+      var s = $('[data-x="srv"]', sh); if (s) s.addEventListener('click', function () { s.textContent = 'Syncing…'; api({ a: 'sync' }, 90000).then(function (r) { toast('Calendar: ' + r.calendar.created + ' added, ' + r.calendar.updated + ' updated'); closeSheet(); refresh(); }).catch(function (e) { toast('⚠️ ' + e.message); s.textContent = 'Re-sync Google Calendar now'; }); });
+      $('[data-x="paste"]', sh).addEventListener('click', pasteSheet);
+    });
+  }
+
+  function pasteSheet() {
+    var html = '<h3>Paste a sync</h3><div class="muted small">On Brightspace, tap your <b>Brightside Sync</b> bookmark, then <b>Copy for Brightside app</b>. Then come back here.</div>' +
+      '<button class="btn" style="margin-top:14px" data-x="clip">Paste from clipboard</button>' +
+      '<div class="field" style="padding:12px 0 0"><label>…or paste it here</label><textarea id="pasteBox" placeholder="BS1:…"></textarea></div><button class="btn sec" data-x="box">Import</button>';
+    openSheet(html, function (sh) {
+      function done() { closeSheet(); go('home'); }
+      function fail(e) { toast('⚠️ ' + (e && e.message || e), 4000); }
+      $('[data-x="clip"]', sh).addEventListener('click', function () {
+        if (!navigator.clipboard || !navigator.clipboard.readText) { fail('Clipboard not available — paste into the box instead.'); return; }
+        navigator.clipboard.readText().then(importSnapshot).then(done).catch(fail);
+      });
+      $('[data-x="box"]', sh).addEventListener('click', function () { importSnapshot($('#pasteBox', sh).value).then(done).catch(fail); });
+    });
+  }
+
+  // ---------- bookmarklet ----------
+  var bmCache = null;
+  function getBookmarklet() {
+    var cfg = { app: APP_URL };
+    if (backendReady()) { cfg.u = S.settings.backendUrl; cfg.t = S.settings.token; }
+    var cfgJs = 'window.__BS_CFG=' + JSON.stringify(cfg) + ';';
+    var loader = 'javascript:(function(){' + cfgJs + 'var s=document.createElement("script");s.src="' + APP_URL + 'bookmarklet.min.js?"+Date.now();s.onerror=function(){alert("Brightspace blocked the loader. In Brightside → Settings → Brightspace sync button, use the Full version instead.")};document.body.appendChild(s)})();';
+    var full = (bmCache ? Promise.resolve(bmCache) : fetch('bookmarklet.min.js', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) { bmCache = t; return t; }))
+      .then(function (code) { return 'javascript:' + encodeBm(cfgJs + code); });
+    return { loader: loader.replace(/%/g, '%25').replace(/#/g, '%23'), full: full };
+  }
+  function encodeBm(code) { return code.replace(/%/g, '%25').replace(/#/g, '%23').replace(/\n/g, ' '); }
+  function copyText(txt, label) {
+    var ok = function () { toast((label || 'Copied') + ' ✓'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(txt).then(ok).catch(function () { fallbackCopy(txt); ok(); });
+    fallbackCopy(txt); ok(); return Promise.resolve();
+  }
+  function fallbackCopy(txt) { var ta = document.createElement('textarea'); ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); }
+
+  function bookmarkletSheet() {
+    var bm = getBookmarklet();
+    var html = '<h3>Brightspace sync button</h3><div class="muted small">A bookmark you tap while you\'re on Brightspace. It reads your grades and due dates using your own login' + (backendReady() ? ' and sends them straight to your Google backend.' : ' and copies them for this app. (Set up the Google backend first if you want it to send automatically — then copy this again.)') + '</div>' +
+      '<div class="dayhdr">On iPhone (Safari)</div><div class="card pad"><ol class="steps">' +
+      '<li>Tap <b>Copy sync button</b> below.</li><li>In Safari, open any page, tap the <b>Share</b> button → <b>Add Bookmark</b>, name it <b>Brightside Sync</b>, Save.</li>' +
+      '<li>Open Bookmarks, tap <b>Edit</b>, tap <b>Brightside Sync</b>, clear the address and paste. Done.</li>' +
+      '<li>To sync: go to <b>courses.maine.edu</b>, log in, open Bookmarks and tap <b>Brightside Sync</b>.</li></ol></div>' +
+      '<button class="btn" data-x="loader">Copy sync button</button>' +
+      '<div class="dayhdr">On a Mac or PC</div><div class="card pad small">Drag this to your bookmarks bar: <a id="bmDrag" href="#" style="display:inline-block;padding:6px 12px;border-radius:10px;background:var(--accent);color:#fff;font-weight:600;margin:4px 0">☀️ Brightside Sync</a><br>Then click it on Brightspace. It works great from a laptop too — your phone gets the data through Google.</div>' +
+      '<div class="dayhdr">If it doesn\'t run</div><div class="card pad small">Some school sites block loading code from another site. The full version has everything inside the bookmark (it\'s long, but works the same).<button class="btn sec" style="margin-top:10px" data-x="full">Copy full version</button></div>';
+    openSheet(html, function (sh) {
+      $('#bmDrag', sh).setAttribute('href', bm.loader);
+      $('#bmDrag', sh).addEventListener('click', function (e) { e.preventDefault(); toast('Drag it to your bookmarks bar'); });
+      $('[data-x="loader"]', sh).addEventListener('click', function () { copyText(bm.loader, 'Sync button copied'); });
+      var fb = $('[data-x="full"]', sh);
+      fb.addEventListener('click', function () {
+        // iOS needs the clipboard write inside the tap, so use cached text when possible
+        if (bmCache) { copyText('javascript:' + encodeBm('window.__BS_CFG=' + JSON.stringify(backendReady() ? { app: APP_URL, u: S.settings.backendUrl, t: S.settings.token } : { app: APP_URL }) + ';' + bmCache), 'Full version copied'); return; }
+        bm.full.then(function (t) { return copyText(t, 'Full version copied'); }).catch(function (e) { toast('⚠️ ' + e.message); });
+      });
+      bm.full.catch(function () {});
+    });
+  }
+
+  function backendSheet() {
+    var st = S.settings;
+    var html = '<h3>Google backend</h3><div class="muted small">Your own free helper in your Google account. It adds every due date and exam to Google Calendar with reminders on your phone, emails you when something new is posted, finds your free time for studying, and stores your latest sync so this app can load it anywhere.</div>' +
+      '<div class="dayhdr">Set it up once</div><div class="card pad"><ol class="steps">' +
+      '<li>Tap <b>Copy backend code</b>, then <b>Open Apps Script</b> (log in with the Google account whose calendar you use).</li>' +
+      '<li>Select all the sample code in <b>Code.gs</b>, paste over it, and press <b>Save</b> (💾).</li>' +
+      '<li><i>Optional but great:</i> in Brightspace open <b>Calendar → Subscribe</b>, copy the feed link and paste it between the quotes after <code>ICS_URL:</code> at the top. Then due dates refresh every hour on their own.</li>' +
+      '<li>Choose <b>setup</b> in the function menu and press <b>Run</b>. Approve the permissions (Advanced → Go to project). Copy the <b>TOKEN</b> it prints.</li>' +
+      '<li><b>Deploy → New deployment</b> → gear → <b>Web app</b>. Execute as <b>Me</b>, access <b>Anyone</b> → Deploy. Copy the <b>Web app URL</b>. <span class="muted">(If your @maine.edu account won\'t allow “Anyone”, do this whole setup with a personal Gmail instead.)</span></li>' +
+      '<li>Paste both below and tap <b>Test & save</b>. Then re-copy the sync button so it sends straight to Google.</li></ol>' +
+      '<button class="btn sec" data-x="copycode">Copy backend code</button><a class="btn sec" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Open Apps Script</a></div>' +
+      '<div class="card"><div class="field"><label>Web app URL</label><input id="bUrl" placeholder="https://script.google.com/macros/s/…/exec" value="' + h(st.backendUrl) + '" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
+      '<div class="field"><label>Token</label><input id="bTok" placeholder="from the setup log" value="' + h(st.token) + '" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>' +
+      '<button class="btn" data-x="test">Test & save</button>' + (backendReady() ? '<button class="btn danger" data-x="disc">Disconnect</button>' : '') +
+      '<div class="muted tiny" style="margin:12px 4px">Your token is a password: anyone with it and the URL could read your synced data. It only lives on this phone and in the bookmark. To change it, run <code>newToken</code> in Apps Script.</div>';
+    openSheet(html, function (sh) {
+      var codeCache = null;
+      fetch('backend.gs', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (t) { codeCache = t; }).catch(function () {});
+      $('[data-x="copycode"]', sh).addEventListener('click', function () {
+        if (codeCache) copyText(codeCache, 'Backend code copied');
+        else fetch('backend.gs').then(function (r) { return r.text(); }).then(function (t) { codeCache = t; return copyText(t, 'Backend code copied'); }).catch(function (e) { toast('⚠️ ' + e.message); });
+      });
+      $('[data-x="test"]', sh).addEventListener('click', function (e) {
+        var url = $('#bUrl', sh).value.trim(), tok = $('#bTok', sh).value.trim(), btn = e.target;
+        if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('⚠️ That URL should start with https://script.google.com/'); return; }
+        if (tok.length < 16) { toast('⚠️ Token looks too short'); return; }
+        var old = { u: S.settings.backendUrl, t: S.settings.token };
+        S.settings.backendUrl = url; S.settings.token = tok; btn.textContent = 'Testing…'; btn.disabled = true;
+        api({ a: 'status' }, 40000).then(function (j) {
+          save(); toast('Connected ✓ (' + (j.tz || '') + ')'); closeSheet(); refresh();
+        }).catch(function (err) {
+          S.settings.backendUrl = old.u; S.settings.token = old.t; btn.textContent = 'Test & save'; btn.disabled = false;
+          toast('⚠️ ' + (err.name === 'AbortError' ? 'Timed out' : err.message), 4500);
+        });
+      });
+      var d = $('[data-x="disc"]', sh); if (d) d.addEventListener('click', function () { if (!confirm('Disconnect the Google backend from this phone?')) return; S.settings.backendUrl = ''; S.settings.token = ''; S.busy = []; S.studyEvents = []; save(); closeSheet(); render(); });
+    });
+  }
+
+  function setupSheet() {
+    var steps = [
+      [standalone(), 'Add Brightside to your Home Screen', 'In Safari tap Share → Add to Home Screen, then open it from there.', null],
+      [backendReady(), 'Connect the Google backend', 'Calendar with reminders, new-item emails, free-time study planning.', 'backend'],
+      [!!(S.snapshot), 'Add the Brightspace sync button', 'A bookmark that reads your grades and due dates.', 'bookmarklet'],
+      [!!(S.snapshot), 'Run it once on courses.maine.edu', 'Log in, tap the bookmark. Re-run whenever you want fresh grades.', null]
+    ];
+    var html = '<h3>Setup</h3><div class="muted small">Do these once. Grades and to-dos show up as soon as you run the sync button.</div><div class="card" style="margin-top:14px">' +
+      steps.map(function (s, i) { return '<div class="row' + (s[3] ? ' tap' : '') + '"' + (s[3] ? ' data-go="' + s[3] + '"' : '') + '><div class="kicon" style="background:' + (s[0] ? 'var(--green)' : 'var(--card2)') + ';color:#fff;font-weight:700">' + (s[0] ? '✓' : '<span style="color:var(--sub)">' + (i + 1) + '</span>') + '</div><div class="grow"><div class="b">' + h(s[1]) + '</div><div class="small muted">' + h(s[2]) + '</div></div>' + (s[3] ? '<span class="chev">›</span>' : '') + '</div>'; }).join('') +
+      '</div><div class="muted small" style="margin:6px 4px 14px">Skip the Google backend if you like — the sync button can copy data straight into the app instead. You lose automatic calendar reminders and free-time study planning.</div>' +
+      '<a class="btn sec" href="https://courses.maine.edu/d2l/home" target="_blank" rel="noopener">Open Brightspace</a>';
+    openSheet(html, function (sh) { $$('[data-go]', sh).forEach(function (r) { r.addEventListener('click', function () { var g = r.dataset.go; if (g === 'backend') backendSheet(); else bookmarkletSheet(); }); }); });
+  }
+
+  function studySettingsSheet() {
+    var st = S.settings.study;
+    function opt(v, cur, label) { return '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + label + '</option>'; }
+    var hours = []; for (var i = 5; i <= 24; i++) hours.push(i);
+    function hl(x) { return x === 24 ? 'midnight' : x === 12 ? 'noon' : (x % 12) + (x < 12 ? ' AM' : ' PM'); }
+    var html = '<h3>Study settings</h3><div class="card">' +
+      '<div class="field"><div class="inl"><div><label>Earliest</label><select id="sDS">' + hours.slice(0, -1).map(function (x) { return opt(x, st.dayStart, hl(x)); }).join('') + '</select></div><div><label>Latest</label><select id="sDE">' + hours.slice(1).map(function (x) { return opt(x, st.dayEnd, hl(x)); }).join('') + '</select></div></div></div>' +
+      '<div class="field"><div class="inl"><div><label>Block length</label><select id="sBL">' + [30, 45, 60, 90, 120].map(function (x) { return opt(x, st.blockMin, x + ' min'); }).join('') + '</select></div><div><label>Start studying</label><select id="sDB">' + [2, 3, 4, 5, 7].map(function (x) { return opt(x, st.daysBefore, x + ' days before'); }).join('') + '</select></div></div></div>' +
+      '<div class="field"><label>I prefer to study</label><select id="sPF">' + opt('morning', st.prefer, 'Mornings') + opt('afternoon', st.prefer, 'Afternoons') + opt('evening', st.prefer, 'Evenings') + opt('any', st.prefer, 'Whenever (earliest free)') + '</select></div>' +
+      '<div class="row plain"><div class="grow">Also plan time for assignments & quizzes</div><label class="switch"><input type="checkbox" id="sIA"' + (st.includeAssignments ? ' checked' : '') + '><i></i></label></div></div>' +
+      '<button class="btn" data-close>Done</button>';
+    openSheet(html, function (sh) {
+      function upd() {
+        var ds = +$('#sDS', sh).value, de = +$('#sDE', sh).value; if (de <= ds) { de = Math.min(24, ds + 2); $('#sDE', sh).value = de; }
+        S.settings.study = { dayStart: ds, dayEnd: de, blockMin: +$('#sBL', sh).value, daysBefore: +$('#sDB', sh).value, prefer: $('#sPF', sh).value, includeAssignments: $('#sIA', sh).checked };
+        save(); render();
+      }
+      $$('select,input', sh).forEach(function (x) { x.addEventListener('change', upd); });
+    });
+  }
+
+  function changelogSheet() {
+    openSheet('<h3>What’s new</h3>' + CHANGELOG.map(function (c) { return '<div class="dayhdr">Version ' + h(c[0]) + '</div><div class="card pad"><ul style="margin:0;padding-left:20px">' + c[1].map(function (x) { return '<li style="margin:4px 0">' + h(x) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '<button class="btn" data-close>Nice</button>');
+  }
+
+  // ---------- actions ----------
+  function addBlock(id) {
+    var plan = studyPlan(), b = plan.blocks.filter(function (x) { return x.id === id; })[0];
+    if (!b) return Promise.resolve();
+    if (S.added[id]) {
+      var ev = S.added[id];
+      if (backendReady() && ev && ev !== 'link') return api({ a: 'delStudy', id: ev }).then(function () { delete S.added[id]; save(); render(); toast('Removed from calendar'); refresh(); }).catch(function (e) { toast('⚠️ ' + e.message); });
+      delete S.added[id]; save(); render(); return Promise.resolve();
+    }
+    if (!backendReady()) {
+      window.open(BS.googleTemplateUrl('📚 ' + b.title, Date.parse(b.start), Date.parse(b.end), b.focus), '_blank');
+      S.added[id] = 'link'; save(); render(); return Promise.resolve();
+    }
+    return api({ a: 'addStudy', s: b.start, e: b.end, title: '📚 ' + b.title, d: b.focus + '\nPlanned by Brightside', id: id }).then(function (r) { S.added[id] = r.id; save(); render(); });
+  }
+  function addAll() {
+    var list = studyPlan().blocks.filter(function (b) { return !S.added[b.id]; });
+    if (!list.length) return;
+    if (!backendReady()) { exportBlocksIcs(list); return; }
+    toast('Adding ' + list.length + ' blocks…', 8000);
+    var p = Promise.resolve(), n = 0;
+    list.forEach(function (b) { p = p.then(function () { return addBlock(b.id).then(function () { n++; }); }); });
+    p.then(function () { toast('Added ' + n + ' study blocks ✓'); refresh(); }).catch(function (e) { toast('⚠️ ' + e.message); });
+  }
+  function shareFile(name, text, mime) {
+    var file = null; try { file = new File([text], name, { type: mime }); } catch (e) {}
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file], title: name }).catch(function () {});
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
+  function exportIcs() {
+    var items = allItems().filter(function (i) { var t = BS.itemTime(i); return !i.done && !i.opensLater && t && t > Date.now(); });
+    if (!items.length) { toast('Nothing upcoming to export'); return; }
+    shareFile('brightspace-deadlines.ics', BS.buildIcs(items, { name: 'Brightspace' }), 'text/calendar');
+  }
+  function exportBlocksIcs(list) {
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Brightside//EN'];
+    function d(x) { return new Date(x).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+    list.forEach(function (b) { L.push('BEGIN:VEVENT', 'UID:' + b.id.replace(/[^\w.:-]/g, '_') + '@brightside', 'DTSTAMP:' + d(Date.now()), 'DTSTART:' + d(b.start), 'DTEND:' + d(b.end), 'SUMMARY:📚 ' + b.title.replace(/[,;\\]/g, ' '), 'DESCRIPTION:' + b.focus.replace(/[,;\\]/g, ' '), 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Study time', 'TRIGGER:-PT15M', 'END:VALARM', 'END:VEVENT'); S.added[b.id] = 'link'; });
+    L.push('END:VCALENDAR'); save(); render();
+    shareFile('study-plan.ics', L.join('\r\n'), 'text/calendar');
+  }
+  function backup() { shareFile('brightside-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ brightsideBackup: 1, at: new Date().toISOString(), state: S }), 'application/json'); }
+  function restore(file) {
+    var r = new FileReader();
+    r.onload = function () {
+      try { var o = JSON.parse(r.result); if (!o.brightsideBackup || !o.state) throw new Error('Not a Brightside backup'); S = merge(defaults(), o.state); save(); render(); toast('Restored ✓'); }
+      catch (e) { toast('⚠️ ' + e.message); }
+    };
+    r.readAsText(file);
+  }
+
+  // ---------- event binding ----------
+  function bind() {
+    var app = $('#app');
+    $$('[data-item]', app).forEach(function (el) { el.addEventListener('click', function (e) { if (e.target.closest('[data-check]')) return; itemSheet(el.dataset.item); }); });
+    $$('[data-check]', app).forEach(function (el) { el.addEventListener('click', function (e) { e.stopPropagation(); var it = findItem(el.dataset.check); if (it) toggleDone(it.key, !it.done); }); });
+    $$('[data-course]', app).forEach(function (el) { el.addEventListener('click', function () { courseSheet(el.dataset.course); }); });
+    $$('[data-news]', app).forEach(function (el) { el.addEventListener('click', function () { newsSheet(+el.dataset.news); }); });
+    $$('[data-filter]', app).forEach(function (el) { el.addEventListener('click', function () { ui.todoFilter = el.dataset.filter; render(); }); });
+    $$('[data-addblock]', app).forEach(function (el) { el.addEventListener('click', function () { el.textContent = '…'; addBlock(el.dataset.addblock).catch(function (e) { toast('⚠️ ' + e.message); render(); }); }); });
+    $$('[data-set]', app).forEach(function (el) { el.addEventListener('change', function () { S.settings[el.dataset.set] = el.value.trim(); save(); }); });
+    $$('[data-act]', app).forEach(function (el) {
+      var act = el.dataset.act, evt = el.tagName === 'INPUT' ? 'change' : 'click';
+      el.addEventListener(evt, function (e) {
+        if (el.tagName === 'A') e.preventDefault();
+        switch (act) {
+          case 'refresh': refresh(true); break;
+          case 'syncmenu': syncMenu(); break;
+          case 'setup': setupSheet(); break;
+          case 'paste': pasteSheet(); break;
+          case 'bookmarklet': bookmarkletSheet(); break;
+          case 'backend': backendSheet(); break;
+          case 'gotodo': go('todo'); break;
+          case 'gogrades': go('grades'); break;
+          case 'gostudy': e.stopPropagation(); go('study'); break;
+          case 'goexams': e.stopPropagation(); ui.todoFilter = 'exam'; go('todo'); break;
+          case 'exportics': exportIcs(); break;
+          case 'showdone': ui.showDone = el.checked; render(); break;
+          case 'studyset': studySettingsSheet(); break;
+          case 'addall': addAll(); break;
+          case 'gpaset': go('settings'); break;
+          case 'changelog': changelogSheet(); break;
+          case 'backup': backup(); break;
+          case 'restore': $('#restoreFile').click(); break;
+          case 'reset': if (confirm('Erase all Brightside data on this phone? (Make a backup first if unsure.)')) { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.bak'); S = defaults(); render(); toast('Erased'); } break;
+          case 'notify':
+            if (el.checked && 'Notification' in window) {
+              Notification.requestPermission().then(function (p) { S.settings.notify = p === 'granted'; if (p !== 'granted') toast('Notifications not allowed — alerts will show inside the app'); save(); render(); });
+            } else { S.settings.notify = el.checked; save(); }
+            break;
+        }
+      });
+    });
+    var rf = $('#restoreFile'); if (rf) rf.addEventListener('change', function () { if (rf.files[0]) restore(rf.files[0]); });
+  }
+
+  // ---------- kind overrides (applied inside allItems) ----------
+  var _allItems = allItems;
+  allItems = function () {
+    var ov = S.settings.kindOverride || {};
+    return _allItems().map(function (i) { if (ov[i.key]) { i._origKind = i.kind; i.kind = ov[i.key]; } return i; });
+  };
+
+  // ---------- start ----------
+  function start() {
+    render();
+    if (location.hash === '#paste') { history.replaceState(null, '', '#home'); pasteSheet(); }
+    if (location.hash === '#synced') { history.replaceState(null, '', '#home'); }
+    if (S.lastVersionSeen && S.lastVersionSeen !== APP_VERSION) changelogSheet();
+    S.lastVersionSeen = APP_VERSION; save();
+    checkAlerts();
+    if (backendReady()) refresh();
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState !== 'visible') return;
+      if (backendReady() && Date.now() - S.lastFetch > 5 * MIN) refresh(); else { checkAlerts(); render(); }
+    });
+    setInterval(function () { if (document.visibilityState === 'visible') { if (backendReady() && Date.now() - S.lastFetch > 15 * MIN) refresh(); else checkAlerts(); } }, 60000);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+  window.addEventListener('error', function (e) { try { toast('⚠️ ' + (e.message || 'Error'), 4000); } catch (x) {} });
+  start();
+})();

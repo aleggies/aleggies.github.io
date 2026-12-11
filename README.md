@@ -1,3 +1,6 @@
-# Shroomstead
+# aleggies.github.io
 
-A cozy voxel mushroom farm tycoon. Play at https://aleggies.github.io/shroomstead/ and add it to your Home Screen from Safari.
+- **Shroomstead**: a cozy voxel mushroom farm tycoon. https://aleggies.github.io/shroomstead/
+- **Brightside**: Brightspace grades, to-dos, exam alerts and study planning. https://aleggies.github.io/brightside/
+
+Open either in Safari and use Share → Add to Home Screen. No personal data is stored in this repo. Each app keeps its data on your phone (and, for Brightside, in your own Google account).

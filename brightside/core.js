@@ -1,0 +1,491 @@
+/* Brightside core — pure logic shared by the phone app, the Brightspace sync button and the Google backend.
+   No DOM, no network. Everything here is unit-tested (see tests). */
+(function (root) {
+  'use strict';
+  var BS = {};
+  var DAY = 86400000, HOUR = 3600000, MIN = 60000;
+
+  // ---------- small helpers ----------
+  function num(v) { return (typeof v === 'number' && isFinite(v)) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : null); }
+  function clean(s) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim(); }
+  function iso(d) { if (d == null || d === '') return null; var t = (d instanceof Date) ? d.getTime() : Date.parse(d); return isFinite(t) ? new Date(t).toISOString() : null; }
+  BS.num = num; BS.clean = clean; BS.iso = iso;
+
+  // Remove the "- Due" / "- Available" style suffixes Brightspace adds to calendar titles.
+  var SUFFIX = /\s*[-–:]\s*(due|due date|availability ends|availability starts|available|availability|starts|start|ends|end|unlock(s)?|unlock (starts|ends)|end date|start date|closes|opens)\s*$/i;
+  BS.stripSuffix = function (t) { t = clean(t); var prev; do { prev = t; t = t.replace(SUFFIX, ''); } while (t !== prev && t); return t || clean(prev); };
+  BS.suffixRole = function (t) {
+    var m = clean(t).match(SUFFIX); if (!m) return 'none';
+    var w = m[1].toLowerCase();
+    if (/^due/.test(w)) return 'due';
+    if (/end|closes/.test(w)) return 'end';
+    return 'start';
+  };
+
+  // ---------- classify an item ----------
+  var EXAM_RE = /\b(exams?|midterms?|mid-term|prelims?|tests?|final exam|finals?)\b/i;
+  var NOT_EXAM_RE = /\b(practice|review|study guide|guide|prep|sign[ -]?up|survey|extra credit|test run|retake request|corrections?|reflection|final (project|paper|essay|report|presentation|draft|portfolio))\b/i;
+  BS.classify = function (title, hint) {
+    var t = clean(title); hint = String(hint || '').toLowerCase();
+    var examish = EXAM_RE.test(t) && !NOT_EXAM_RE.test(t);
+    if (examish && (hint === 'quiz' || hint === 'event' || hint === '' || hint === 'other' || hint === 'exam')) return 'exam';
+    if (hint === 'exam') return 'exam';
+    if (hint === 'quiz') return 'quiz';
+    if (hint === 'assignment' || hint === 'dropbox') return 'assignment';
+    if (hint === 'discussion') return 'discussion';
+    if (hint === 'survey' || hint === 'checklist' || hint === 'selfassessment') return 'task';
+    if (/\bquiz(zes)?\b/i.test(t)) return 'quiz';
+    if (/\b(discussion|post|reply|forum)\b/i.test(t)) return 'discussion';
+    if (/\b(assignment|homework|hw\d*|lab|paper|essay|project|report|worksheet|problem set|submission|draft|presentation)\b/i.test(t)) return 'assignment';
+    return 'event';
+  };
+  // D2L content ActivityType -> hint
+  BS.activityHint = function (a) {
+    return ({ 3: 'assignment', 4: 'quiz', 5: 'discussion', 6: 'discussion', 10: 'checklist', 11: 'selfassessment', 12: 'survey' })[a] || '';
+  };
+  // D2L calendar AssociatedEntityType -> hint
+  BS.entityHint = function (t) {
+    t = String(t || '');
+    if (/Dropbox/i.test(t)) return 'assignment';
+    if (/Quiz/i.test(t)) return 'quiz';
+    if (/Discussion/i.test(t)) return 'discussion';
+    if (/Survey/i.test(t)) return 'survey';
+    if (/Checklist/i.test(t)) return 'checklist';
+    return '';
+  };
+  BS.KINDS = {
+    exam: { label: 'Exam', icon: '🎓', color: '#ff3b30' },
+    quiz: { label: 'Quiz', icon: '✏️', color: '#ff9500' },
+    assignment: { label: 'Assignment', icon: '📄', color: '#007aff' },
+    discussion: { label: 'Discussion', icon: '💬', color: '#5856d6' },
+    task: { label: 'Task', icon: '☑️', color: '#34c759' },
+    event: { label: 'Event', icon: '📅', color: '#8e8e93' }
+  };
+
+  // ---------- grades ----------
+  BS.DEFAULT_SCALE = [ // UMaine-style letter cutoffs and quality points
+    ['A', 93, 4.0], ['A-', 90, 3.67], ['B+', 87, 3.33], ['B', 83, 3.0], ['B-', 80, 2.67], ['C+', 77, 2.33],
+    ['C', 73, 2.0], ['C-', 70, 1.67], ['D+', 67, 1.33], ['D', 63, 1.0], ['D-', 60, 0.67], ['F', 0, 0]
+  ];
+  BS.letterFor = function (pct, scale) {
+    scale = scale || BS.DEFAULT_SCALE; if (pct == null || !isFinite(pct)) return null;
+    for (var i = 0; i < scale.length; i++) if (pct >= scale[i][1] - 1e-9) return { letter: scale[i][0], points: scale[i][2] };
+    var last = scale[scale.length - 1]; return { letter: last[0], points: last[2] };
+  };
+  BS.pointsForLetter = function (letter, scale) {
+    scale = scale || BS.DEFAULT_SCALE; letter = clean(letter).toUpperCase();
+    for (var i = 0; i < scale.length; i++) if (scale[i][0] === letter) return scale[i][2];
+    return null;
+  };
+  function parsePct(s) { var m = String(s || '').match(/(-?\d+(?:\.\d+)?)\s*%/); return m ? +m[1] : null; }
+  function parseFrac(s) { var m = String(s || '').match(/(-?\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/); return m && +m[2] > 0 ? (+m[1] / +m[2]) * 100 : null; }
+  BS.parsePct = parsePct;
+
+  // Normalise one D2L GradeValue
+  BS.normGradeValue = function (g) {
+    if (!g) return null;
+    var n = num(g.PointsNumerator), d = num(g.PointsDenominator), wn = num(g.WeightedNumerator), wd = num(g.WeightedDenominator);
+    var pct = (n != null && d) ? n / d * 100 : (parsePct(g.DisplayedGrade) != null ? parsePct(g.DisplayedGrade) : parseFrac(g.DisplayedGrade));
+    return {
+      id: String(g.GradeObjectIdentifier != null ? g.GradeObjectIdentifier : ''), name: clean(g.GradeObjectName),
+      type: num(g.GradeObjectType), num: n, den: d, wnum: wn, wden: wd, display: clean(g.DisplayedGrade), pct: pct != null ? round(pct, 2) : null,
+      comment: clean(g.Comments && g.Comments.Text).slice(0, 400)
+    };
+  };
+  function round(x, p) { var f = Math.pow(10, p || 0); return Math.round(x * f) / f; }
+  BS.round = round;
+
+  // Work out a course percentage. final = normalised final-calculated grade or null; items = normalised grade values.
+  BS.coursePercent = function (final, items) {
+    if (final && final.pct != null) return { pct: round(final.pct, 2), source: 'brightspace', display: final.display };
+    items = (items || []).filter(function (g) { return g && g.type !== 8 && g.type !== 9 && g.type !== 4 && g.type !== 2 && g.type !== 3; });
+    var cats = items.filter(function (g) { return g.type === 10; });
+    var leaf = items.filter(function (g) { return g.type !== 10; });
+    function sumW(list) { var a = 0, b = 0; list.forEach(function (g) { if (g.wnum != null && g.wden > 0) { a += g.wnum; b += g.wden; } }); return b > 0 ? a / b * 100 : null; }
+    function sumP(list) { var a = 0, b = 0; list.forEach(function (g) { if (g.num != null && g.den > 0) { a += g.num; b += g.den; } }); return b > 0 ? a / b * 100 : null; }
+    var p = sumW(leaf); if (p != null) return { pct: round(p, 2), source: 'weighted' };
+    p = sumW(cats); if (p != null) return { pct: round(p, 2), source: 'weighted' };
+    p = sumP(leaf); if (p != null) return { pct: round(p, 2), source: 'points' };
+    return { pct: null, source: 'none' };
+  };
+
+  // GPA over courses: [{credits, pct|letter, include}]
+  BS.gpa = function (courses, scale) {
+    var qp = 0, cr = 0, used = [];
+    (courses || []).forEach(function (c) {
+      if (c.include === false) return;
+      var credits = num(c.credits); if (!(credits > 0)) return;
+      var pts = c.letter ? BS.pointsForLetter(c.letter, scale) : null;
+      if (pts == null && c.pct != null) { var l = BS.letterFor(c.pct, scale); pts = l && l.points; }
+      if (pts == null) return;
+      qp += pts * credits; cr += credits; used.push(c);
+    });
+    return { gpa: cr ? round(qp / cr, 2) : null, credits: cr, qualityPoints: qp, used: used.length };
+  };
+  BS.cumulativeGpa = function (termGpa, termCredits, priorGpa, priorCredits) {
+    priorGpa = num(priorGpa); priorCredits = num(priorCredits);
+    if (termGpa == null) return priorGpa;
+    if (!(priorCredits > 0) || priorGpa == null) return termGpa;
+    return round((termGpa * termCredits + priorGpa * priorCredits) / (termCredits + priorCredits), 2);
+  };
+  // Score needed on the remaining work to finish at `target` %, when `current` % is earned on `doneWeight` % of the course.
+  BS.neededScore = function (current, target, remainingWeight) {
+    current = num(current); target = num(target); remainingWeight = num(remainingWeight);
+    if (current == null || target == null || !(remainingWeight > 0) || remainingWeight > 100) return null;
+    var done = 100 - remainingWeight;
+    return round((target * 100 - current * done) / remainingWeight, 1);
+  };
+
+  // ---------- items ----------
+  // Merge item lists. Items: {key, courseId, course, title, kind, due, start, end, url, done, source, desc}
+  BS.matchKey = function (it) {
+    var t = BS.stripSuffix(it.title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    var d = it.due || it.start || '';
+    return t + '|' + (d ? d.slice(0, 10) : '');
+  };
+  BS.mergeItems = function (lists) {
+    var byKey = {}, byMatch = {}, out = [];
+    (lists || []).forEach(function (list) {
+      (list || []).forEach(function (it) {
+        if (!it || !it.title) return;
+        var existing = byKey[it.key] || byMatch[BS.matchKey(it)];
+        if (existing) {
+          // keep first (higher priority) but fill gaps
+          ['due', 'start', 'end', 'url', 'course', 'courseId', 'desc'].forEach(function (f) { if (!existing[f] && it[f]) existing[f] = it[f]; });
+          if (it.done) existing.done = true;
+          if (it.kind === 'exam' && existing.kind !== 'exam') existing.kind = 'exam';
+          return;
+        }
+        var copy = {}; for (var k in it) copy[k] = it[k];
+        out.push(copy); byKey[copy.key] = copy; byMatch[BS.matchKey(copy)] = copy;
+      });
+    });
+    return out;
+  };
+  // For an exam given as an availability window (e.g. quiz open 9–11 AM), the exam happens when it opens.
+  BS.itemTime = function (it) {
+    var t = Date.parse(it.due || it.start || it.end || ''); if (!isFinite(t)) return null;
+    if (it.kind === 'exam' && it.start) { var s = Date.parse(it.start); if (isFinite(s) && s < t && t - s <= 4 * HOUR) return s; }
+    return t;
+  };
+  BS.sortItems = function (items) { return items.slice().sort(function (a, b) { var x = BS.itemTime(a), y = BS.itemTime(b); if (x == null) return 1; if (y == null) return -1; return x - y || String(a.title).localeCompare(b.title); }); };
+
+  // Turn Brightspace calendar events (EventDataInfo) into items, collapsing Available/Due/End triples.
+  BS.itemsFromCalendar = function (events, courseNames, base) {
+    var groups = {}, order = [];
+    (events || []).forEach(function (e) {
+      if (!e || !e.Title) return;
+      var ent = e.AssociatedEntity || {};
+      var hasEnt = e.IsAssociatedWithEntity !== false && ent.AssociatedEntityId != null && ent.AssociatedEntityType;
+      var gk = hasEnt ? (e.OrgUnitId + ':' + ent.AssociatedEntityType + ':' + ent.AssociatedEntityId) : ('ev:' + e.CalendarEventId);
+      if (!groups[gk]) { groups[gk] = []; order.push(gk); }
+      groups[gk].push(e);
+    });
+    var out = [];
+    order.forEach(function (gk) {
+      var evs = groups[gk];
+      function role(e) {
+        if (e.EventType === 6) return 'due'; if (e.EventType === 3 || e.EventType === 5) return 'end'; if (e.EventType === 2 || e.EventType === 4) return 'start';
+        if (e.EventType === 1) return 'none';
+        return BS.suffixRole(e.Title);
+      }
+      var pick = null, start = null, end = null;
+      evs.forEach(function (e) { var r = role(e); if (r === 'due' && !pick) pick = e; if (r === 'start') start = e; if (r === 'end') end = e; });
+      if (!pick) pick = end || evs.filter(function (e) { return role(e) === 'none'; })[0] || null;
+      var onlyStart = !pick;
+      if (!pick) pick = start || evs[0];
+      var e0 = pick, ent = e0.AssociatedEntity || {};
+      var hint = BS.entityHint(ent.AssociatedEntityType);
+      var title = BS.stripSuffix(e0.Title);
+      var allDay = !!e0.IsAllDayEvent;
+      var when = iso(e0.EndDateTime) || iso(e0.StartDateTime);
+      // A plain instructor event (no entity) has a real start; use start as the moment it happens.
+      if (!hint) when = iso(e0.StartDateTime) || when;
+      var kind = BS.classify(title, hint || 'event');
+      var link = ent.Link || e0.CalendarEventViewUrl || '';
+      if (link && base && link.charAt(0) === '/') link = base + link;
+      out.push({
+        key: 'bs:' + gk, courseId: String(e0.OrgUnitId || ''), course: (courseNames && courseNames[e0.OrgUnitId]) || clean(e0.OrgUnitName),
+        title: title, kind: kind, due: onlyStart ? null : when, start: hint ? (start ? iso(start.StartDateTime) : null) : iso(e0.StartDateTime),
+        end: hint ? null : iso(e0.EndDateTime), allDay: allDay, url: link, done: false, source: 'calendar',
+        desc: clean(String(e0.Description || '').replace(/<[^>]*>/g, ' ')).slice(0, 500),
+        opensLater: onlyStart || undefined
+      });
+    });
+    return out;
+  };
+
+  // D2L content ScheduledItems -> items
+  BS.itemsFromScheduled = function (list, courseNames, base) {
+    return (list || []).map(function (s) {
+      var hint = BS.activityHint(s.ActivityType);
+      var kind = BS.classify(s.ItemName, hint || 'other');
+      var ent = ({ assignment: 'D2L.LE.Dropbox.Dropbox', quiz: 'D2L.LE.Quizzing.Quiz', discussion: s.ActivityType === 5 ? 'D2L.LE.Discussions.DiscussionForum' : 'D2L.LE.Discussions.DiscussionTopic', survey: 'D2L.LE.Survey.Survey', checklist: 'D2L.LE.Checklist.ChecklistItem' })[hint];
+      var url = s.ItemUrl || ''; if (url && base && url.charAt(0) === '/') url = base + url;
+      return {
+        key: ent ? ('bs:' + s.OrgUnitId + ':' + ent + ':' + s.ItemId) : ('bs:item:' + s.OrgUnitId + ':' + s.ItemId),
+        courseId: String(s.OrgUnitId || ''), course: (courseNames && courseNames[s.OrgUnitId]) || '',
+        title: clean(s.ItemName), kind: kind, due: iso(s.DueDate) || iso(s.EndDate), start: iso(s.StartDate), url: url,
+        done: !!s.DateCompleted || !!s.IsExempt, source: 'content'
+      };
+    }).filter(function (i) { return i.title; });
+  };
+
+  // Quizzes (QuizReadData) -> items
+  BS.itemsFromQuizzes = function (ou, list, courseName, base) {
+    return (list || []).filter(function (q) { return q && q.IsActive !== false; }).map(function (q) {
+      var title = clean(q.Name);
+      return {
+        key: 'bs:' + ou + ':D2L.LE.Quizzing.Quiz:' + q.QuizId, courseId: String(ou), course: courseName || '', title: title,
+        kind: BS.classify(title, 'quiz'), due: iso(q.DueDate) || iso(q.EndDate), start: iso(q.StartDate),
+        url: base ? base + '/d2l/lms/quizzing/user/quiz_summary.d2l?ou=' + ou + '&qi=' + q.QuizId : '', done: false, source: 'quiz'
+      };
+    }).filter(function (i) { return i.due || i.start; });
+  };
+  // Dropbox folders -> items
+  BS.itemsFromDropbox = function (ou, list, courseName, base) {
+    return (list || []).filter(function (f) { return f && !f.IsHidden; }).map(function (f) {
+      var title = clean(f.Name);
+      return {
+        key: 'bs:' + ou + ':D2L.LE.Dropbox.Dropbox:' + f.Id, courseId: String(ou), course: courseName || '', title: title,
+        kind: BS.classify(title, 'assignment'), due: iso(f.DueDate) || iso(f.Availability && f.Availability.EndDate), start: iso(f.Availability && f.Availability.StartDate),
+        url: base ? base + '/d2l/lms/dropbox/user/folder_submit_files.d2l?ou=' + ou + '&db=' + f.Id : '', done: false, source: 'dropbox'
+      };
+    }).filter(function (i) { return i.due; });
+  };
+
+  // Mark items done when a matching grade has a score.
+  BS.markGradedDone = function (items, courses) {
+    var graded = {};
+    (courses || []).forEach(function (c) { (c.grades || []).forEach(function (g) { if (g.num != null || (g.display && g.pct != null)) graded[c.id + '|' + g.name.toLowerCase()] = true; }); });
+    (items || []).forEach(function (it) { if (graded[it.courseId + '|' + BS.stripSuffix(it.title).toLowerCase()]) { it.done = true; it.graded = true; } });
+    return items;
+  };
+
+  // ---------- iCalendar ----------
+  // tzToUtc(y,mo,d,h,mi,s,tzid) -> ms. Default uses Intl.
+  function intlTzToUtc(y, mo, d, h, mi, s, tz) {
+    var guess = Date.UTC(y, mo - 1, d, h, mi, s);
+    try {
+      for (var i = 0; i < 2; i++) {
+        var f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        var p = {}; f.formatToParts(new Date(guess)).forEach(function (x) { p[x.type] = +x.value; });
+        var asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute, p.second);
+        var off = asUtc - guess;
+        guess = Date.UTC(y, mo - 1, d, h, mi, s) - off;
+      }
+      return guess;
+    } catch (e) { return Date.UTC(y, mo - 1, d, h, mi, s); }
+  }
+  BS.tzToUtc = intlTzToUtc;
+  function icsUnescape(s) { return String(s || '').replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1'); }
+  BS.parseIcsDate = function (val, params, defTz, conv) {
+    conv = conv || intlTzToUtc; params = params || {};
+    var m = String(val || '').match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})?(Z)?)?$/);
+    if (!m) return null;
+    var y = +m[1], mo = +m[2], d = +m[3];
+    if (!m[4]) return { ms: conv(y, mo, d, 23, 59, 0, params.TZID || defTz), allDay: true };
+    var h = +m[4], mi = +m[5], s = +(m[6] || 0);
+    if (m[7]) return { ms: Date.UTC(y, mo - 1, d, h, mi, s), allDay: false };
+    return { ms: conv(y, mo, d, h, mi, s, params.TZID || defTz), allDay: false };
+  };
+  BS.parseIcs = function (text, defTz, conv) {
+    var lines = String(text || '').replace(/\r\n|\r/g, '\n').replace(/\n[ \t]/g, '').split('\n');
+    var events = [], cur = null;
+    lines.forEach(function (line) {
+      if (line === 'BEGIN:VEVENT') { cur = {}; return; }
+      if (line === 'END:VEVENT') { if (cur) events.push(cur); cur = null; return; }
+      if (!cur) return;
+      var i = line.indexOf(':'); if (i < 0) return;
+      var head = line.slice(0, i), value = line.slice(i + 1);
+      var parts = head.split(';'), name = parts[0].toUpperCase(), params = {};
+      parts.slice(1).forEach(function (p) { var j = p.indexOf('='); if (j > 0) params[p.slice(0, j).toUpperCase()] = p.slice(j + 1).replace(/^"|"$/g, ''); });
+      if (name === 'DTSTART' || name === 'DTEND' || name === 'DUE') cur[name] = BS.parseIcsDate(value, params, defTz, conv);
+      else if (!(name in cur)) cur[name] = icsUnescape(value);
+    });
+    return events;
+  };
+  // ICS events (from the Brightspace calendar feed) -> items
+  BS.itemsFromIcs = function (events) {
+    var groups = {}, order = [];
+    (events || []).forEach(function (e) {
+      if (!e.SUMMARY) return;
+      var title = BS.stripSuffix(e.SUMMARY), course = clean(e.LOCATION || '');
+      var gk = (course + '|' + title).toLowerCase();
+      if (!groups[gk]) { groups[gk] = []; order.push(gk); }
+      groups[gk].push(e);
+    });
+    var out = [];
+    order.forEach(function (gk) {
+      var evs = groups[gk], pick = null, startEv = null, endEv = null;
+      evs.forEach(function (e) { var r = BS.suffixRole(e.SUMMARY); if (r === 'due' && !pick) pick = e; else if (r === 'end') endEv = e; else if (r === 'start') startEv = e; });
+      if (!pick) pick = endEv || evs.filter(function (e) { return BS.suffixRole(e.SUMMARY) === 'none'; })[0] || null;
+      var onlyStart = !pick; if (!pick) pick = startEv || evs[0];
+      var e = pick, title = BS.stripSuffix(e.SUMMARY), plain = BS.suffixRole(e.SUMMARY) === 'none';
+      var d = e.DTEND && !plain ? e.DTEND : e.DTSTART;
+      var when = (BS.suffixRole(e.SUMMARY) === 'due' || BS.suffixRole(e.SUMMARY) === 'end') ? (e.DTSTART || e.DTEND) : (e.DTSTART || d);
+      var kind = BS.classify(title, plain ? 'event' : '');
+      out.push({
+        key: 'ics:' + (e.UID || gk), courseId: '', course: clean(e.LOCATION || ''), title: title, kind: kind,
+        due: onlyStart ? null : (when ? new Date(when.ms).toISOString() : null),
+        start: plain && e.DTSTART ? new Date(e.DTSTART.ms).toISOString() : (startEv && startEv.DTSTART ? new Date(startEv.DTSTART.ms).toISOString() : null),
+        end: plain && e.DTEND ? new Date(e.DTEND.ms).toISOString() : null,
+        allDay: !!(when && when.allDay), url: e.URL || '', done: false, source: 'ics', desc: clean(e.DESCRIPTION || '').slice(0, 500), opensLater: onlyStart || undefined
+      });
+    });
+    return out;
+  };
+
+  // Build an .ics file (with alarms) for export to Apple/Google Calendar.
+  function icsDate(ms) { return new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+  function icsEsc(s) { return String(s || '').replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/([,;])/g, '\\$1'); }
+  function fold(line) { var out = '', i = 0; while (line.length - i > 74) { out += line.slice(i, i + 74) + '\r\n '; i += 74; } return out + line.slice(i); }
+  BS.buildIcs = function (items, opts) {
+    opts = opts || {}; var now = icsDate(opts.now || Date.now());
+    var L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Brightside//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:' + icsEsc(opts.name || 'Brightspace')];
+    (items || []).forEach(function (it) {
+      var t = Date.parse(it.due || it.start || ''); if (!isFinite(t)) return;
+      var startMs = it.start && it.end ? Date.parse(it.start) : t - (it.kind === 'exam' && !it.end ? 60 : 30) * MIN;
+      var endMs = it.start && it.end ? Date.parse(it.end) : t;
+      if (!isFinite(startMs) || !isFinite(endMs) || endMs <= startMs) { startMs = t - 30 * MIN; endMs = t; }
+      var label = (BS.KINDS[it.kind] || BS.KINDS.event).label;
+      L.push('BEGIN:VEVENT', 'UID:' + icsEsc(String(it.key).replace(/[^\w.:-]/g, '_')) + '@brightside', 'DTSTAMP:' + now,
+        'DTSTART:' + icsDate(startMs), 'DTEND:' + icsDate(endMs),
+        fold('SUMMARY:' + icsEsc((it.kind === 'exam' ? '🎓 ' : '') + label + ': ' + it.title + (it.course ? ' (' + BS.shortCourse(it.course) + ')' : ''))),
+        fold('DESCRIPTION:' + icsEsc((it.course || '') + (it.url ? '\n' + it.url : ''))));
+      if (it.url) L.push(fold('URL:' + it.url));
+      (it.kind === 'exam' ? (opts.examAlarms || [10080, 2880, 1440, 120]) : (opts.alarms || [1440, 180])).forEach(function (m) {
+        L.push('BEGIN:VALARM', 'ACTION:DISPLAY', fold('DESCRIPTION:' + icsEsc(it.title)), 'TRIGGER:-PT' + m + 'M', 'END:VALARM');
+      });
+      L.push('END:VEVENT');
+    });
+    L.push('END:VCALENDAR');
+    return L.join('\r\n') + '\r\n';
+  };
+  BS.googleTemplateUrl = function (title, startMs, endMs, details) {
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) + '&dates=' + icsDate(startMs) + '/' + icsDate(endMs) + '&details=' + encodeURIComponent(details || '');
+  };
+  BS.shortCourse = function (name) {
+    name = clean(name); var m = name.match(/\b([A-Z]{2,5})\s?-?(\d{3}[A-Z]?)\b/);
+    if (m) return m[1] + ' ' + m[2];
+    return name.length > 24 ? name.slice(0, 22) + '…' : name;
+  };
+
+  // ---------- study planner ----------
+  // Local-time day helpers that work with an explicit utc offset function (so tests can pin a zone).
+  function localParts(ms, tz) {
+    if (!tz) { var d = new Date(ms); return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), mi: d.getMinutes(), wd: d.getDay() }; }
+    var f = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    var p = {}; f.formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+    return { y: +p.year, m: +p.month, d: +p.day, h: (+p.hour) % 24, mi: +p.minute, wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday) };
+  }
+  function localToMs(y, m, d, h, mi, tz) { if (!tz) return new Date(y, m - 1, d, h, mi, 0, 0).getTime(); return intlTzToUtc(y, m, d, h, mi, 0, tz); }
+  BS.localParts = localParts; BS.localToMs = localToMs;
+
+  // Suggest study blocks in the days before each exam, avoiding busy times.
+  // opts: {now, tz, dayStart:8, dayEnd:22, blockMin:60, minBlock:30, daysBefore:4, buffer:15, prefer:'afternoon'|'morning'|'evening'|'any', includeAssignments:false}
+  BS.planStudy = function (items, busy, opts) {
+    opts = opts || {}; var now = opts.now || Date.now(), tz = opts.tz || null;
+    var dayStart = opts.dayStart != null ? opts.dayStart : 8, dayEnd = opts.dayEnd != null ? opts.dayEnd : 22;
+    var blockLen = (opts.blockMin || 60) * MIN, minBlock = (opts.minBlock || 30) * MIN, daysBefore = opts.daysBefore || 4, buffer = (opts.buffer != null ? opts.buffer : 15) * MIN;
+    var horizon = now + (opts.horizonDays || 21) * DAY;
+    var taken = (busy || []).map(function (b) { return { s: Date.parse(b.s || b.start), e: Date.parse(b.e || b.end) }; }).filter(function (b) { return isFinite(b.s) && isFinite(b.e) && b.e > b.s; });
+    // deadlines and exams themselves are busy moments too
+    var targets = BS.sortItems((items || []).filter(function (it) {
+      var t = BS.itemTime(it); if (t == null || it.done || t < now || t > horizon) return false;
+      return it.kind === 'exam' || (opts.includeAssignments && (it.kind === 'assignment' || it.kind === 'quiz'));
+    }));
+    (items || []).forEach(function (it) { if (it.kind === 'exam' && it.start && it.end) { var s = Date.parse(it.start), e = Date.parse(it.end); if (isFinite(s) && isFinite(e) && e > s) taken.push({ s: s, e: e }); } });
+    var plan = [], warnings = [];
+    function overlaps(s, e) { for (var i = 0; i < taken.length; i++) if (s < taken[i].e + buffer && e > taken[i].s - buffer) return true; return false; }
+    function prefScore(h) {
+      var p = opts.prefer || 'afternoon';
+      if (p === 'morning') return Math.abs(h - 9.5); if (p === 'evening') return Math.abs(h - 19); if (p === 'any') return 0; return Math.abs(h - 15);
+    }
+    function findSlots(dayY, dayM, dayD, count, limitMs, len) {
+      var found = [];
+      for (var c = 0; c < count; c++) {
+        var best = null;
+        for (var l = len; l >= minBlock && !best; l -= 15 * MIN) {
+          for (var h = dayStart; h <= dayEnd; h += 0.25) {
+            var hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+            var s = localToMs(dayY, dayM, dayD, hh, mm, tz), e = s + l;
+            var endP = localParts(e - 1, tz);
+            if (endP.h + endP.mi / 60 > dayEnd || endP.d !== dayD) continue;
+            if (s < now + 30 * MIN || e > limitMs || overlaps(s, e)) continue;
+            var sc = prefScore(h + l / HOUR / 2);
+            if (!best || sc < best.sc) best = { s: s, e: e, sc: sc };
+          }
+        }
+        if (!best) break;
+        found.push(best); taken.push({ s: best.s, e: best.e });
+      }
+      return found;
+    }
+    targets.forEach(function (it) {
+      var t = BS.itemTime(it), isExam = it.kind === 'exam';
+      var limit = t - (isExam ? 60 : 30) * MIN;
+      var ep = localParts(t, tz), nDays = isExam ? daysBefore : 1, got = 0, wanted = 0, missed = [];
+      for (var k = nDays; k >= (isExam ? 0 : 1); k--) {
+        var dayMs = localToMs(ep.y, ep.m, ep.d, 12, 0, tz) - k * DAY, dp = localParts(dayMs, tz);
+        var count = k === 0 ? 1 : (isExam ? (k <= 2 ? 2 : 1) : 1);
+        var len = k === 0 ? Math.min(blockLen, 45 * MIN) : blockLen;
+        if (k === 0 && limit - localToMs(ep.y, ep.m, ep.d, dayStart, 0, tz) < minBlock + 30 * MIN) continue; // exam too early for a same-day review
+        if (localToMs(dp.y, dp.m, dp.d, dayEnd, 0, tz) < now + 30 * MIN) continue; // day already over
+        wanted += count;
+        var slots = findSlots(dp.y, dp.m, dp.d, count, limit, len);
+        got += slots.length;
+        if (slots.length < count) missed.push(localToMs(dp.y, dp.m, dp.d, 12, 0, tz));
+        slots.forEach(function (sl, idx) {
+          plan.push({
+            id: 'study:' + it.key + ':' + new Date(sl.s).toISOString(), itemKey: it.key, course: it.course, examTitle: it.title, kind: it.kind,
+            start: new Date(sl.s).toISOString(), end: new Date(sl.e).toISOString(), daysOut: k,
+            title: (isExam ? 'Study: ' : 'Work on: ') + it.title + (it.course ? ' · ' + BS.shortCourse(it.course) : ''),
+            focus: isExam ? (k === 0 ? 'Quick review of key points' : k === 1 ? (idx ? 'Practice problems / self-test' : 'Full review of weak spots') : k === 2 ? (idx ? 'Practice questions' : 'Review notes & slides') : 'Skim material, list weak topics') : 'Get it done early'
+          });
+        });
+      }
+      if (wanted && got < wanted) warnings.push({ itemKey: it.key, title: it.title, course: it.course, got: got, wanted: wanted, days: missed });
+    });
+    plan.sort(function (a, b) { return Date.parse(a.start) - Date.parse(b.start); });
+    return { blocks: plan, warnings: warnings };
+  };
+
+  // Free time per day (for display): returns [{day:'YYYY-MM-DD', freeMin}]
+  BS.freeByDay = function (busy, opts) {
+    opts = opts || {}; var now = opts.now || Date.now(), tz = opts.tz || null, days = opts.days || 7;
+    var ds = opts.dayStart != null ? opts.dayStart : 8, de = opts.dayEnd != null ? opts.dayEnd : 22, out = [];
+    var b = (busy || []).map(function (x) { return [Date.parse(x.s || x.start), Date.parse(x.e || x.end)]; }).filter(function (x) { return isFinite(x[0]) && isFinite(x[1]); });
+    var p0 = localParts(now, tz);
+    for (var i = 0; i < days; i++) {
+      var mid = localToMs(p0.y, p0.m, p0.d, 12, 0, tz) + i * DAY, p = localParts(mid, tz);
+      var s = Math.max(now, localToMs(p.y, p.m, p.d, ds, 0, tz)), e = localToMs(p.y, p.m, p.d, de, 0, tz);
+      if (e <= s) { out.push({ day: p.y + '-' + pad(p.m) + '-' + pad(p.d), freeMin: 0 }); continue; }
+      var segs = b.map(function (x) { return [Math.max(s, x[0]), Math.min(e, x[1])]; }).filter(function (x) { return x[1] > x[0]; }).sort(function (a, c) { return a[0] - c[0]; });
+      var busyMs = 0, cur = s;
+      segs.forEach(function (x) { var a = Math.max(cur, x[0]); if (x[1] > a) { busyMs += x[1] - a; cur = x[1]; } });
+      out.push({ day: p.y + '-' + pad(p.m) + '-' + pad(p.d), freeMin: Math.round((e - s - busyMs) / MIN) });
+    }
+    return out;
+  };
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // ---------- notifications ----------
+  // Which reminders are due right now? thresholds in minutes before.
+  BS.dueAlerts = function (items, now, sent) {
+    sent = sent || {}; var out = [];
+    (items || []).forEach(function (it) {
+      if (it.done) return; var t = BS.itemTime(it); if (t == null || t < now) return;
+      var th = it.kind === 'exam' ? [7 * 1440, 3 * 1440, 1440, 180] : [1440, 180];
+      for (var i = th.length - 1; i >= 0; i--) { // smallest window first
+        var m = th[i];
+        if (t - now <= m * MIN) { var id = it.key + '@' + m; if (!sent[id]) out.push({ id: id, item: it, minutes: m }); break; }
+      }
+    });
+    return out;
+  };
+
+  BS.VERSION = '1.0.0';
+  if (typeof module !== 'undefined' && module.exports) module.exports = BS;
+  root.BS = BS;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
