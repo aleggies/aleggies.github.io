@@ -2,8 +2,14 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.2.0';
+  var APP_VERSION = '1.3.0';
   var CHANGELOG = [
+    ['1.3.0', ['Notifications & emails: pick exactly which alerts you get — per type (exam, quiz, assignment…), per class, and how far ahead — for phone alerts, Google Calendar reminders and email',
+      'New: announcement alerts and emails, quiet hours, test notification and test email buttons',
+      'Much easier Google setup: the copied code already has your password, no “Run setup” step, paste one link and you\'re done',
+      'Paste your Brightspace calendar feed link right in the app (no code editing)',
+      'Guided setup checklist, and a sample-data mode to look around first',
+      'Calendar events are colored by type']],
     ['1.2.0', ['“Today” on Home: your classes and shifts, study blocks and anything due today, in order',
       'Study: “Other time” moves a suggestion somewhere else; tick off study blocks you did and see progress per exam',
       'Each class has its own color across the app',
@@ -30,13 +36,23 @@
   var APP_URL = location.origin + location.pathname.replace(/[^/]*$/, '');
 
   // ---------- state ----------
+  var PLURAL = { exam: 'Exams', quiz: 'Quizzes', assignment: 'Assignments', discussion: 'Discussions', task: 'Tasks', event: 'Events' };
+  var KIND_KEYS = ['exam', 'quiz', 'assignment', 'discussion', 'task', 'event'];
+  function defaultPrefs() {
+    return {
+      app: { exam: [10080, 4320, 1440, 180], quiz: [1440, 180], assignment: [1440, 180], discussion: [1440, 180], task: [1440], event: [60] },
+      cal: { exam: [10080, 2880, 1440, 120], quiz: [1440, 180], assignment: [1440, 180], discussion: [1440, 180], task: [1440, 180], event: [60] },
+      email: { newItems: true, newItemKinds: { exam: true, quiz: true, assignment: true, discussion: true, task: true, event: false }, newGrades: true, news: false, examCountdown: true, weekly: true, digest: false, digestHour: 7 },
+      appGrades: true, appNews: true, quiet: { on: false, from: 22, to: 7 }, muted: {}
+    };
+  }
   function defaults() {
     return {
       v: 1, settings: {
         backendUrl: '', token: '', credits: {}, hidden: {}, names: {}, letter: {}, priorGpa: '', priorCredits: '',
         study: { dayStart: 8, dayEnd: 22, blockMin: 60, daysBefore: 4, prefer: 'afternoon', includeAssignments: false },
         notify: false, homeDays: 7, scales: {}, kindOverride: {},
-        leads: { exam: [10080, 4320, 1440, 180], other: [1440, 180] }
+        prefs: defaultPrefs()
       },
       studyDone: {},
       custom: [], gradeNews: [], gradeHistory: {}, notes: {}, dismissed: {},
@@ -52,6 +68,11 @@
   }
   function merge(dst, src) { for (var k in src) { if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) merge(dst[k], src[k]); else dst[k] = src[k]; } return dst; }
   var S = load();
+  (function migrate() {
+    var st = S.settings;
+    if (st.leads) { st.prefs.app.exam = st.leads.exam || st.prefs.app.exam; ['quiz', 'assignment', 'discussion'].forEach(function (k) { st.prefs.app[k] = (st.leads.other || st.prefs.app[k]).slice(); }); delete st.leads; }
+    var d = defaultPrefs(); ['app', 'cal'].forEach(function (g) { KIND_KEYS.forEach(function (k) { if (!Array.isArray(st.prefs[g][k])) st.prefs[g][k] = d[g][k]; }); });
+  })();
   var saveTimer = null, rev = 0, memo = {};
   function save() {
     rev++; memo = {};
@@ -159,13 +180,20 @@
   var fetching = false;
   // Called whenever a newer Brightspace snapshot arrives (from Google or a paste)
   function acceptSnapshot(snap) {
+    if (S.demo) { S.realSnapshot = snap; S.demo = false; S.snapshot = null; toast('Real data arrived — sample data turned off'); }
     var old = S.snapshot;
     if (old && Date.parse(snap.fetchedAt) < Date.parse(old.fetchedAt || 0)) return false;
     var fresh = BS.gradeDiff(old, snap), now = Date.now();
     if (old && fresh.length) {
       fresh.forEach(function (g) { g.at = now; });
       S.gradeNews = fresh.concat(S.gradeNews || []).filter(function (g) { return now - g.at < 30 * DAY; }).slice(0, 60);
-      setTimeout(function () { toast('📊 ' + fresh.length + ' new grade' + (fresh.length > 1 ? 's' : '') + ' posted', 4000); }, 600);
+      var shown = fresh.filter(function (g) { return !S.settings.prefs.muted[g.courseId]; });
+      if (S.settings.prefs.appGrades && shown.length) setTimeout(function () { notify('📊 ' + (shown.length === 1 ? 'New grade: ' + shown[0].name : shown.length + ' new grades posted'), shown.slice(0, 3).map(function (g) { return BS.shortCourse(g.course) + ' — ' + (g.num != null && g.den ? BS.round(g.num, 2) + '/' + BS.round(g.den, 2) : g.display); }).join('\n'), 'grades-' + now); }, 600);
+    }
+    if (old && S.settings.prefs.appNews) {
+      var seenN = {}; (old.news || []).forEach(function (n) { seenN[n.key] = 1; });
+      var freshN = (snap.news || []).filter(function (n) { return !seenN[n.key] && !S.settings.prefs.muted[n.courseId]; });
+      if (freshN.length) setTimeout(function () { notify('📣 ' + (freshN.length === 1 ? freshN[0].title : freshN.length + ' new announcements'), freshN.length === 1 ? BS.shortCourse(freshN[0].course) + ' — ' + String(freshN[0].body || '').slice(0, 120) : freshN.slice(0, 3).map(function (n) { return n.title; }).join(', '), 'news-' + now); }, 1200);
     }
     var t = Date.parse(snap.fetchedAt) || now;
     (snap.courses || []).forEach(function (c) {
@@ -176,6 +204,30 @@
       if (hst.length > 80) hst.splice(0, hst.length - 80);
     });
     S.snapshot = snap; return true;
+  }
+  // ---------- sample data (to look around before setup) ----------
+  function sampleSnapshot() {
+    var now = Date.now(), D = DAY;
+    function at(d, hr, mi) { var x = new Date(now + d * D); x.setHours(hr, mi || 0, 0, 0); return x.toISOString(); }
+    var C = [['s1', 'SFR 408 Silviculture', 'SFR408', 88.4], ['s2', 'SFR 407 Forest Ecology', 'SFR407', 93.1], ['s3', 'GIS 300 GIS Systems I', 'GIS300', 81.2], ['s4', 'SFR 410 Forest Resource Economics', 'SFR410', 76.5]];
+    var courses = C.map(function (c, i) {
+      return { id: c[0], name: c[1], code: c[2], pct: c[3], pctSource: i === 0 ? 'brightspace' : 'weighted', final: i === 0 ? { pct: c[3], display: c[3] + ' %' } : null,
+        scale: i === 1 ? [['A', 90, 4], ['B', 80, 3], ['C', 70, 2], ['D', 60, 1], ['F', 0, 0]] : null, scaleSource: i === 1 ? 'syllabus' : null, syllabus: i === 1 ? { title: 'Syllabus (sample)' } : null,
+        grades: [{ id: c[0] + 'g1', name: 'Exam 1', type: 1, num: Math.round(c[3] - 3), den: 100, wnum: (c[3] - 3) * 0.25, wden: 25, display: '', pct: c[3] - 3 },
+          { id: c[0] + 'g2', name: 'Labs / homework', type: 1, num: Math.round(c[3] + 4) / 10, den: 10, wnum: (c[3] + 4) * 0.2, wden: 20, display: '', pct: c[3] + 4 },
+          { id: c[0] + 'g3', name: 'Quizzes', type: 1, num: null, den: 50, wnum: null, wden: 15, display: '', pct: null }] };
+    });
+    var it = [
+      ['s3', 'Lab 9: Raster analysis', 'assignment', at(0, 23, 59)], ['s1', 'Stand development reflection', 'assignment', at(1, 23, 59)], ['s2', 'Discussion 12: Disturbance regimes', 'discussion', at(2, 21, 0)],
+      ['s4', 'Quiz 8', 'quiz', at(3, 23, 0)], ['s1', 'Final Exam', 'exam', at(4, 9, 0)], ['s2', 'Final Exam — Forest Ecology', 'exam', at(7, 13, 0)], ['s3', 'Final project map', 'assignment', at(6, 17, 0)], ['s4', 'Problem set 6', 'assignment', at(-1, 23, 59)]
+    ].map(function (x, i) { return { key: 'demo:' + i, courseId: x[0], course: C.filter(function (c) { return c[0] === x[0]; })[0][1], title: x[1], kind: x[2], due: x[3], start: x[2] === 'exam' ? x[3] : null, end: x[2] === 'exam' ? new Date(Date.parse(x[3]) + 2 * HOUR).toISOString() : null, done: false, source: 'demo' }; });
+    return { v: 1, app: 'brightside', demo: true, host: 'https://courses.maine.edu', fetchedAt: new Date(now - 2 * HOUR).toISOString(), user: { first: 'there' }, courses: courses, items: it,
+      news: [{ key: 'demo:n1', courseId: 's1', course: C[0][1], title: 'Final exam room change (sample)', date: new Date(now - D).toISOString(), body: 'This is sample data so you can look around. Real announcements show up here after you sync.', url: 'https://courses.maine.edu' }] };
+  }
+  function toggleDemo() {
+    if (S.demo) { S.snapshot = S.realSnapshot || null; S.realSnapshot = null; S.demo = false; toast('Sample data off'); }
+    else { S.realSnapshot = S.snapshot; S.snapshot = sampleSnapshot(); S.demo = true; toast('Showing sample data — your real data is safe'); }
+    save(); render();
   }
   function backendReady() { return !!(S.settings.backendUrl && S.settings.token); }
   function api(params, timeoutMs) {
@@ -199,7 +251,7 @@
       if (j.snapshot && (!S.snapshot || j.snapshot.fetchedAt !== S.snapshot.fetchedAt)) acceptSnapshot(j.snapshot);
       if (j.ics) S.ics = j.ics;
       S.busy = j.busy || []; S.studyEvents = j.study || []; S.remoteDone = j.done || {};
-      S.lastFetch = Date.now(); S.lastFetchError = ''; S.backendInfo = { tz: j.tz, lastSync: j.lastSync, version: j.version };
+      S.lastFetch = Date.now(); S.lastFetchError = ''; S.backendInfo = Object.assign(S.backendInfo || {}, { tz: j.tz, lastSync: j.lastSync, version: j.version });
       save(); if (manual) toast('Up to date ✓');
       checkAlerts(); updateBadge();
     }).catch(function (e) {
@@ -235,23 +287,19 @@
 
   // ---------- notifications ----------
   function checkAlerts() {
-    var alerts = BS.dueAlerts(allItems(), Date.now(), S.sentAlerts, S.settings.leads);
+    var P = S.settings.prefs, leads = { muted: P.muted }; KIND_KEYS.forEach(function (k) { leads[k] = P.app[k]; });
+    var alerts = BS.dueAlerts(allItems(), Date.now(), S.sentAlerts, leads);
     if (!alerts.length) return;
     alerts.forEach(function (a) { S.sentAlerts[a.id] = Date.now(); });
     // prune old
     Object.keys(S.sentAlerts).forEach(function (k) { if (S.sentAlerts[k] < Date.now() - 60 * DAY) delete S.sentAlerts[k]; });
     save();
-    var first = alerts[0];
-    var text = alerts.length === 1 ? kindOf(first.item.kind).icon + ' ' + first.item.title + ' is due ' + rel(BS.itemTime(first.item)) : '🔔 ' + alerts.length + ' things due soon';
-    toast(text, 4000);
-    if (S.settings.notify && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
-      navigator.serviceWorker.ready.then(function (reg) {
-        alerts.slice(0, 4).forEach(function (a) {
-          var it = a.item, t = BS.itemTime(it);
-          reg.showNotification((it.kind === 'exam' ? '🎓 Exam ' : kindOf(it.kind).icon + ' Due ') + rel(t), { body: it.title + (it.course ? ' · ' + BS.shortCourse(it.course) : '') + '\n' + fmtFull(t), tag: a.id, icon: 'icon-192.png', badge: 'icon-192.png' });
-        });
-      }).catch(function () {});
-    }
+    if (inQuiet()) { alerts.forEach(function (a) { delete S.sentAlerts[a.id]; }); save(); return; } // try again after quiet hours
+    if (alerts.length > 3) { notify('🔔 ' + alerts.length + ' things due soon', alerts.slice(0, 4).map(function (a) { return a.item.title; }).join(', '), 'batch'); return; }
+    alerts.forEach(function (a) {
+      var it = a.item, t = BS.itemTime(it);
+      notify((it.kind === 'exam' ? '🎓 Exam ' : kindOf(it.kind).icon + ' Due ') + rel(t), it.title + (it.course ? ' · ' + BS.shortCourse(it.course) : '') + '\n' + fmtFull(t), a.id);
+    });
   }
 
   // ---------- routing ----------
@@ -292,7 +340,7 @@
   function noData() {
     return '<div class="card pad"><div style="font-size:40px">☀️</div><div class="b" style="font-size:20px;margin:6px 0">Connect Brightspace</div>' +
       '<div class="muted" style="margin-bottom:14px">Brightside reads your grades, due dates and exams from Brightspace. Setup takes about 5 minutes and you only do it once.</div>' +
-      '<button class="btn" data-act="setup">Start setup</button><button class="btn sec" data-act="paste">I already copied a sync</button></div>';
+      '<button class="btn" data-act="setup">Start setup</button><button class="btn sec" data-act="demo">Look around with sample data</button><button class="btn sec" data-act="paste">I already copied a sync</button></div>';
   }
 
   // ---------- HOME ----------
@@ -302,6 +350,7 @@
     var out = '<div class="top"><div><div class="sub">' + h(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })) + '</div><h1>' + h(greet + (name ? ', ' + name : '')) + '</h1></div>' +
       '<button class="iconbtn tap" data-act="refresh" aria-label="Refresh">⟳</button></div>';
     out += '<div style="margin:-4px 0 14px">' + syncChip(fetching) + '</div>';
+    if (S.demo) out += '<div class="banner info"><span>🧪</span><div style="flex:1">You\'re looking at <b>sample data</b>. <a href="#" data-act="setup">Set up</a> to see your real classes.</div><button class="small b" style="color:var(--accent)" data-act="demo">Turn off</button></div>';
     if (typeof navigator.onLine === 'boolean' && !navigator.onLine) out += '<div class="banner info"><span>📴</span><div>You\'re offline — showing what was saved.</div></div>';
     else if (S.lastFetchError && backendReady()) out += '<div class="banner"><span>⚠️</span><div>Google backend: ' + h(S.lastFetchError) + '. Showing saved data.</div></div>';
     if (!S.snapshot && !S.ics) return out + noData();
@@ -484,8 +533,7 @@
       '</div>';
     out += '<div class="h2">Calendar & alerts</div><div class="card">' +
       rowBtn('📅', 'Export deadlines (.ics)', 'Adds everything to Apple or Google Calendar with alerts', 'exportics') +
-      '<div class="field"><label>Exam alerts</label><div style="display:flex;flex-wrap:wrap;gap:8px">' + [[10080, '1 week'], [4320, '3 days'], [2880, '2 days'], [1440, '1 day'], [180, '3 hours'], [60, '1 hour']].map(function (x) { var on = (st.leads.exam || []).indexOf(x[0]) >= 0; return '<button class="pill tap' + (on ? ' blue' : '') + '" style="padding:7px 12px;font-size:14px" data-lead="exam:' + x[0] + '" aria-pressed="' + on + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
-      '<div class="field"><label>Assignment, quiz & discussion alerts</label><div style="display:flex;flex-wrap:wrap;gap:8px">' + [[2880, '2 days'], [1440, '1 day'], [360, '6 hours'], [180, '3 hours'], [60, '1 hour']].map(function (x) { var on = (st.leads.other || []).indexOf(x[0]) >= 0; return '<button class="pill tap' + (on ? ' blue' : '') + '" style="padding:7px 12px;font-size:14px" data-lead="other:' + x[0] + '" aria-pressed="' + on + '">' + x[1] + '</button>'; }).join('') + '</div><div class="tiny muted" style="margin-top:6px">For in-app alerts. Google Calendar reminders are set in the backend code (EXAM_REMINDERS_MIN).</div></div>' +
+      rowBtn('🔔', 'Notifications & emails', 'Choose which alerts, calendar reminders and emails you get', 'notifs') +
       '<div class="row plain"><div class="grow"><div class="b">In-app alerts</div><div class="small muted">While Brightside is open or reopened. For alerts when it’s closed, use the Google backend (calendar reminders + email).</div></div><label class="switch"><input type="checkbox" data-act="notify"' + (st.notify ? ' checked' : '') + '><i></i></label></div>' +
       '</div>';
     out += '<div class="h2">Grades</div><div class="card">' +
@@ -772,7 +820,7 @@
     openSheet(html, function (sh) {
       $('#bmDrag', sh).setAttribute('href', bm.loader);
       $('#bmDrag', sh).addEventListener('click', function (e) { e.preventDefault(); toast('Drag it to your bookmarks bar'); });
-      $('[data-x="loader"]', sh).addEventListener('click', function () { copyText(bm.loader, 'Sync button copied'); });
+      $('[data-x="loader"]', sh).addEventListener('click', function () { copyText(bm.loader, 'Sync button copied'); S.bookmarkCopied = Date.now(); save(); });
       var fb = $('[data-x="full"]', sh);
       fb.addEventListener('click', function () {
         // iOS needs the clipboard write inside the tap, so use cached text when possible
@@ -783,57 +831,120 @@
     });
   }
 
+  function newToken() {
+    var a = new Uint8Array(24); (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+  }
+  var backendCode = null;
+  function loadBackendCode() { return backendCode ? Promise.resolve(backendCode) : fetch('backend.gs', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) { backendCode = t; return t; }); }
+  function personalCode(code) {
+    if (!S.settings.pendingToken) { S.settings.pendingToken = S.settings.token || newToken(); save(); }
+    return code.replace("var PRESET_TOKEN = '';", "var PRESET_TOKEN = '" + S.settings.pendingToken + "';");
+  }
+  function connectBackend(url, tok, btn) {
+    var old = { u: S.settings.backendUrl, t: S.settings.token };
+    S.settings.backendUrl = url; S.settings.token = tok;
+    if (btn) { btn.textContent = 'Connecting… (first time takes ~20 s)'; btn.disabled = true; }
+    return api({ a: 'status' }, 90000).then(function (j) {
+      S.backendInfo = { tz: j.tz, email: j.email, version: j.version, backend: j.backend, hasIcs: j.hasIcs, lastSync: j.lastSync };
+      S.settings.pendingToken = ''; save();
+      pushPrefs(); if ((S.custom || []).length) pushCustom();
+      toast('Connected to ' + (j.email || 'Google') + ' ✓', 3500);
+      refresh();
+      return j;
+    }).catch(function (err) {
+      S.settings.backendUrl = old.u; S.settings.token = old.t; save();
+      if (btn) { btn.textContent = 'Connect'; btn.disabled = false; }
+      var m = err.name === 'AbortError' ? 'Timed out — try again' : err.message;
+      if (/Wrong token/.test(m)) m = 'Token doesn\'t match. Copy the backend code again from this screen, paste it over everything in Apps Script, then Deploy → Manage deployments → ✏️ → Version: New version → Deploy.';
+      if (/web page/.test(m)) m = 'Google showed a sign-in page instead. In Deploy settings, “Who has access” must be “Anyone” (not “Anyone with Google account”). If your school account doesn\'t offer “Anyone”, use a personal Gmail.';
+      toast('⚠️ ' + m, 8000); throw err;
+    });
+  }
   function backendSheet() {
-    var st = S.settings;
-    var html = '<h3>Google backend</h3><div class="muted small">Your own free helper in your Google account. It adds every due date and exam to Google Calendar with reminders on your phone, emails you when something new is posted, finds your free time for studying, and stores your latest sync so this app can load it anywhere.</div>' +
-      '<div class="dayhdr">Set it up once</div><div class="card pad"><ol class="steps">' +
-      '<li>Tap <b>Copy backend code</b>, then <b>Open Apps Script</b> (log in with the Google account whose calendar you use).</li>' +
-      '<li>Select all the sample code in <b>Code.gs</b>, paste over it, and press <b>Save</b> (💾).</li>' +
-      '<li><i>Optional but great:</i> in Brightspace open <b>Calendar → Subscribe</b>, copy the feed link and paste it between the quotes after <code>ICS_URL:</code> at the top. Then due dates refresh every hour on their own.</li>' +
-      '<li>Choose <b>setup</b> in the function menu and press <b>Run</b>. Approve the permissions (Advanced → Go to project). Copy the <b>TOKEN</b> it prints.</li>' +
-      '<li><b>Deploy → New deployment</b> → gear → <b>Web app</b>. Execute as <b>Me</b>, access <b>Anyone</b> → Deploy. Copy the <b>Web app URL</b>. <span class="muted">(If your @maine.edu account won\'t allow “Anyone”, do this whole setup with a personal Gmail instead.)</span></li>' +
-      '<li>Paste both below and tap <b>Test & save</b>. Then re-copy the sync button so it sends straight to Google.</li></ol>' +
-      '<button class="btn sec" data-x="copycode">Copy backend code</button><a class="btn sec" href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">Open Apps Script</a></div>' +
-      '<div class="card"><div class="field"><label>Web app URL</label><input id="bUrl" placeholder="https://script.google.com/macros/s/…/exec" value="' + h(st.backendUrl) + '" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
-      '<div class="field"><label>Token</label><input id="bTok" placeholder="from the setup log" value="' + h(st.token) + '" autocapitalize="off" autocorrect="off" spellcheck="false"></div></div>' +
-      '<button class="btn" data-x="test">Test & save</button>' + (backendReady() ? '<button class="btn danger" data-x="disc">Disconnect</button>' : '') +
-      '<div class="muted tiny" style="margin:12px 4px">Your token is a password: anyone with it and the URL could read your synced data. It only lives on this phone and in the bookmark. To change it, run <code>newToken</code> in Apps Script.</div>';
+    var st = S.settings, connected = backendReady();
+    var html = '<h3>Google backend</h3><div class="muted small">Your own free helper inside your Google account. It puts every deadline in Google Calendar with reminders that ring on your phone, sends the emails you choose, finds your free time for studying, and keeps your latest sync so the app can load it anywhere.</div>';
+    if (connected) {
+      var bi = S.backendInfo || {};
+      html += '<div class="card pad" style="margin-top:14px"><div class="b">✅ Connected' + (bi.email ? ' to ' + h(bi.email) : '') + '</div><div class="small muted">' + (bi.lastSync ? 'Calendar last synced ' + h(ago(bi.lastSync.at)) : 'Waiting for first calendar sync') + (bi.backend && bi.backend < 3 ? ' · <b style="color:var(--orange)">update available</b>' : '') + '</div></div>' +
+        '<div class="dayhdr">Hourly due-date updates (optional)</div><div class="card"><div class="field"><label>Brightspace calendar feed link</label><input id="icsUrl" placeholder="https://courses.maine.edu/d2l/le/calendar/feed/…" autocapitalize="off" autocorrect="off" spellcheck="false" value=""></div><div class="small muted" style="padding:0 16px 12px">In Brightspace: <b>Calendar</b> → <b>Subscribe</b> (or the ⚙ menu) → copy the link. ' + (bi.hasIcs ? '<b>A feed is already connected.</b>' : '') + '</div><div style="padding:0 16px 14px"><button class="btn sec" id="icsSave">' + (bi.hasIcs ? 'Replace feed' : 'Save feed') + '</button></div></div>' +
+        '<button class="btn sec" data-x="upd">Update backend code</button><button class="btn danger" data-x="disc">Disconnect</button>';
+    } else {
+      html += '<div class="card pad" style="margin-top:14px"><ol class="steps">' +
+        '<li><b>Copy the code.</b> It already contains your private password, so there\'s nothing to edit.<button class="btn" style="margin-top:8px" data-x="copy">1 · Copy backend code</button></li>' +
+        '<li><b>Make a new Apps Script</b> with the Google account whose calendar you use.<a class="btn sec" style="margin-top:8px" href="https://script.new" target="_blank" rel="noopener">2 · Open script.new</a><div class="tiny muted" style="margin-top:6px">Easiest on a computer. On iPhone, tap “aA” → Request Desktop Website.</div></li>' +
+        '<li>Select everything in the editor, <b>paste</b>, then <b>Save</b> 💾.</li>' +
+        '<li><b>Deploy</b> → <b>New deployment</b> → ⚙ → <b>Web app</b>. Execute as <b>Me</b>, Who has access <b>Anyone</b> → <b>Deploy</b>.</li>' +
+        '<li><b>Authorize access</b> → your account → <b>Advanced</b> → <b>Go to project (unsafe)</b> → <b>Allow</b>. (Google says “unsafe” for any personal script.)</li>' +
+        '<li>Copy the <b>Web app URL</b> and paste it here:</li></ol>' +
+        '<div class="field" style="padding:0"><input id="bUrl" placeholder="https://script.google.com/macros/s/…/exec" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + h(st.backendUrl) + '"></div>' +
+        '<button class="btn" style="margin-top:10px" data-x="connect">Connect</button></div>' +
+        '<details style="margin:6px 4px"><summary class="small muted">Already have a backend with a different token?</summary><div class="field" style="padding:8px 0"><input id="bTok" placeholder="token from the Apps Script log" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + h(st.token || '') + '"></div></details>' +
+        '<div class="muted tiny" style="margin:12px 4px">If your @maine.edu account won\'t allow “Anyone”, do this with a personal Gmail. Your token is like a password; it only lives on this phone, in the bookmark and in your script.</div>';
+    }
     openSheet(html, function (sh) {
-      var codeCache = null;
-      fetch('backend.gs', { cache: 'no-cache' }).then(function (r) { return r.text(); }).then(function (t) { codeCache = t; }).catch(function () {});
-      $('[data-x="copycode"]', sh).addEventListener('click', function () {
-        if (codeCache) copyText(codeCache, 'Backend code copied');
-        else fetch('backend.gs').then(function (r) { return r.text(); }).then(function (t) { codeCache = t; return copyText(t, 'Backend code copied'); }).catch(function (e) { toast('⚠️ ' + e.message); });
+      var cp = $('[data-x="copy"]', sh), upd = $('[data-x="upd"]', sh);
+      loadBackendCode().catch(function () {});
+      function doCopy(btn) {
+        if (backendCode) { copyText(personalCode(backendCode), 'Backend code copied'); if (btn) btn.textContent = '✓ Copied — now step 2'; return; }
+        loadBackendCode().then(function (c) { return copyText(personalCode(c), 'Backend code copied'); }).catch(function (e) { toast('⚠️ ' + e.message); });
+      }
+      if (cp) cp.addEventListener('click', function () { doCopy(cp); });
+      if (upd) upd.addEventListener('click', function () {
+        if (backendCode) copyText(backendCode.replace("var PRESET_TOKEN = '';", "var PRESET_TOKEN = '" + S.settings.token + "';"), 'Code copied');
+        openSheet('<h3>Update the backend</h3><div class="card pad"><ol class="steps"><li>The new code is copied.</li><li>Open your Brightside project at <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a>, select all, paste, Save.</li><li><b>Deploy → Manage deployments → ✏️ → Version: New version → Deploy.</b> The URL stays the same.</li></ol></div><button class="btn" data-close>Done</button>');
       });
-      $('[data-x="test"]', sh).addEventListener('click', function (e) {
-        var url = $('#bUrl', sh).value.trim(), tok = $('#bTok', sh).value.trim(), btn = e.target;
-        if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('⚠️ That URL should start with https://script.google.com/'); return; }
-        if (tok.length < 16) { toast('⚠️ Token looks too short'); return; }
-        var old = { u: S.settings.backendUrl, t: S.settings.token };
-        S.settings.backendUrl = url; S.settings.token = tok; btn.textContent = 'Testing…'; btn.disabled = true;
-        api({ a: 'status' }, 40000).then(function (j) {
-          save(); toast('Connected ✓ (' + (j.tz || '') + ')'); closeSheet(); refresh();
-        }).catch(function (err) {
-          S.settings.backendUrl = old.u; S.settings.token = old.t; btn.textContent = 'Test & save'; btn.disabled = false;
-          toast('⚠️ ' + (err.name === 'AbortError' ? 'Timed out' : err.message), 4500);
-        });
+      var cn = $('[data-x="connect"]', sh);
+      if (cn) cn.addEventListener('click', function () {
+        var url = $('#bUrl', sh).value.trim(), tokIn = ($('#bTok', sh) && $('#bTok', sh).value.trim()) || '';
+        if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('⚠️ Paste the Web app URL — it starts with https://script.google.com/', 4000); return; }
+        if (!/\/exec(\?|$)/.test(url)) { toast('⚠️ Use the Web app URL that ends in /exec (not the editor link)', 4500); return; }
+        var tok = tokIn || S.settings.pendingToken;
+        if (!tok) { toast('⚠️ Tap “Copy backend code” first (it makes your password)'); return; }
+        connectBackend(url, tok, cn).then(function () { closeSheet(true); render(); nextStepAfterBackend(); }).catch(function () {});
       });
-      var d = $('[data-x="disc"]', sh); if (d) d.addEventListener('click', function () { if (!confirm('Disconnect the Google backend from this phone?')) return; S.settings.backendUrl = ''; S.settings.token = ''; S.busy = []; S.studyEvents = []; save(); closeSheet(); render(); });
+      var ic = $('#icsSave', sh);
+      if (ic) ic.addEventListener('click', function () {
+        var u = $('#icsUrl', sh).value.trim(); if (!u) { toast('Paste the feed link first'); return; }
+        ic.textContent = 'Checking…';
+        fetch(S.settings.backendUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: S.settings.token, a: 'ics', url: u }) }).then(function (r) { return r.json(); })
+          .then(function (j) { if (!j.ok) throw new Error(j.error); S.backendInfo = S.backendInfo || {}; S.backendInfo.hasIcs = true; save(); toast('Feed connected ✓ ' + j.items + ' items found', 3500); closeSheet(); refresh(); })
+          .catch(function (e) { ic.textContent = 'Save feed'; toast('⚠️ ' + e.message, 4500); });
+      });
+      var d = $('[data-x="disc"]', sh); if (d) d.addEventListener('click', function () { if (!confirm('Disconnect the Google backend from this phone? (Your script keeps running; delete it at script.google.com if you want it gone.)')) return; S.settings.backendUrl = ''; S.settings.token = ''; S.busy = []; S.studyEvents = []; save(); closeSheet(); render(); });
+    });
+  }
+  function nextStepAfterBackend() {
+    openSheet('<div style="font-size:44px;margin-top:6px">🎉</div><h3>Google is connected</h3><div class="muted">Calendars “Brightspace” and “Study (Brightside)” were created in your Google account and an hourly update is running.</div>' +
+      '<div class="card pad" style="margin-top:14px"><b>Next:</b> add the Brightspace sync button. It now sends straight to Google, so syncing from your laptop or phone both work.</div>' +
+      '<button class="btn" data-x="bm">Set up the sync button</button><button class="btn sec" data-x="nt">Choose notifications & emails</button>', function (sh) {
+      $('[data-x="bm"]', sh).addEventListener('click', bookmarkletSheet);
+      $('[data-x="nt"]', sh).addEventListener('click', function () { notifSheet('cal'); });
     });
   }
 
   function setupSheet() {
     var steps = [
-      [standalone(), 'Add Brightside to your Home Screen', 'In Safari tap Share → Add to Home Screen, then open it from there.', null],
-      [backendReady(), 'Connect the Google backend', 'Calendar with reminders, new-item emails, free-time study planning.', 'backend'],
-      [!!(S.snapshot), 'Add the Brightspace sync button', 'A bookmark that reads your grades and due dates.', 'bookmarklet'],
-      [!!(S.snapshot), 'Run it once on courses.maine.edu', 'Log in, tap the bookmark. Re-run whenever you want fresh grades.', null]
+      { done: standalone(), title: 'Add Brightside to your Home Screen', sub: standalone() ? 'Done — you\'re in the Home Screen app.' : 'In Safari: tap Share (□↑) → Add to Home Screen → Add. Then open Brightside from your Home Screen and continue there (Safari and the Home Screen app keep separate data).', go: standalone() ? null : 'a2hs' },
+      { done: backendReady(), title: 'Connect Google (recommended)', sub: 'Calendar + reminders that ring any time, emails, free-time study planning. ~3 minutes.', go: 'backend' },
+      { done: !!S.bookmarkCopied || !!S.snapshot, title: 'Add the Brightspace sync button', sub: 'A Safari bookmark that reads your grades and due dates with your own login.', go: 'bookmarklet' },
+      { done: !!S.snapshot, title: 'Run it on courses.maine.edu', sub: S.snapshot ? 'Last sync ' + ago(S.snapshot.fetchedAt) + '.' : 'Log in, open Bookmarks, tap “Brightside Sync”.', go: 'brightspace' },
+      { done: !!(S.settings.notify || (backendReady() && S.prefsSyncedAt)), title: 'Pick your notifications', sub: 'Phone alerts, calendar reminders and emails — per type, per class.', go: 'notifs' }
     ];
-    var html = '<h3>Setup</h3><div class="muted small">Do these once. Grades and to-dos show up as soon as you run the sync button.</div><div class="card" style="margin-top:14px">' +
-      steps.map(function (s, i) { return '<div class="row' + (s[3] ? ' tap' : '') + '"' + (s[3] ? ' data-go="' + s[3] + '"' : '') + '><div class="kicon" style="background:' + (s[0] ? 'var(--green)' : 'var(--card2)') + ';color:#fff;font-weight:700">' + (s[0] ? '✓' : '<span style="color:var(--sub)">' + (i + 1) + '</span>') + '</div><div class="grow"><div class="b">' + h(s[1]) + '</div><div class="small muted">' + h(s[2]) + '</div></div>' + (s[3] ? '<span class="chev">›</span>' : '') + '</div>'; }).join('') +
-      '</div><div class="muted small" style="margin:6px 4px 14px">Skip the Google backend if you like — the sync button can copy data straight into the app instead. You lose automatic calendar reminders and free-time study planning.</div>' +
-      '<a class="btn sec" href="https://courses.maine.edu/d2l/home" target="_blank" rel="noopener">Open Brightspace</a>';
-    openSheet(html, function (sh) { $$('[data-go]', sh).forEach(function (r) { r.addEventListener('click', function () { var g = r.dataset.go; if (g === 'backend') backendSheet(); else bookmarkletSheet(); }); }); });
+    var n = steps.filter(function (x) { return x.done; }).length;
+    var html = '<h3>Setup</h3><div class="muted small">' + n + ' of ' + steps.length + ' done</div><div class="bar" style="height:8px;margin:8px 0 14px"><i style="width:' + (n / steps.length * 100) + '%;background:var(--green)"></i></div><div class="card">' +
+      steps.map(function (x, i) { return '<div class="row tap" data-go="' + (x.go || '') + '"><div class="kicon" style="background:' + (x.done ? 'var(--green)' : 'var(--card2)') + ';color:#fff;font-weight:700">' + (x.done ? '✓' : '<span style="color:var(--sub)">' + (i + 1) + '</span>') + '</div><div class="grow"><div class="b">' + h(x.title) + '</div><div class="small muted">' + h(x.sub) + '</div></div>' + (x.go ? '<span class="chev">›</span>' : '') + '</div>'; }).join('') +
+      '</div><div class="muted small" style="margin:6px 4px 14px">Skipping Google? The sync button can copy data straight into the app instead — you just won\'t get calendar reminders, emails or busy-time-aware study plans.</div>' +
+      '<button class="btn sec" data-x="demo">' + (S.demo ? 'Turn off sample data' : 'Look around with sample data first') + '</button>';
+    openSheet(html, function (sh) {
+      $$('[data-go]', sh).forEach(function (r) { r.addEventListener('click', function () {
+        var g = r.dataset.go;
+        if (g === 'backend') backendSheet(); else if (g === 'bookmarklet') bookmarkletSheet(); else if (g === 'notifs') notifSheet();
+        else if (g === 'brightspace') window.open('https://courses.maine.edu/d2l/home', '_blank');
+        else if (g === 'a2hs') openSheet('<h3>Add to Home Screen</h3><div class="card pad"><ol class="steps"><li>Open <b>aleggies.github.io/brightside</b> in <b>Safari</b>.</li><li>Tap the <b>Share</b> button (square with an arrow).</li><li>Scroll and tap <b>Add to Home Screen</b> → <b>Add</b>.</li><li>Open <b>Brightside</b> from your Home Screen and do the rest of setup there.</li></ol></div><button class="btn" data-x="cp">Copy the link</button><button class="btn sec" data-close>OK</button>', function (s3) { $('[data-x="cp"]', s3).addEventListener('click', function () { copyText(APP_URL, 'Link copied'); }); });
+      }); });
+      $('[data-x="demo"]', sh).addEventListener('click', function () { toggleDemo(); closeSheet(); });
+    });
   }
 
   function studySettingsSheet() {
@@ -856,6 +967,99 @@
       $$('select,input', sh).forEach(function (x) { x.addEventListener('change', upd); });
     });
   }
+
+  var LEADS = [[10080, '1 wk'], [4320, '3 days'], [2880, '2 days'], [1440, '1 day'], [720, '12 hr'], [360, '6 hr'], [180, '3 hr'], [120, '2 hr'], [60, '1 hr'], [30, '30 min']];
+  var pushPrefsT = null;
+  function pushPrefs() {
+    clearTimeout(pushPrefsT);
+    pushPrefsT = setTimeout(function () {
+      if (!backendReady()) return;
+      var P = S.settings.prefs;
+      fetch(S.settings.backendUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ t: S.settings.token, a: 'prefs', prefs: { cal: P.cal, email: P.email, muted: P.muted } }) })
+        .then(function () { S.prefsSyncedAt = Date.now(); save(); }).catch(function () { S.prefsDirty = true; save(); });
+    }, 1200);
+  }
+  function chipRow(group, kind) {
+    var arr = S.settings.prefs[group][kind] || [];
+    return '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">' + LEADS.map(function (x) {
+      var on = arr.indexOf(x[0]) >= 0;
+      return '<button class="pill tap' + (on ? ' blue' : '') + '" style="padding:6px 10px;font-size:13px" data-chip="' + group + ':' + kind + ':' + x[0] + '" aria-pressed="' + on + '">' + x[1] + '</button>';
+    }).join('') + '</div>';
+  }
+  function sw(id, on, label, sub) {
+    return '<div class="row plain"><div class="grow"><div class="b">' + label + '</div>' + (sub ? '<div class="small muted">' + sub + '</div>' : '') + '</div><label class="switch"><input type="checkbox" data-pref="' + id + '"' + (on ? ' checked' : '') + '><i></i></label></div>';
+  }
+  function notifSheet(section) {
+    var P = S.settings.prefs, E = P.email, tabSel = section || ui.notifTab || 'phone';
+    ui.notifTab = tabSel;
+    var kinds = KIND_KEYS.map(function (k) { return [k, BS.KINDS[k]]; });
+    var html = '<h3>Notifications & emails</h3><div class="seg" style="margin-top:8px">' + [['phone', '📱 Phone'], ['cal', '📅 Calendar'], ['email', '✉️ Email'], ['classes', '🔕 Classes']].map(function (x) { return '<button data-ntab="' + x[0] + '" class="' + (tabSel === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
+    if (tabSel === 'phone') {
+      html += '<div class="muted small" style="margin:0 4px 10px">Alerts from the Brightside app itself. Tap the times you want; tap again to turn one off. None selected = no alerts for that type.</div>' +
+        '<div class="card">' + sw('notify', S.settings.notify, 'Allow phone notifications', 'iPhone shows these while Brightside is open or reopened (Apple limits web apps). For alerts any time, also turn on Calendar reminders or Email.') + '</div>' +
+        '<div class="card">' + kinds.map(function (k) { return '<div class="field"><label>' + k[1].icon + ' ' + PLURAL[k[0]] + '</label>' + chipRow('app', k[0]) + '</div>'; }).join('') + '</div>' +
+        '<div class="card">' + sw('appGrades', P.appGrades, '📊 New grades', 'When a sync brings in a new or changed grade') + sw('appNews', P.appNews, '📣 New announcements', '') + '</div>' +
+        '<div class="card">' + sw('quietOn', P.quiet.on, '🌙 Quiet hours', 'No phone alerts during these hours (they\'ll show when quiet hours end)') +
+        '<div class="field"><div class="inl"><div><label>From</label><select data-quiet="from">' + hoursOpts(P.quiet.from) + '</select></div><div><label>Until</label><select data-quiet="to">' + hoursOpts(P.quiet.to) + '</select></div></div></div></div>' +
+        '<button class="btn sec" data-x="testn">Send a test notification</button>';
+    } else if (tabSel === 'cal') {
+      html += '<div class="muted small" style="margin:0 4px 10px">Reminders on the events your Google backend puts in the <b>Brightspace</b> calendar. These ring on your phone any time, even with Brightside closed (Google Calendar app or iPhone Calendar with your Google account). Up to 5 per type.</div>' +
+        (backendReady() ? '' : '<div class="banner"><span>☁️</span><div>Needs the Google backend. Your choices are saved and will apply once it\'s connected.</div></div>') +
+        '<div class="card">' + kinds.map(function (k) { return '<div class="field"><label>' + k[1].icon + ' ' + PLURAL[k[0]] + '</label>' + chipRow('cal', k[0]) + '</div>'; }).join('') + '</div>';
+    } else if (tabSel === 'email') {
+      html += '<div class="muted small" style="margin:0 4px 10px">Emails your Google backend sends to ' + h(S.backendInfo && S.backendInfo.email || 'your Google account') + '.</div>' +
+        (backendReady() ? '' : '<div class="banner"><span>☁️</span><div>Needs the Google backend. Your choices are saved and will apply once it\'s connected.</div></div>') +
+        '<div class="card">' + sw('e.newItems', E.newItems, '🆕 New items posted', 'When a new assignment, quiz, exam… appears on Brightspace') +
+        '<div class="field"><label>Which kinds</label><div style="display:flex;flex-wrap:wrap;gap:6px">' + kinds.map(function (k) { var on = E.newItemKinds[k[0]] !== false; return '<button class="pill tap' + (on ? ' blue' : '') + '" style="padding:6px 10px;font-size:13px" data-ekind="' + k[0] + '" aria-pressed="' + on + '">' + k[1].icon + ' ' + k[1].label + '</button>'; }).join('') + '</div></div></div>' +
+        '<div class="card">' + sw('e.newGrades', E.newGrades, '📊 New grades', 'Checked every time you run the sync button') + sw('e.news', E.news, '📣 New announcements', '') + sw('e.examCountdown', E.examCountdown, '🎓 Exam heads-up', '3 days before each exam, with your study blocks') + sw('e.weekly', E.weekly, '🗓️ Weekly preview', 'Sunday evening: everything due in the coming week') +
+        sw('e.digest', E.digest, '☀️ Morning digest', 'Each morning: what\'s due today and tomorrow') +
+        '<div class="field"><label>Morning digest time</label><select data-pref="e.digestHour">' + hoursOpts(E.digestHour) + '</select></div></div>' +
+        (backendReady() ? '<button class="btn sec" data-x="teste">Send a test email</button>' : '');
+    } else {
+      var cs = courseList();
+      html += '<div class="muted small" style="margin:0 4px 10px">Mute a class to stop all alerts, reminders and emails for it (its deadlines still show in the app and calendar).</div><div class="card">' +
+        (cs.length ? cs.map(function (c) { return '<div class="row plain"><span class="cdot" style="background:' + courseColor(c.id) + '"></span><div class="grow ell">' + h(c.name) + '</div><label class="switch" aria-label="Alerts for ' + h(c.short) + '"><input type="checkbox" data-mute="' + h(c.id) + '"' + (P.muted[c.id] ? '' : ' checked') + '><i></i></label></div>'; }).join('') : '<div class="empty small">Sync Brightspace first to see your classes.</div>') + '</div>';
+    }
+    html += '<div class="tiny muted center" style="margin-top:10px">' + (backendReady() ? (S.prefsDirty ? '⚠️ Not yet sent to Google — will retry' : 'Saved · synced to your Google backend') : 'Saved on this phone') + '</div>';
+    openSheet(html, function (sh) {
+      $$('[data-ntab]', sh).forEach(function (b) { b.addEventListener('click', function () { notifSheet(b.dataset.ntab); }); });
+      $$('[data-chip]', sh).forEach(function (b) { b.addEventListener('click', function () {
+        var p = b.dataset.chip.split(':'), arr = P[p[0]][p[1]].slice(), m = +p[2], i = arr.indexOf(m);
+        if (i >= 0) arr.splice(i, 1); else { if (p[0] === 'cal' && arr.length >= 5) { toast('Google allows up to 5 reminders'); return; } arr.push(m); }
+        arr.sort(function (a, b) { return b - a; }); P[p[0]][p[1]] = arr; save(); if (p[0] === 'cal') pushPrefs();
+        b.classList.toggle('blue', i < 0); b.setAttribute('aria-pressed', String(i < 0));
+      }); });
+      $$('[data-ekind]', sh).forEach(function (b) { b.addEventListener('click', function () { var k = b.dataset.ekind, on = E.newItemKinds[k] === false; E.newItemKinds[k] = on; b.classList.toggle('blue', on); save(); pushPrefs(); }); });
+      $$('[data-pref]', sh).forEach(function (el) { el.addEventListener('change', function () {
+        var k = el.dataset.pref, v = el.type === 'checkbox' ? el.checked : +el.value;
+        if (k === 'notify') {
+          if (v && 'Notification' in window) Notification.requestPermission().then(function (pm) { S.settings.notify = pm === 'granted'; if (pm !== 'granted') { el.checked = false; toast('iPhone said no — allow it in Settings → Notifications → Brightside (only works from the Home Screen app)', 5000); } save(); });
+          else if (v) { el.checked = false; toast('Notifications need Brightside opened from your Home Screen', 4500); }
+          else { S.settings.notify = false; save(); }
+          return;
+        }
+        if (k === 'quietOn') P.quiet.on = v; else if (k.indexOf('e.') === 0) { E[k.slice(2)] = v; pushPrefs(); } else P[k] = v;
+        save();
+      }); });
+      $$('[data-quiet]', sh).forEach(function (el) { el.addEventListener('change', function () { P.quiet[el.dataset.quiet] = +el.value; save(); }); });
+      $$('[data-mute]', sh).forEach(function (el) { el.addEventListener('change', function () { if (el.checked) delete P.muted[el.dataset.mute]; else P.muted[el.dataset.mute] = true; save(); pushPrefs(); }); });
+      var tn = $('[data-x="testn"]', sh); if (tn) tn.addEventListener('click', function () { notify('☀️ Brightside test', 'Notifications work. You\'ll get alerts like this before things are due.', 'test-' + Date.now(), true); });
+      var te = $('[data-x="teste"]', sh); if (te) te.addEventListener('click', function () { te.textContent = 'Sending…'; api({ a: 'testEmail' }).then(function () { toast('Test email sent ✓ — check your inbox'); te.textContent = 'Send a test email'; }).catch(function (e) { toast('⚠️ ' + e.message); te.textContent = 'Send a test email'; }); });
+    });
+  }
+  function hoursOpts(cur) { var o = ''; for (var i = 0; i < 24; i++) o += '<option value="' + i + '"' + (+cur === i ? ' selected' : '') + '>' + (i === 0 ? '12 AM' : i === 12 ? 'Noon' : (i % 12) + (i < 12 ? ' AM' : ' PM')) + '</option>'; return o; }
+  function inQuiet(now) { var q = S.settings.prefs.quiet; if (!q || !q.on) return false; var hr = new Date(now || Date.now()).getHours(); return q.from > q.to ? (hr >= q.from || hr < q.to) : (hr >= q.from && hr < q.to); }
+  // One place that shows a notification (system notification if allowed, otherwise an in-app banner)
+  function notify(title, body, tag, force) {
+    logNotif(title, body);
+    if (!force && inQuiet()) return false;
+    if (S.settings.notify && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
+      navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, { body: body, tag: tag, icon: 'icon-192.png', badge: 'icon-192.png' }); }).catch(function () { toast(title + ' — ' + body, 4500); });
+      return true;
+    }
+    toast(title + (body ? ' — ' + body.split('\n')[0] : ''), 4500); return true;
+  }
+  function logNotif(title, body) { S.notifLog = [{ at: Date.now(), t: title, b: body }].concat(S.notifLog || []).slice(0, 50); save(); }
 
   function changelogSheet() {
     openSheet('<h3>What’s new</h3>' + CHANGELOG.map(function (c) { return '<div class="dayhdr">Version ' + h(c[0]) + '</div><div class="card pad"><ul style="margin:0;padding-left:20px">' + c[1].map(function (x) { return '<li style="margin:4px 0">' + h(x) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '<button class="btn" data-close>Nice</button>');
@@ -930,7 +1134,6 @@
     $$('[data-studydone]', app).forEach(function (el) { el.addEventListener('click', function () { var id = el.dataset.studydone; if (S.studyDone[id]) delete S.studyDone[id]; else { S.studyDone[id] = Date.now(); toast('Nice work 💪'); } save(); render(); }); });
     $$('.row[role=button]', app).forEach(function (el) { el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); });
     $$('[data-addblock]', app).forEach(function (el) { el.addEventListener('click', function () { el.textContent = '…'; addBlock(el.dataset.addblock).catch(function (e) { toast('⚠️ ' + e.message); render(); }); }); });
-    $$('[data-lead]', app).forEach(function (el) { el.addEventListener('click', function () { var p = el.dataset.lead.split(':'), arr = S.settings.leads[p[0]] = (S.settings.leads[p[0]] || []).slice(), m = +p[1], i = arr.indexOf(m); if (i >= 0) arr.splice(i, 1); else arr.push(m); arr.sort(function (a, b) { return b - a; }); save(); render(); }); });
     $$('[data-set]', app).forEach(function (el) { el.addEventListener('change', function () { S.settings[el.dataset.set] = el.value.trim(); save(); }); });
     $$('[data-act]', app).forEach(function (el) {
       var act = el.dataset.act, evt = el.tagName === 'INPUT' ? 'change' : 'click';
@@ -950,6 +1153,8 @@
           case 'exportics': exportIcs(); break;
           case 'additem': addItemSheet(); break;
           case 'sharegrades': shareGrades(); break;
+          case 'notifs': notifSheet(); break;
+          case 'demo': toggleDemo(); break;
           case 'dismissgrades': (S.gradeNews || []).forEach(function (g) { S.dismissed['g:' + g.courseId + ':' + g.id + ':' + g.at] = Date.now(); }); save(); render(); break;
           case 'dismisslate': allItems().forEach(function (i) { var t = BS.itemTime(i); if (t && t < Date.now()) S.dismissed['late:' + i.key] = Date.now(); }); save(); render(); break;
           case 'showdone': ui.showDone = el.checked; render(); break;

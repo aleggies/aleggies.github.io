@@ -6,14 +6,16 @@
        (exams: 1 week, 2 days, 1 day and 2 hours before; everything else: 1 day and 3 hours before)
      • Emails you when something NEW shows up (new assignment, quiz, exam, discussion…)
      • Tells the app when you're free so it can suggest study times, and can add study blocks to your calendar
-   SETUP (one time, ~5 minutes):
-     1. Optional: paste your Brightspace calendar feed into ICS_URL below
-        (Brightspace → Calendar → Subscribe → copy the link). Then due dates update hourly even if you never open the app.
-     2. Click Run ▶ with "setup" selected. Allow the permissions. Copy the TOKEN from the log at the bottom.
-     3. Deploy → New deployment → type "Web app" → Execute as: Me → Who has access: Anyone → Deploy. Copy the Web app URL.
-     4. In Brightside → Settings → Google backend, paste the URL and the TOKEN.
-   "Anyone" only means the URL is reachable; every request must carry your secret TOKEN or it is refused.
+   SETUP (one time, ~3 minutes) — if you copied this from the Brightside app, your secret token is already filled in below:
+     1. Save (💾).
+     2. Deploy → New deployment → gear ⚙ → "Web app" → Execute as: Me → Who has access: Anyone → Deploy.
+        Click Authorize access → pick your account → Advanced → Go to project (unsafe) → Allow. (It's your own script.)
+     3. Copy the Web app URL and paste it into Brightside. The app finishes the setup by itself.
+   Optional: paste your Brightspace calendar feed into ICS_URL (Brightspace → Calendar → Subscribe) so due dates update hourly.
+   Your notification and email choices are made in the app (Settings → Notifications) — no need to edit anything here.
+   "Anyone" only means the URL is reachable; every request must carry your secret token or it is refused.
    ===================================================================== */
+var PRESET_TOKEN = '';                      // filled in by the app when you copy this code
 var SETTINGS = {
   ICS_URL: '',                              // optional Brightspace calendar feed link
   DEADLINE_CALENDAR: 'Brightspace',         // calendar that holds due dates (created for you)
@@ -31,6 +33,7 @@ var SETTINGS = {
 };
 
 var P = PropertiesService.getScriptProperties();
+var BACKEND_VERSION = 3;
 
 function tz_() { return Session.getScriptTimeZone() || 'America/New_York'; }
 function conv_(y, mo, d, h, mi, s, tz) {
@@ -58,14 +61,48 @@ function setJson_(k, v) { P.setProperty(k, JSON.stringify(v)); }
 
 // ---------- web endpoints ----------
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function authed_(t) { var tok = P.getProperty('TOKEN'); return tok && t && String(t) === tok; }
+function token_() {
+  var tok = P.getProperty('TOKEN');
+  if (!tok && PRESET_TOKEN && PRESET_TOKEN.length >= 24) { P.setProperty('TOKEN', PRESET_TOKEN); tok = PRESET_TOKEN; }
+  return tok;
+}
+function authed_(t) { var tok = token_(); return !!(tok && t && String(t) === tok); }
+// Creates the calendars and the hourly job the first time the app connects (so you never have to press Run).
+function ensureSetup_() {
+  if (P.getProperty('setupDone') === '2') return { already: true };
+  cal_(SETTINGS.DEADLINE_CALENDAR, CalendarApp.Color.RED);
+  cal_(SETTINGS.STUDY_CALENDAR, CalendarApp.Color.GREEN);
+  var has = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'syncAll'; });
+  if (!has) ScriptApp.newTrigger('syncAll').timeBased().everyHours(1).create();
+  P.setProperty('setupDone', '2');
+  return { created: true };
+}
+// Preferences chosen in the app. Anything missing falls back to SETTINGS above.
+var DEFAULT_PREFS = {
+  cal: { exam: [10080, 2880, 1440, 120], quiz: [1440, 180], assignment: [1440, 180], discussion: [1440, 180], task: [1440, 180], event: [60] },
+  email: { newItems: true, newItemKinds: { exam: true, quiz: true, assignment: true, discussion: true, task: true, event: false }, newGrades: true, news: false, examCountdown: true, weekly: true, digest: false, digestHour: 7 },
+  muted: {}
+};
+function prefs_() {
+  var p = getJson_('prefs', null) || {}, d = DEFAULT_PREFS;
+  var out = { cal: {}, email: {}, muted: p.muted || {} };
+  Object.keys(d.cal).forEach(function (k) { out.cal[k] = p.cal && Array.isArray(p.cal[k]) ? p.cal[k].slice(0, 5) : (k === 'exam' ? SETTINGS.EXAM_REMINDERS_MIN : k === 'event' ? d.cal.event : SETTINGS.OTHER_REMINDERS_MIN); });
+  Object.keys(d.email).forEach(function (k) { out.email[k] = p.email && p.email[k] != null ? p.email[k] : d.email[k]; });
+  if (!(p.email && p.email.newItems != null)) out.email.newItems = SETTINGS.EMAIL_NEW_ITEMS;
+  if (!(p.email && p.email.newGrades != null)) out.email.newGrades = SETTINGS.EMAIL_NEW_GRADES;
+  if (!(p.email && p.email.weekly != null)) out.email.weekly = SETTINGS.EMAIL_WEEKLY_PREVIEW;
+  if (!(p.email && p.email.examCountdown != null)) out.email.examCountdown = SETTINGS.EMAIL_EXAM_COUNTDOWN;
+  if (!(p.email && p.email.digest != null)) out.email.digest = SETTINGS.EMAIL_MORNING_DIGEST;
+  return out;
+}
 
 function doGet(e) {
   var q = (e && e.parameter) || {};
   if (!authed_(q.t)) return out_({ ok: false, error: 'bad token' });
   try {
     var a = q.a || 'data';
-    if (a === 'status') return out_({ ok: true, version: BS.VERSION, tz: tz_(), lastSync: getJson_('lastSync', null), snapshotAt: getJson_('snapMeta', {}).fetchedAt || null });
+    if (a === 'status') { var su = ensureSetup_(); if (su.created) { try { syncAll(); } catch (x) {} } return out_({ ok: true, version: BS.VERSION, backend: BACKEND_VERSION, tz: tz_(), email: Session.getEffectiveUser().getEmail(), setup: su, lastSync: getJson_('lastSync', null), snapshotAt: getJson_('snapMeta', {}).fetchedAt || null, hasIcs: !!icsUrl_(), triggers: ScriptApp.getProjectTriggers().length }); }
+    if (a === 'testEmail') { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '☀️ Brightside test email', htmlBody: '<p>Emails from your Brightside backend work. 🎉</p><p style="color:#888;font-size:12px">You can choose which emails you get in Brightside → Settings → Notifications.</p>' }); return out_({ ok: true }); }
     if (a === 'data') return out_(dataPayload_(+q.days || 21));
     if (a === 'sync') { var r = syncAll(); return out_({ ok: true, calendar: r }); }
     if (a === 'addStudy') return out_(addStudy_(q.s, q.e, q.title, q.d, q.id));
@@ -84,11 +121,22 @@ function doPost(e) {
     if (body.a === 'snapshot' && body.data && body.data.app === 'brightside') {
       var prevSnap = getBig_('snap');
       putBig_('snap', body.data);
-      try { notifyGrades_(BS.gradeDiff(prevSnap, body.data)); } catch (e) { Logger.log('grade email: ' + e); }
+      try { notifyGrades_(BS.gradeDiff(prevSnap, body.data).filter(function (g) { return !prefs_().muted[g.courseId]; })); } catch (e) { Logger.log('grade email: ' + e); }
+      try { notifyNews_(prevSnap, body.data); } catch (e) { Logger.log('news email: ' + e); }
       setJson_('snapMeta', { fetchedAt: body.data.fetchedAt, courses: (body.data.courses || []).length, items: (body.data.items || []).length });
       var cal = syncAll(true);
       return out_({ ok: true, calendar: cal });
     }
+    if (body.a === 'ics') {
+      var u = String(body.url || '').trim();
+      if (u && !/^https:\/\/[^\s]+\.ics(\?|$)|^https:\/\/[^\s]+\/feed/i.test(u)) return out_({ ok: false, error: 'That doesn\'t look like a calendar feed link' });
+      if (u) P.setProperty('ICS_URL', u); else P.deleteProperty('ICS_URL');
+      var res = u ? fetchIcs_() : null;
+      if (res && res.error) return out_({ ok: false, error: 'Brightspace said ' + res.error + ' — copy the link again' });
+      var c4 = syncAll(true);
+      return out_({ ok: true, items: res ? res.items.length : 0, calendar: c4 });
+    }
+    if (body.a === 'prefs' && body.prefs) { setJson_('prefs', { cal: body.prefs.cal, email: body.prefs.email, muted: body.prefs.muted || {} }); var c3 = syncAll(true); return out_({ ok: true, calendar: c3 }); }
     if (body.a === 'custom' && Array.isArray(body.items)) { putBig_('custom', body.items.slice(0, 300)); var c2 = syncAll(true); return out_({ ok: true, calendar: c2 }); }
     if (body.a === 'done' && body.k) { var dm = getJson_('done', {}); if (body.v === 0) delete dm[body.k]; else dm[body.k] = Date.now(); setJson_('done', dm); return out_({ ok: true }); }
     return out_({ ok: false, error: 'unknown action' });
@@ -149,10 +197,11 @@ function delStudy_(id) {
 }
 
 // ---------- the hourly job ----------
+function icsUrl_() { return SETTINGS.ICS_URL || P.getProperty('ICS_URL') || ''; }
 function fetchIcs_() {
-  if (!SETTINGS.ICS_URL) return null;
+  if (!icsUrl_()) return null;
   try {
-    var r = UrlFetchApp.fetch(SETTINGS.ICS_URL, { muteHttpExceptions: true, followRedirects: true });
+    var r = UrlFetchApp.fetch(icsUrl_(), { muteHttpExceptions: true, followRedirects: true });
     if (r.getResponseCode() !== 200) return { error: 'HTTP ' + r.getResponseCode(), fetchedAt: new Date().toISOString(), items: (getBig_('ics') || {}).items || [] };
     var items = BS.itemsFromIcs(BS.parseIcs(r.getContentText(), tz_(), conv_));
     var now = Date.now();
@@ -182,7 +231,7 @@ function syncAll(skipIcs) {
   return cal;
 }
 
-function eventSpec_(it) {
+function eventSpec_(it, pr) {
   var t = BS.itemTime(it); if (t == null) return null;
   var MIN = 60000, s, e;
   if (it.start && it.end && !/^bs:\d+:D2L/.test(it.key)) { s = Date.parse(it.start); e = Date.parse(it.end); }
@@ -191,18 +240,19 @@ function eventSpec_(it) {
   if (!(e > s)) { s = t - 30 * MIN; e = t; }
   var k = BS.KINDS[it.kind] || BS.KINDS.event;
   var title = k.icon + ' ' + (it.course ? BS.shortCourse(it.course) + ' · ' : '') + it.title;
-  var rem = it.kind === 'exam' ? SETTINGS.EXAM_REMINDERS_MIN : (it.kind === 'event' ? [60] : SETTINGS.OTHER_REMINDERS_MIN);
+  var rem = pr && pr.muted[it.courseId] ? [] : ((pr && pr.cal[it.kind]) || (it.kind === 'exam' ? SETTINGS.EXAM_REMINDERS_MIN : (it.kind === 'event' ? [60] : SETTINGS.OTHER_REMINDERS_MIN)));
   var desc = k.label + (it.course ? ' — ' + it.course : '') + '\nDue: ' + Utilities.formatDate(new Date(t), tz_(), 'EEE MMM d, h:mm a') + (it.url ? '\n' + it.url : '') + '\n\nAdded by Brightside';
-  return { s: s, e: e, exam: it.kind === 'exam' ? 1 : 0, title: title.slice(0, 250), rem: rem.slice(0, 5), desc: desc, hash: Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, [title, s, e, rem.join(','), desc].join('|'), Utilities.Charset.UTF_8)) };
+  var colors = { exam: '11', quiz: '6', assignment: '9', discussion: '3', task: '10', event: '8' }; // Google event color ids
+  return { s: s, e: e, color: colors[it.kind] || '', exam: it.kind === 'exam' ? 1 : 0, title: title.slice(0, 250), rem: rem.slice(0, 5), desc: desc, hash: Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, [title, s, e, rem.join(','), desc].join('|'), Utilities.Charset.UTF_8)) };
 }
 
 function syncCalendar_(items) {
-  var now = Date.now(), cal = cal_(SETTINGS.DEADLINE_CALENDAR, CalendarApp.Color.RED);
+  var now = Date.now(), cal = cal_(SETTINGS.DEADLINE_CALENDAR, CalendarApp.Color.RED), pr = prefs_();
   var want = {};
   items.forEach(function (it) {
     var t = BS.itemTime(it);
     if (it.done || it.opensLater || t == null || t < now - 86400000 || t > now + 180 * 86400000) return;
-    var sp = eventSpec_(it); if (sp) want[String(it.key).slice(0, 200)] = sp;
+    var sp = eventSpec_(it, pr); if (sp) want[String(it.key).slice(0, 200)] = sp;
   });
   var existing = {}, dupes = [];
   cal.getEvents(new Date(now - 3 * 86400000), new Date(now + 200 * 86400000)).forEach(function (ev) {
@@ -229,6 +279,7 @@ function syncCalendar_(items) {
         ev = cal.createEvent(sp.title, new Date(sp.s), new Date(sp.e), { description: sp.desc });
         ev.removeAllReminders(); sp.rem.forEach(function (m) { ev.addPopupReminder(m); });
         ev.setTag('bsKey', k); ev.setTag('bsHash', sp.hash); created++;
+        try { if (sp.color) ev.setColor(sp.color); } catch (e) {}
         Utilities.sleep(120);
       }
     } catch (e) { Logger.log('calendar error for ' + k + ': ' + e); }
@@ -244,14 +295,16 @@ function notifyNew_(items) {
   // forget very old keys so storage stays small
   Object.keys(seen).forEach(function (k) { if (seen[k] < now - 240 * 86400000) delete seen[k]; });
   putBig_('seen', seen);
-  if (first || !fresh.length || !SETTINGS.EMAIL_NEW_ITEMS) return;
+  var pr = prefs_();
+  fresh = fresh.filter(function (i) { return pr.email.newItemKinds[i.kind] !== false && !pr.muted[i.courseId]; });
+  if (first || !fresh.length || !pr.email.newItems) return;
   fresh = BS.sortItems(fresh);
   var exams = fresh.filter(function (i) { return i.kind === 'exam'; }).length;
   var subject = '☀️ Brightside: ' + fresh.length + ' new item' + (fresh.length > 1 ? 's' : '') + (exams ? ' (' + exams + ' exam' + (exams > 1 ? 's' : '') + '!)' : '');
   mail_(subject, fresh, 'New on Brightspace');
 }
 function notifyGrades_(list) {
-  if (!SETTINGS.EMAIL_NEW_GRADES || !list.length) return;
+  if (!prefs_().email.newGrades || !list.length) return;
   function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   var rows = list.slice(0, 30).map(function (g) {
     var score = g.num != null && g.den ? (Math.round(g.num * 100) / 100) + ' / ' + (Math.round(g.den * 100) / 100) : (g.display || '');
@@ -259,28 +312,37 @@ function notifyGrades_(list) {
   }).join('');
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '📊 Brightside: ' + list.length + ' new grade' + (list.length > 1 ? 's' : '') + ' posted', htmlBody: '<h3>New grades</h3><table style="font:14px sans-serif;border-collapse:collapse">' + rows + '</table><p style="color:#888;font-size:12px">From your Brightside backend.</p>' });
 }
+function notifyNews_(oldSnap, newSnap) {
+  var pr = prefs_(); if (!pr.email.news || !oldSnap) return;
+  var seen = {}; (oldSnap.news || []).forEach(function (n) { seen[n.key] = 1; });
+  var fresh = (newSnap.news || []).filter(function (n) { return !seen[n.key] && !pr.muted[n.courseId]; });
+  if (!fresh.length) return;
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '📣 Brightside: ' + fresh.length + ' new announcement' + (fresh.length > 1 ? 's' : ''),
+    htmlBody: fresh.slice(0, 10).map(function (n) { return '<h3 style="margin:14px 0 2px">' + esc(n.title) + '</h3><div style="color:#666;font-size:13px">' + esc(n.course) + '</div><p style="white-space:pre-wrap">' + esc(String(n.body || '').slice(0, 800)) + '</p>'; }).join('') + '<p style="color:#888;font-size:12px">From your Brightside backend.</p>' });
+}
 function maybeDigest_(items) {
-  if (!SETTINGS.EMAIL_MORNING_DIGEST) return;
+  var pr = prefs_(); if (!pr.email.digest) return;
   var now = new Date(), day = Utilities.formatDate(now, tz_(), 'yyyy-MM-dd'), hour = +Utilities.formatDate(now, tz_(), 'H');
-  if (hour < SETTINGS.DIGEST_HOUR || P.getProperty('digestDay') === day) return;
+  if (hour < (+pr.email.digestHour || SETTINGS.DIGEST_HOUR) || P.getProperty('digestDay') === day) return;
   P.setProperty('digestDay', day);
-  var soon = BS.sortItems(items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t != null && t > now.getTime() && t < now.getTime() + 2 * 86400000; }));
+  var soon = BS.sortItems(items.filter(function (i) { var t = BS.itemTime(i); return !i.done && !pr.muted[i.courseId] && t != null && t > now.getTime() && t < now.getTime() + 2 * 86400000; }));
   if (soon.length) mail_('☀️ Brightside: ' + soon.length + ' due in the next 2 days', soon, 'Coming up');
 }
 function maybeWeekly_(items) {
-  if (!SETTINGS.EMAIL_WEEKLY_PREVIEW) return;
+  var pr = prefs_(); if (!pr.email.weekly) return;
   var now = new Date(), tz = tz_(), dow = Utilities.formatDate(now, tz, 'u'), hour = +Utilities.formatDate(now, tz, 'H'), wk = Utilities.formatDate(now, tz, 'yyyy-ww');
   if (dow !== '7' || hour < 17 || P.getProperty('weeklySent') === wk) return;
   P.setProperty('weeklySent', wk);
-  var t0 = now.getTime(), list = BS.sortItems(items.filter(function (i) { var t = BS.itemTime(i); return !i.done && !i.opensLater && t != null && t > t0 && t < t0 + 7 * 86400000; }));
+  var t0 = now.getTime(), list = BS.sortItems(items.filter(function (i) { var t = BS.itemTime(i); return !i.done && !i.opensLater && !pr.muted[i.courseId] && t != null && t > t0 && t < t0 + 7 * 86400000; }));
   if (list.length) mail_('🗓️ Brightside: your week — ' + list.length + ' due' + (list.some(function (i) { return i.kind === 'exam'; }) ? ', exams included' : ''), list, 'Coming up this week');
 }
 function maybeExamCountdown_(items) {
-  if (!SETTINGS.EMAIL_EXAM_COUNTDOWN) return;
+  var pr = prefs_(); if (!pr.email.examCountdown) return;
   var now = Date.now(), sent = getJson_('examSent', {}), changed = false;
   items.forEach(function (i) {
     var t = BS.itemTime(i);
-    if (i.kind !== 'exam' || i.done || t == null || t < now || t - now > 3 * 86400000 || sent[i.key]) return;
+    if (i.kind !== 'exam' || i.done || pr.muted[i.courseId] || t == null || t < now || t - now > 3 * 86400000 || sent[i.key]) return;
     sent[i.key] = now; changed = true;
     var c = CalendarApp.getCalendarsByName(SETTINGS.STUDY_CALENDAR)[0], blocks = c ? c.getEvents(new Date(now), new Date(t)).filter(function (e) { return e.getTitle().indexOf(i.title) >= 0; }) : [];
     var extra = blocks.length ? blocks.map(function (e) { return { title: e.getTitle().replace(/^📚\s*/, ''), kind: 'task', course: '', due: e.getStartTime().toISOString() }; }) : [];
@@ -300,11 +362,10 @@ function mail_(subject, list, heading) {
 
 // ---------- one-time setup ----------
 function setup() {
-  if (!P.getProperty('TOKEN')) P.setProperty('TOKEN', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8));
+  if (!token_()) P.setProperty('TOKEN', Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 8));
+  P.deleteProperty('setupDone'); ensureSetup_();
   cal_(SETTINGS.DEADLINE_CALENDAR, CalendarApp.Color.RED);
   cal_(SETTINGS.STUDY_CALENDAR, CalendarApp.Color.GREEN);
-  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'syncAll') ScriptApp.deleteTrigger(t); });
-  ScriptApp.newTrigger('syncAll').timeBased().everyHours(1).create();
   var r = syncAll();
   Logger.log('✅ Setup done. Calendar: ' + JSON.stringify(r));
   Logger.log('🔑 YOUR TOKEN (paste into Brightside → Settings): ' + P.getProperty('TOKEN'));
@@ -866,7 +927,8 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
     sent = sent || {}; var out = []; leads = leads || {};
     (items || []).forEach(function (it) {
       if (it.done) return; var t = BS.itemTime(it); if (t == null || t < now) return;
-      var th = (it.kind === 'exam' ? leads.exam || [7 * 1440, 3 * 1440, 1440, 180] : leads.other || [1440, 180]).slice().sort(function (a, b) { return b - a; });
+      if (leads.muted && leads.muted[it.courseId]) return;
+      var th = (leads[it.kind] || (it.kind === 'exam' ? leads.exam || [7 * 1440, 3 * 1440, 1440, 180] : leads.other || [1440, 180])).slice().sort(function (a, b) { return b - a; });
       if (!th.length) return;
       for (var i = th.length - 1; i >= 0; i--) { // smallest window first
         var m = th[i];
@@ -905,7 +967,7 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
     return out;
   };
 
-  BS.VERSION = '1.1.0';
+  BS.VERSION = '1.3.0';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

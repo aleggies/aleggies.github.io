@@ -550,7 +550,8 @@
     sent = sent || {}; var out = []; leads = leads || {};
     (items || []).forEach(function (it) {
       if (it.done) return; var t = BS.itemTime(it); if (t == null || t < now) return;
-      var th = (it.kind === 'exam' ? leads.exam || [7 * 1440, 3 * 1440, 1440, 180] : leads.other || [1440, 180]).slice().sort(function (a, b) { return b - a; });
+      if (leads.muted && leads.muted[it.courseId]) return;
+      var th = (leads[it.kind] || (it.kind === 'exam' ? leads.exam || [7 * 1440, 3 * 1440, 1440, 180] : leads.other || [1440, 180])).slice().sort(function (a, b) { return b - a; });
       if (!th.length) return;
       for (var i = th.length - 1; i >= 0; i--) { // smallest window first
         var m = th[i];
@@ -589,7 +590,7 @@
     return out;
   };
 
-  BS.VERSION = '1.1.0';
+  BS.VERSION = '1.3.0';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
