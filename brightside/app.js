@@ -1138,6 +1138,7 @@
         var url = $('#bUrl', sh).value.trim(), tokIn = ($('#bTok', sh) && $('#bTok', sh).value.trim()) || '';
         if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) { toast('⚠️ Paste the Web app URL — it starts with https://script.google.com/', 4000); return; }
         if (!/\/exec(\?|$)/.test(url)) { toast('⚠️ Use the Web app URL that ends in /exec (not the editor link)', 4500); return; }
+        if (/\/a\/macros\//.test(url) && !S.schoolWarned) { S.schoolWarned = 1; save(); openSheet('<h3>That\'s a school-account script</h3><div class="muted">Links with <code>/a/macros/…</code> belong to a school Google account (like @maine.edu). Schools usually block outside apps from reaching them, which shows up as “Load failed” or “unable to open the file”.</div><div class="card pad" style="margin-top:12px"><b>Fix:</b> redo the setup with a <b>personal Gmail</b>. Open script.new in a private tab, sign in with Gmail, paste the code, deploy with access set to <b>Anyone</b>, and use that link. Your school calendar still works: add the personal Gmail calendar to your phone, or share the “Brightspace” calendar with your school account.</div><button class="btn sec" data-close>OK</button>'); return; }
         var tok = tokIn || S.settings.pendingToken;
         if (!tok) { toast('⚠️ Tap “Copy backend code” first (it makes your password)'); return; }
         connectBackend(url, tok, cn).then(function (j) {
