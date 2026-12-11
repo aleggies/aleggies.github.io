@@ -2,8 +2,14 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.4.0';
+  var APP_VERSION = '1.5.0';
   var CHANGELOG = [
+    ['1.5.0', ['GPA planner: pick the grade you expect in each class and see your term and cumulative GPA',
+      'Goal grade per class, with exactly what you need on the rest to hit it',
+      '“What if” scores on ungraded assignments show your projected grade',
+      'Semester progress bar on Home (week X of Y, days left)',
+      'Export all your grades as a spreadsheet (CSV)',
+      'Fixed: a sheet could open twice behind itself after editing a field']],
     ['1.4.0', ['Exam prep page for every exam: countdown, a checklist you can edit, and your study blocks',
       '“Remind me” on any item: in 1 hour, 3 hours, tonight, tomorrow morning or the day before',
       'Notification inbox (🔔 on Home) with everything Brightside alerted you about',
@@ -60,7 +66,7 @@
         notify: false, homeDays: 7, scales: {}, kindOverride: {},
         prefs: defaultPrefs()
       },
-      studyDone: {}, snooze: {}, outbox: [], prep: {}, notifLog: [], notifSeen: 0,
+      studyDone: {}, goals: {}, whatif: {}, planLetters: {}, snooze: {}, outbox: [], prep: {}, notifLog: [], notifSeen: 0,
       custom: [], gradeNews: [], gradeHistory: {}, notes: {}, dismissed: {},
       snapshot: null, ics: null, busy: [], studyEvents: [], remoteDone: {}, done: {}, added: {}, sentAlerts: {},
       lastFetch: 0, lastFetchError: '', lastVersionSeen: '', backendInfo: null
@@ -217,7 +223,7 @@
     function at(d, hr, mi) { var x = new Date(now + d * D); x.setHours(hr, mi || 0, 0, 0); return x.toISOString(); }
     var C = [['s1', 'SFR 408 Silviculture', 'SFR408', 88.4], ['s2', 'SFR 407 Forest Ecology', 'SFR407', 93.1], ['s3', 'GIS 300 GIS Systems I', 'GIS300', 81.2], ['s4', 'SFR 410 Forest Resource Economics', 'SFR410', 76.5]];
     var courses = C.map(function (c, i) {
-      return { id: c[0], name: c[1], code: c[2], pct: c[3], pctSource: i === 0 ? 'brightspace' : 'weighted', final: i === 0 ? { pct: c[3], display: c[3] + ' %' } : null,
+      return { id: c[0], name: c[1], code: c[2], pct: c[3], start: new Date(now - 100 * D).toISOString(), end: new Date(now + 9 * D).toISOString(), pctSource: i === 0 ? 'brightspace' : 'weighted', final: i === 0 ? { pct: c[3], display: c[3] + ' %' } : null,
         scale: i === 1 ? [['A', 90, 4], ['B', 80, 3], ['C', 70, 2], ['D', 60, 1], ['F', 0, 0]] : null, scaleSource: i === 1 ? 'syllabus' : null, syllabus: i === 1 ? { title: 'Syllabus (sample)' } : null,
         grades: [{ id: c[0] + 'g1', name: 'Exam 1', type: 1, num: Math.round(c[3] - 3), den: 100, wnum: (c[3] - 3) * 0.25, wden: 25, display: '', pct: c[3] - 3 },
           { id: c[0] + 'g2', name: 'Labs / homework', type: 1, num: Math.round(c[3] + 4) / 10, den: 10, wnum: (c[3] + 4) * 0.2, wden: 20, display: '', pct: c[3] + 4 },
@@ -398,6 +404,8 @@
         '<div style="text-align:right;flex:none"><div class="cd">' + (days >= 1 ? days : hrs) + '</div><div style="opacity:.9;font-size:13px">' + (days >= 1 ? (days === 1 ? 'day' : 'days') : (hrs === 1 ? 'hour' : 'hours')) + '</div></div></div>' +
         '<div class="btns"><button data-act="gostudy">📚 Study plan</button><button data-prep="' + h(e.key) + '">✅ Prep' + (S.prep[e.key] ? ' ' + S.prep[e.key].items.filter(function (x) { return x.d; }).length + '/' + S.prep[e.key].items.length : '') + '</button>' + (exams[1] ? '<button data-act="goexams">All exams</button>' : '') + '</div></div>';
     }
+    var sem = semester();
+    if (sem) out += '<div class="card pad" style="padding:12px 16px"><div style="display:flex;justify-content:space-between;font-size:14px"><span class="b">Week ' + Math.min(sem.week, sem.weeks) + ' of ' + sem.weeks + '</span><span class="muted">' + (sem.daysLeft ? sem.daysLeft + ' day' + (sem.daysLeft === 1 ? '' : 's') + ' left in the term' : 'Term wrapping up') + '</span></div><div class="bar" style="height:8px"><i style="width:' + Math.round(sem.frac * 100) + '%;background:linear-gradient(90deg,var(--accent),var(--purple))"></i></div></div>';
     out += todayCard(items);
     var g = gpaInfo();
     if (g.gpa != null) {
@@ -493,11 +501,13 @@
     var g = gpaInfo();
     out += '<div class="card pad"><div style="display:flex;justify-content:space-between;align-items:center"><div><div class="muted small b">ESTIMATED TERM GPA</div><div style="font-size:44px;font-weight:800;letter-spacing:-1px">' + (g.gpa != null ? g.gpa.toFixed(2) : '—') + '</div></div>' +
       '<div style="text-align:right"><div class="muted small">' + g.credits + ' credits</div>' + (g.cumulative != null && S.settings.priorCredits ? '<div class="b">Cumulative ≈ ' + g.cumulative.toFixed(2) + '</div>' : '<button class="small" style="color:var(--accent)" data-act="gpaset">Add past GPA</button>') + '</div></div>' +
-      '<div class="muted tiny" style="margin-top:6px">Uses UMaine letter grades (A = 93+, A- = 90, B+ = 87…). Tap a class to change credits, letter or scale. Final grades can differ from Brightspace\'s running totals.</div></div>';
+      '<div class="muted tiny" style="margin-top:6px">Each class uses its syllabus scale when found (otherwise UMaine\'s A = 93+, A- = 90…). Tap a class for details, goals and what-ifs.</div>' +
+      '<div class="inl" style="margin-top:12px"><button class="btn sec" style="padding:10px;font-size:15px" data-act="gpaplan">🧮 GPA planner</button><button class="btn sec" style="padding:10px;font-size:15px;margin-top:0" data-act="csv">⬇️ Export CSV</button></div></div>';
     var cs = courseList();
     cs.forEach(function (c) {
       var col = letterColor(c.letter);
       out += '<div class="card' + (c.hidden ? '" style="opacity:.55' : '') + '"><div class="row plain tap" data-course="' + h(c.id) + '"><div class="grow"><div class="b ell">' + h(c.name) + '</div><div class="small muted">' + h(c.code || '') + ' · ' + c.credits + ' cr' + (c.hidden ? ' · hidden' : '') + ' · ' + (c.source === 'brightspace' ? 'Brightspace grade' : c.source === 'weighted' ? 'estimated (weighted)' : c.source === 'points' ? 'estimated (points)' : 'no grades yet') + '</div>' +
+        (function () { var gs = goalStatus(c); return gs ? '<div class="tiny" style="color:' + (gs.on ? 'var(--green)' : 'var(--orange)') + '">🎯 ' + h(gs.goal) + ' — ' + h(gs.text) + '</div>' : ''; })() +
         '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, c.pct || 0)) + '%;background:' + col + '"></i></div></div>' +
         '<div style="text-align:right;flex:none;margin-left:8px"><div style="font-size:24px;font-weight:800;color:' + col + '">' + (c.pct != null ? BS.round(c.pct, 1) + '%' : '—') + '</div><div class="grade-l" style="color:' + col + '">' + h(c.letter || '') + '</div></div></div></div>';
     });
@@ -588,9 +598,16 @@
   }
 
   // ---------- sheets ----------
-  var sheetEl = null;
+  var sheetEl = null, opening = false;
   function openSheet(html, onBind) {
+    // Swapping sheets removes a focused input, which can fire one more 'change' that would open a second sheet. Ignore that.
+    if (opening) return null;
+    opening = true;
+    try { return openSheetInner(html, onBind); } finally { opening = false; }
+  }
+  function openSheetInner(html, onBind) {
     closeSheet(true);
+    $$('.sheet,.sheetbg').forEach(function (n) { n.remove(); });
     var bg = document.createElement('div'); bg.className = 'sheetbg';
     var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog');
     sh.innerHTML = '<div class="grab"></div><button class="close" data-close>✕</button>' + html;
@@ -677,6 +694,65 @@
     var earned = c.pct * done / 100;
     return { done: BS.round(done, 1), min: BS.round(earned, 1), max: BS.round(earned + (100 - done), 1) };
   }
+  // Course % if the what-if scores you typed come true (weighted courses only)
+  function projected(c) {
+    var wi = S.whatif[c.id] || {}, leaf = c.grades.filter(function (g) { return g.type !== 10 && g.type !== 8 && g.type !== 9; });
+    if (!leaf.some(function (g) { return g.wden > 0; }) || c.pct == null) return null;
+    var num = 0, den = 0, used = 0;
+    leaf.forEach(function (g) {
+      if (!(g.wden > 0)) return;
+      if (g.wnum != null) { num += g.wnum; den += g.wden; }
+      else if (wi[g.id] != null && wi[g.id] !== '') { num += g.wden * (+wi[g.id]) / 100; den += g.wden; used++; }
+    });
+    return used && den > 0 ? { pct: BS.round(num / den * 100, 2), used: used } : null;
+  }
+  function goalStatus(c) {
+    var g = S.goals[c.id]; if (!g || c.pct == null) return null;
+    var row = c.scale.filter(function (x) { return x[0] === g; })[0]; if (!row) return null;
+    var range = gradeRange(c), target = row[1];
+    if (!range) return { goal: g, target: target, on: c.pct >= target, text: c.pct >= target ? 'on track' : BS.round(target - c.pct, 1) + '% below' };
+    var need = BS.neededScore(c.pct, target, 100 - range.done);
+    if (need <= 0) return { goal: g, on: true, text: 'locked in 🎉' };
+    if (need > 100) return { goal: g, on: false, text: 'out of reach (needs ' + need + '%)' };
+    return { goal: g, on: c.pct >= target, text: 'need ' + need + '% on the rest' };
+  }
+  function semester() {
+    var cs = (S.snapshot && S.snapshot.courses) || [], st = [], en = [];
+    cs.forEach(function (c) { var a = Date.parse(c.start || ''), b = Date.parse(c.end || ''); if (isFinite(a)) st.push(a); if (isFinite(b)) en.push(b); });
+    if (!st.length || !en.length) return null;
+    st.sort(); en.sort();
+    var a = st[Math.floor(st.length / 2)], b = en[Math.floor(en.length / 2)], now = Date.now();
+    if (!(b > a) || now < a - 7 * DAY || now > b + 7 * DAY) return null;
+    var frac = Math.max(0, Math.min(1, (now - a) / (b - a)));
+    return { frac: frac, week: Math.max(1, Math.ceil((now - a) / (7 * DAY))), weeks: Math.ceil((b - a) / (7 * DAY)), daysLeft: Math.max(0, Math.ceil((b - now) / DAY)), end: b };
+  }
+  function gpaPlanSheet() {
+    var cs = courseList().filter(function (c) { return !c.hidden && c.credits > 0; });
+    function calc() {
+      var list = cs.map(function (c) { return { credits: c.credits, letter: S.planLetters[c.id] || c.letter, pct: c.pct, scale: c.scale }; });
+      var g = BS.gpa(list); return { term: g.gpa, cum: BS.cumulativeGpa(g.gpa, g.credits, S.settings.priorGpa, S.settings.priorCredits), credits: g.credits };
+    }
+    var r = calc(), now0 = gpaInfo();
+    var html = '<h3>GPA planner</h3><div class="muted small">Pick the grade you expect in each class to see where your GPA lands.</div>' +
+      '<div class="card pad" style="display:flex;justify-content:space-around;text-align:center;margin-top:12px"><div><div class="muted small">Term GPA</div><div id="gpT" style="font-size:36px;font-weight:800">' + (r.term != null ? r.term.toFixed(2) : '—') + '</div><div class="tiny muted">now ' + (now0.gpa != null ? now0.gpa.toFixed(2) : '—') + '</div></div>' +
+      '<div><div class="muted small">Cumulative</div><div id="gpC" style="font-size:36px;font-weight:800">' + (r.cum != null && S.settings.priorCredits ? r.cum.toFixed(2) : '—') + '</div><div class="tiny muted">' + (S.settings.priorCredits ? S.settings.priorCredits + ' past credits' : 'add past GPA in Settings') + '</div></div></div><div class="card">' +
+      cs.map(function (c) { var cur = S.planLetters[c.id] || c.letter || ''; return '<div class="row plain"><span class="cdot" style="background:' + courseColor(c.id) + '"></span><div class="grow"><div class="b ell">' + h(c.short) + '</div><div class="tiny muted">now ' + (c.pct != null ? BS.round(c.pct, 1) + '% ' : '') + h(c.letter || '—') + ' · ' + c.credits + ' cr</div></div><select data-pl="' + h(c.id) + '" style="padding:8px 10px;border-radius:10px;border:0;background:var(--card2);font-size:16px">' + BS.DEFAULT_SCALE.map(function (x) { return '<option' + (cur === x[0] ? ' selected' : '') + '>' + x[0] + '</option>'; }).join('') + '</select></div>'; }).join('') +
+      '</div><button class="btn sec" data-x="reset">Reset to current grades</button>';
+    openSheet(html, function (sh) {
+      $$('[data-pl]', sh).forEach(function (el) { el.addEventListener('change', function () { S.planLetters[el.dataset.pl] = el.value; save(); var r2 = calc(); $('#gpT', sh).textContent = r2.term != null ? r2.term.toFixed(2) : '—'; $('#gpC', sh).textContent = r2.cum != null && S.settings.priorCredits ? r2.cum.toFixed(2) : '—'; }); });
+      $('[data-x="reset"]', sh).addEventListener('click', function () { S.planLetters = {}; save(); gpaPlanSheet(); });
+    });
+  }
+  function exportCsv() {
+    var rows = [['Class', 'Item', 'Score', 'Out of', 'Percent', 'Weight %', 'Comment']];
+    courseList().filter(function (c) { return !c.hidden; }).forEach(function (c) {
+      rows.push([c.name, 'COURSE TOTAL', '', '', c.pct != null ? c.pct : '', '', (c.letter || '') + ' (' + c.scaleLabel + ')']);
+      c.grades.filter(function (g) { return g.type !== 8 && g.type !== 9; }).forEach(function (g) { rows.push([c.name, (g.type === 10 ? '[Category] ' : '') + g.name, g.num != null ? g.num : g.display, g.den != null ? g.den : '', g.pct != null ? g.pct : '', g.wden || '', g.comment || '']); });
+    });
+    var csv = rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
+    shareFile('grades-' + new Date().toISOString().slice(0, 10) + '.csv', csv, 'text/csv');
+  }
+
   function courseSheet(id) {
     var c = courseList().filter(function (x) { return x.id === id; })[0]; if (!c) return;
     var col = letterColor(c.letter), st = S.settings;
@@ -688,6 +764,8 @@
     var html = '<div class="muted small b">' + h(c.code || '') + '</div><h3>' + h(c.name) + '</h3>' +
       '<div class="card pad"><div style="display:flex;align-items:center;justify-content:space-between"><div><div style="font-size:40px;font-weight:800;color:' + col + '">' + (c.pct != null ? BS.round(c.pct, 2) + '%' : '—') + '</div><div class="muted small">' + (c.source === 'brightspace' ? 'Calculated by Brightspace' : c.source === 'none' ? 'No grades yet' : 'Estimated from graded items') + '</div></div><div style="text-align:right"><div style="font-size:40px;font-weight:800;color:' + col + '">' + h(c.letter || '') + '</div><div class="tiny muted">' + (c.letterFrom === 'you' ? 'set by you' : c.letterFrom === 'brightspace' ? 'from Brightspace' : c.scaleSource === 'default' ? 'UMaine scale' : 'class scale') + '</div></div></div>' +
       (hist.length > 1 ? sparkline(hist) : '') +
+      (function () { var pj = projected(c); return pj ? '<div class="small" style="margin-top:8px;color:var(--accent)">With your what-if scores (' + pj.used + '): <b>' + pj.pct + '% ' + h((BS.letterFor(pj.pct, c.scale) || {}).letter || '') + '</b></div>' : ''; })() +
+      (function () { var gs = goalStatus(c); return gs ? '<div class="small" style="margin-top:6px">🎯 Goal ' + h(gs.goal) + ': <b style="color:' + (gs.on ? 'var(--green)' : 'var(--orange)') + '">' + h(gs.text) + '</b></div>' : ''; })() +
       (range ? '<div class="small" style="margin-top:8px">So far ' + range.done + '% of the grade is graded. Final range: <b>' + range.min + '%</b> (zeros on the rest) to <b>' + range.max + '%</b> (perfect on the rest).</div>' : '') + '</div>';
     html += '<div class="dayhdr">Letter scale</div><div class="card pad"><div class="small muted" style="margin-bottom:8px">' + h(c.scaleLabel) + '</div>' + scaleChips(c.scale) +
       (c.raw.syllabus && c.raw.syllabus.noScale && c.scaleSource === 'default' ? '<div class="tiny muted" style="margin-top:8px">Found “' + h(c.raw.syllabus.title) + '” but couldn\'t read a scale from it' + (c.raw.syllabus.error ? ' (' + h(c.raw.syllabus.error) + ')' : '') + '.</div>' : '') +
@@ -703,10 +781,12 @@
     }).join('') + '</div>';
     html += '<div class="dayhdr">Grade items</div><div class="card">' + (leaf.length ? leaf.map(function (g) {
       var p = g.pct, isNew = S.gradeNews.some(function (n) { return n.courseId === id && n.id === g.id && Date.now() - n.at < 7 * DAY; });
-      return '<div class="row plain"><div class="grow"><div class="ell">' + (isNew ? '<span class="pill blue" style="margin-right:6px">New</span>' : '') + h(g.name) + '</div>' + (g.comment ? '<div class="tiny muted ell">💬 ' + h(g.comment) + '</div>' : '') + (g.wden > 0 ? '<div class="tiny muted">worth ' + BS.round(g.wden, 2) + '% of grade</div>' : '') + '</div><div style="text-align:right;flex:none"><div class="b">' + (g.num != null && g.den ? BS.round(g.num, 2) + ' / ' + BS.round(g.den, 2) : h(g.display || '—')) + '</div>' + (p != null ? '<div class="small" style="color:' + letterColor((BS.letterFor(p, c.scale) || {}).letter) + '">' + BS.round(p, 1) + '%</div>' : '') + '</div></div>';
+      var ungraded = g.num == null && !(g.display && g.pct != null) && g.wden > 0;
+      return '<div class="row plain"><div class="grow"><div class="ell">' + (isNew ? '<span class="pill blue" style="margin-right:6px">New</span>' : '') + h(g.name) + '</div>' + (g.comment ? '<div class="tiny muted ell">💬 ' + h(g.comment) + '</div>' : '') + (g.wden > 0 ? '<div class="tiny muted">worth ' + BS.round(g.wden, 2) + '% of grade</div>' : '') + '</div><div style="text-align:right;flex:none">' + (ungraded ? '<input data-wi="' + h(g.id) + '" inputmode="decimal" placeholder="what if %" value="' + h((S.whatif[id] || {})[g.id] != null ? S.whatif[id][g.id] : '') + '" style="width:96px;padding:7px 9px;border-radius:9px;border:0;background:var(--card2);text-align:right;font-size:15px">' : '<div class="b">' + (g.num != null && g.den ? BS.round(g.num, 2) + ' / ' + BS.round(g.den, 2) : h(g.display || '—')) + '</div>') + (p != null ? '<div class="small" style="color:' + letterColor((BS.letterFor(p, c.scale) || {}).letter) + '">' + BS.round(p, 1) + '%</div>' : '') + '</div></div>';
     }).join('') : '<div class="empty small">Nothing graded yet.</div>') + '</div>';
     html += '<div class="dayhdr">What do I need?</div><div class="card"><div class="field"><div class="inl"><div><label>Target grade</label><select id="wTarget">' + c.scale.filter(function (x) { return x[0] !== 'F'; }).map(function (x) { return '<option value="' + x[1] + '"' + (x[0] === 'B' || x[0] === 'A' && c.scale.length < 6 ? ' selected' : '') + '>' + x[0] + ' (' + BS.round(x[1], 2) + '%)</option>'; }).join('') + '</select></div><div><label>% of grade still left</label><input id="wLeft" inputmode="decimal" value="' + (range ? BS.round(100 - range.done, 1) : '') + '" placeholder="e.g. 25"></div></div></div><div class="pad" id="wOut" style="padding-top:0"></div></div>';
     html += '<div class="dayhdr">Settings for this class</div><div class="card"><div class="field"><div class="inl"><div><label>Credits</label><input id="cCred" inputmode="decimal" value="' + h(st.credits[id] != null ? st.credits[id] : 3) + '"></div><div><label>Letter override</label><select id="cLet"><option value="">Auto (' + h((BS.letterFor(c.pct, c.scale) || {}).letter || '—') + ')</option>' + BS.DEFAULT_SCALE.map(function (x) { return '<option' + (st.letter[id] === x[0] ? ' selected' : '') + '>' + x[0] + '</option>'; }).join('') + '<option value="P"' + (st.letter[id] === 'P' ? ' selected' : '') + '>Pass (no GPA)</option></select></div></div></div>' +
+      '<div class="field"><label>🎯 Goal grade</label><select id="cGoal"><option value="">No goal</option>' + c.scale.filter(function (x) { return x[0] !== 'F'; }).map(function (x) { return '<option' + (S.goals[id] === x[0] ? ' selected' : '') + '>' + x[0] + '</option>'; }).join('') + '</select></div>' +
       '<div class="field"><label>Nickname</label><input id="cName" value="' + h(st.names[id] || '') + '" placeholder="' + h(c.raw.name) + '"></div>' +
       '<div class="row plain"><div class="grow">Hide this class (old course, club, sandbox…)</div><label class="switch"><input type="checkbox" id="cHide"' + (st.hidden[id] ? ' checked' : '') + '><i></i></label></div></div>' +
       '<a class="btn sec" target="_blank" rel="noopener" href="' + h(safeUrl((S.snapshot.host || 'https://courses.maine.edu') + '/d2l/lms/grades/my_grades/main.d2l?ou=' + encodeURIComponent(id))) + '">Open grades in Brightspace</a>';
@@ -732,6 +812,8 @@
       });
       $('[data-x="edit"]', sh).addEventListener('click', function () { scaleEditor(id, c.scale); });
       var rs = $('[data-x="reset"]', sh); if (rs) rs.addEventListener('click', function () { delete S.settings.scales[id]; save(); reopen(); });
+      $('#cGoal', sh).addEventListener('change', function (e) { if (e.target.value) S.goals[id] = e.target.value; else delete S.goals[id]; save(); render(); courseSheet(id); });
+      $$('[data-wi]', sh).forEach(function (el) { el.addEventListener('change', function () { var v = el.value.trim(), m = S.whatif[id] || (S.whatif[id] = {}); if (v === '' || !isFinite(+v)) delete m[el.dataset.wi]; else m[el.dataset.wi] = Math.max(0, Math.min(150, +v)); save(); var y = sh.scrollTop; courseSheet(id); requestAnimationFrame(function () { if (sheetEl) sheetEl.sh.scrollTop = y; }); }); });
       $('#cCred', sh).addEventListener('change', function (e) { var v = parseFloat(e.target.value); S.settings.credits[id] = isFinite(v) && v >= 0 ? v : 3; save(); render(); });
       $('#cLet', sh).addEventListener('change', function (e) { var v = e.target.value; if (v === 'P') { S.settings.letter[id] = 'P'; S.settings.credits[id] = 0; } else if (v) S.settings.letter[id] = v; else delete S.settings.letter[id]; save(); render(); });
       $('#cName', sh).addEventListener('change', function (e) { var v = e.target.value.trim(); if (v) S.settings.names[id] = v; else delete S.settings.names[id]; save(); render(); });
@@ -1236,6 +1318,8 @@
           case 'additem': addItemSheet(); break;
           case 'sharegrades': shareGrades(); break;
           case 'notifs': notifSheet(); break;
+          case 'gpaplan': gpaPlanSheet(); break;
+          case 'csv': exportCsv(); break;
           case 'demo': toggleDemo(); break;
           case 'inbox': inboxSheet(); break;
           case 'dismissgrades': (S.gradeNews || []).forEach(function (g) { S.dismissed['g:' + g.courseId + ':' + g.id + ':' + g.at] = Date.now(); }); save(); render(); break;
