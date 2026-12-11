@@ -219,6 +219,18 @@
     var summary = el('div', 'background:#f4f6fb;border-radius:14px;padding:12px 14px;margin:6px 0 4px;font-size:15px;line-height:1.5');
     summary.textContent = snap.courses.length + ' courses · ' + graded + ' with grades · ' + upcoming + ' upcoming items · ' + exams + ' exams';
     body.appendChild(summary);
+    try {
+      var prev = JSON.parse(localStorage.getItem('brightside.lastGrades') || 'null');
+      var fresh = prev ? BS.gradeDiff(prev, snap) : [];
+      localStorage.setItem('brightside.lastGrades', JSON.stringify({ courses: snap.courses.map(function (c) { return { id: c.id, name: c.name, grades: (c.grades || []).map(function (g) { return { id: g.id, name: g.name, type: g.type, num: g.num, display: g.display, pct: g.pct }; }) }; }) }));
+      if (fresh.length) {
+        var box = el('div', 'background:#eaf7ee;border-radius:14px;padding:10px 14px;margin:6px 0;font-size:14px;line-height:1.45');
+        box.appendChild(el('div', 'font-weight:700;margin-bottom:2px', '📊 New since your last sync'));
+        fresh.slice(0, 6).forEach(function (g) { box.appendChild(el('div', '', BS.shortCourse(g.course) + ' — ' + g.name + ': ' + (g.num != null && g.den ? BS.round(g.num, 2) + '/' + BS.round(g.den, 2) : g.display) + (g.pct != null ? ' (' + BS.round(g.pct, 1) + '%)' : ''))); });
+        if (fresh.length > 6) box.appendChild(el('div', 'color:#555', '+' + (fresh.length - 6) + ' more'));
+        body.appendChild(box);
+      }
+    } catch (e) {}
     if (errors.length) body.appendChild(el('div', 'color:#8a6d00;font-size:12px;margin:4px 0', 'Some parts were not available to students (' + errors.length + '). That\'s normal; the rest synced.'));
     var cloudLine = el('div', 'font-size:15px;margin:8px 0');
     body.appendChild(cloudLine);

@@ -33,7 +33,7 @@ var SETTINGS = {
 };
 
 var P = PropertiesService.getScriptProperties();
-var BACKEND_VERSION = 3;
+var BACKEND_VERSION = 4;
 
 function tz_() { return Session.getScriptTimeZone() || 'America/New_York'; }
 function conv_(y, mo, d, h, mi, s, tz) {
@@ -102,6 +102,12 @@ function doGet(e) {
   try {
     var a = q.a || 'data';
     if (a === 'status') { var su = ensureSetup_(); if (su.created) { try { syncAll(); } catch (x) {} } return out_({ ok: true, version: BS.VERSION, backend: BACKEND_VERSION, tz: tz_(), email: Session.getEffectiveUser().getEmail(), setup: su, lastSync: getJson_('lastSync', null), snapshotAt: getJson_('snapMeta', {}).fetchedAt || null, hasIcs: !!icsUrl_(), triggers: ScriptApp.getProjectTriggers().length }); }
+    if (a === 'ics') {
+      var pr = prefs_(), items = allItems_().filter(function (i) { var t = BS.itemTime(i); return !i.done && !i.opensLater && t != null && t > Date.now() - 86400000; });
+      var ics = BS.buildIcs(items, { name: 'Brightspace (Brightside)', examAlarms: pr.cal.exam, alarms: pr.cal.assignment });
+      return ContentService.createTextOutput(ics).setMimeType(ContentService.MimeType.ICAL);
+    }
+    if (a === 'getBackup') return out_({ ok: true, backup: getBig_('appBackup') });
     if (a === 'testEmail') { MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '☀️ Brightside test email', htmlBody: '<p>Emails from your Brightside backend work. 🎉</p><p style="color:#888;font-size:12px">You can choose which emails you get in Brightside → Settings → Notifications.</p>' }); return out_({ ok: true }); }
     if (a === 'data') return out_(dataPayload_(+q.days || 21));
     if (a === 'sync') { var r = syncAll(); return out_({ ok: true, calendar: r }); }
@@ -127,6 +133,7 @@ function doPost(e) {
       var cal = syncAll(true);
       return out_({ ok: true, calendar: cal });
     }
+    if (body.a === 'backup' && body.state) { putBig_('appBackup', { at: new Date().toISOString(), state: body.state }); return out_({ ok: true }); }
     if (body.a === 'ics') {
       var u = String(body.url || '').trim();
       if (u && !/^https:\/\/[^\s]+\.ics(\?|$)|^https:\/\/[^\s]+\/feed/i.test(u)) return out_({ ok: false, error: 'That doesn\'t look like a calendar feed link' });
