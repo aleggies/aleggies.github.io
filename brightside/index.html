@@ -16,8 +16,13 @@
 <title>Brightside</title>
 <style>
 :root{--bg:#f2f2f7;--card:#fff;--card2:#f7f7fa;--ink:#000;--sub:#6c6c70;--sep:rgba(60,60,67,.14);--accent:#007aff;--green:#34c759;--red:#ff3b30;--orange:#ff9500;--yellow:#ffcc00;--purple:#5856d6;--teal:#30b0c7;--shadow:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--ink:#fff;--sub:#98989f;--sep:rgba(84,84,88,.45);--accent:#0a84ff;--green:#30d158;--red:#ff453a;--orange:#ff9f0a;--purple:#5e5ce6;--shadow:none}}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--ink:#fff;--sub:#98989f;--sep:rgba(84,84,88,.45);--accent:#0a84ff;--green:#30d158;--red:#ff453a;--orange:#ff9f0a;--purple:#5e5ce6;--shadow:none}}
+:root[data-theme=dark]{--bg:#000;--card:#1c1c1e;--card2:#2c2c2e;--ink:#fff;--sub:#98989f;--sep:rgba(84,84,88,.45);--accent:#0a84ff;--green:#30d158;--red:#ff453a;--orange:#ff9f0a;--purple:#5e5ce6;--shadow:none;color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+.swipe-done{box-shadow:inset 6px 0 0 var(--green)}.swipe-snooze{box-shadow:inset -6px 0 0 var(--orange)}
+.timer{font-size:72px;font-weight:800;letter-spacing:-2px;text-align:center;font-variant-numeric:tabular-nums;margin:10px 0}
+.swatch{width:34px;height:34px;border-radius:17px;border:3px solid transparent}.swatch.on{border-color:var(--ink)}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:calc(84px + env(safe-area-inset-bottom));min-height:100vh;overscroll-behavior-y:none}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}

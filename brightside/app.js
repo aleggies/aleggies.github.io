@@ -2,8 +2,13 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.5.0';
+  var APP_VERSION = '1.6.0';
   var CHANGELOG = [
+    ['1.6.0', ['Customize Home: show, hide and reorder every section',
+      'Light / Dark / Automatic theme and 7 accent colors',
+      'Focus timer (⏱ on Study, or ▶ Focus on any study block) — finishing one ticks off the block',
+      'Week in review: what you finished, grades posted, study and focus time, what\'s next',
+      'Swipe a to-do right to tick it off, left for a 3-hour reminder']],
     ['1.5.0', ['GPA planner: pick the grade you expect in each class and see your term and cumulative GPA',
       'Goal grade per class, with exactly what you need on the rest to hit it',
       '“What if” scores on ungraded assignments show your projected grade',
@@ -64,9 +69,9 @@
         backendUrl: '', token: '', credits: {}, hidden: {}, names: {}, letter: {}, priorGpa: '', priorCredits: '',
         study: { dayStart: 8, dayEnd: 22, blockMin: 60, daysBefore: 4, prefer: 'afternoon', includeAssignments: false },
         notify: false, homeDays: 7, scales: {}, kindOverride: {},
-        prefs: defaultPrefs()
+        prefs: defaultPrefs(), homeOrder: [], homeHidden: {}, theme: 'auto', accent: ''
       },
-      studyDone: {}, goals: {}, whatif: {}, planLetters: {}, snooze: {}, outbox: [], prep: {}, notifLog: [], notifSeen: 0,
+      studyDone: {}, doneAt: {}, focusLog: [], timer: null, goals: {}, whatif: {}, planLetters: {}, snooze: {}, outbox: [], prep: {}, notifLog: [], notifSeen: 0,
       custom: [], gradeNews: [], gradeHistory: {}, notes: {}, dismissed: {},
       snapshot: null, ics: null, busy: [], studyEvents: [], remoteDone: {}, done: {}, added: {}, sentAlerts: {},
       lastFetch: 0, lastFetchError: '', lastVersionSeen: '', backendInfo: null
@@ -341,6 +346,18 @@
     });
   }
 
+  // ---------- appearance ----------
+  var ACCENTS = [['', 'Blue'], ['#5856d6', 'Indigo'], ['#af52de', 'Purple'], ['#ff2d55', 'Pink'], ['#ff9500', 'Orange'], ['#34c759', 'Green'], ['#30b0c7', 'Teal']];
+  function applyTheme() {
+    var r = document.documentElement, t = S.settings.theme || 'auto';
+    if (t === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+    if (S.settings.accent) r.style.setProperty('--accent', S.settings.accent); else r.style.removeProperty('--accent');
+    var dark = t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
+    $$('meta[name=theme-color]').forEach(function (m) { m.setAttribute('content', dark ? '#000000' : '#f2f2f7'); m.removeAttribute('media'); });
+  }
+  applyTheme();
+  if (window.matchMedia) try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme); } catch (e) {}
+
   // ---------- routing ----------
   var tab = (location.hash.replace('#', '').split('?')[0]) || 'home';
   var VALID = { home: 1, todo: 1, grades: 1, study: 1, settings: 1 };
@@ -388,6 +405,7 @@
     var name = S.snapshot && S.snapshot.user && S.snapshot.user.first;
     var out = '<div class="top"><div><div class="sub">' + h(new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })) + '</div><h1>' + h(greet + (name ? ', ' + name : '')) + '</h1></div>' +
       '<div style="display:flex;gap:8px"><button class="iconbtn tap" data-act="inbox" aria-label="Notifications" style="position:relative">🔔' + (unread() ? '<span style="position:absolute;top:-3px;right:-3px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 4px">' + Math.min(99, unread()) + '</span>' : '') + '</button><button class="iconbtn tap" data-act="refresh" aria-label="Refresh">⟳</button></div></div>';
+    if (S.timer) out += '<button class="banner info tap" style="width:100%;text-align:left" data-act="focus"><span>⏱</span><div><b>Focus: ' + (S.timer.paused != null ? 'paused' : fmtClock(timerLeft()) + ' left') + '</b>' + (S.timer.label ? ' · ' + h(S.timer.label) : '') + '</div></button>';
     out += '<div style="margin:-4px 0 14px">' + syncChip(fetching) + ((S.outbox || []).length ? ' <span class="syncchip">⏳ ' + S.outbox.length + ' change' + (S.outbox.length > 1 ? 's' : '') + ' waiting for Google</span>' : '') + '</div>';
     if (backendReady() && S.backendInfo && S.backendInfo.backend && S.backendInfo.backend < BACKEND_EXPECTED) out += '<a href="#" class="banner tap" style="color:inherit" data-act="backend"><span>⬆️</span><div><b>Update your Google backend</b> to get the newest features (notification choices, announcement emails…). Takes 1 minute — tap.</div></a>';
     if (S.demo) out += '<div class="banner info"><span>🧪</span><div style="flex:1">You\'re looking at <b>sample data</b>. <a href="#" data-act="setup">Set up</a> to see your real classes.</div><button class="small b" style="color:var(--accent)" data-act="demo">Turn off</button></div>';
@@ -395,39 +413,39 @@
     else if (S.lastFetchError && backendReady()) out += '<div class="banner"><span>⚠️</span><div>Google backend: ' + h(S.lastFetchError) + '. Showing saved data.</div></div>';
     if (!S.snapshot && !S.ics) return out + noData();
     if (S.snapshot && Date.now() - Date.parse(S.snapshot.fetchedAt) > 3 * DAY) out += '<a class="banner info tap" style="color:inherit" href="' + h(safeUrl((S.snapshot.host || 'https://courses.maine.edu') + '/d2l/home')) + '" target="_blank" rel="noopener"><span>ℹ️</span><div>Grades were last synced ' + h(ago(S.snapshot.fetchedAt)) + '. <b>Tap to open Brightspace</b>, then use your <b>Brightside Sync</b> bookmark.</div></a>';
-    var items = allItems(), now = Date.now();
+    var items = allItems(), now = Date.now(), sec = {};
     var exams = items.filter(function (i) { var t = BS.itemTime(i); return i.kind === 'exam' && !i.done && t && t > now; });
     if (exams.length) {
       var e = exams[0], t = BS.itemTime(e), days = Math.floor((t - now) / DAY), hrs = Math.floor((t - now) / HOUR);
-      out += '<div class="card hero tap' + (days > 7 ? ' calm' : '') + '" data-item="' + h(e.key) + '"><div class="lbl">Next exam' + (exams.length > 1 ? ' · ' + exams.length + ' coming up' : '') + '</div>' +
+      sec.exam = '<div class="card hero tap' + (days > 7 ? ' calm' : '') + '" data-item="' + h(e.key) + '"><div class="lbl">Next exam' + (exams.length > 1 ? ' · ' + exams.length + ' coming up' : '') + '</div>' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div style="min-width:0"><div class="big">' + h(e.title) + '</div><div style="opacity:.9">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(fmtFull(t)) + '</div></div>' +
         '<div style="text-align:right;flex:none"><div class="cd">' + (days >= 1 ? days : hrs) + '</div><div style="opacity:.9;font-size:13px">' + (days >= 1 ? (days === 1 ? 'day' : 'days') : (hrs === 1 ? 'hour' : 'hours')) + '</div></div></div>' +
         '<div class="btns"><button data-act="gostudy">📚 Study plan</button><button data-prep="' + h(e.key) + '">✅ Prep' + (S.prep[e.key] ? ' ' + S.prep[e.key].items.filter(function (x) { return x.d; }).length + '/' + S.prep[e.key].items.length : '') + '</button>' + (exams[1] ? '<button data-act="goexams">All exams</button>' : '') + '</div></div>';
     }
     var sem = semester();
-    if (sem) out += '<div class="card pad" style="padding:12px 16px"><div style="display:flex;justify-content:space-between;font-size:14px"><span class="b">Week ' + Math.min(sem.week, sem.weeks) + ' of ' + sem.weeks + '</span><span class="muted">' + (sem.daysLeft ? sem.daysLeft + ' day' + (sem.daysLeft === 1 ? '' : 's') + ' left in the term' : 'Term wrapping up') + '</span></div><div class="bar" style="height:8px"><i style="width:' + Math.round(sem.frac * 100) + '%;background:linear-gradient(90deg,var(--accent),var(--purple))"></i></div></div>';
-    out += todayCard(items);
+    if (sem) sec.semester = '<div class="card pad" style="padding:12px 16px"><div style="display:flex;justify-content:space-between;font-size:14px"><span class="b">Week ' + Math.min(sem.week, sem.weeks) + ' of ' + sem.weeks + '</span><span class="muted">' + (sem.daysLeft ? sem.daysLeft + ' day' + (sem.daysLeft === 1 ? '' : 's') + ' left in the term' : 'Term wrapping up') + '</span></div><div class="bar" style="height:8px"><i style="width:' + Math.round(sem.frac * 100) + '%;background:linear-gradient(90deg,var(--accent),var(--purple))"></i></div></div>';
+    sec.today = todayCard(items);
     var g = gpaInfo();
     if (g.gpa != null) {
       var frac = Math.min(1, g.gpa / 4), C = 2 * Math.PI * 36;
-      out += '<div class="card gpa tap" data-act="gogrades"><div class="ring"><svg width="84" height="84"><circle cx="42" cy="42" r="36" stroke="var(--card2)" stroke-width="9" fill="none"/><circle cx="42" cy="42" r="36" stroke="' + (g.gpa >= 3.5 ? 'var(--green)' : g.gpa >= 3 ? 'var(--accent)' : g.gpa >= 2 ? 'var(--orange)' : 'var(--red)') + '" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="' + (C * frac).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg><b>' + g.gpa.toFixed(2) + '</b></div>' +
+      sec.gpa = '<div class="card gpa tap" data-act="gogrades"><div class="ring"><svg width="84" height="84"><circle cx="42" cy="42" r="36" stroke="var(--card2)" stroke-width="9" fill="none"/><circle cx="42" cy="42" r="36" stroke="' + (g.gpa >= 3.5 ? 'var(--green)' : g.gpa >= 3 ? 'var(--accent)' : g.gpa >= 2 ? 'var(--orange)' : 'var(--red)') + '" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="' + (C * frac).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg><b>' + g.gpa.toFixed(2) + '</b></div>' +
         '<div class="grow"><div class="b" style="font-size:18px">Estimated term GPA</div><div class="muted small">' + g.used + ' class' + (g.used === 1 ? '' : 'es') + ' · ' + g.credits + ' credits' + (g.cumulative != null && g.cumulative !== g.gpa ? ' · cumulative ≈ ' + g.cumulative.toFixed(2) : '') + '</div><div class="muted tiny" style="margin-top:4px">Based on current Brightspace grades</div></div><span class="chev">›</span></div>';
     }
-    var news = (S.gradeNews || []).filter(function (g) { return now - g.at < 3 * DAY && !S.dismissed['g:' + g.courseId + ':' + g.id + ':' + g.at]; });
-    if (news.length) out += '<div class="h2">New grades <button data-act="dismissgrades">Clear</button></div><div class="card">' + news.slice(0, 5).map(function (g) {
+    var gnews = (S.gradeNews || []).filter(function (g) { return now - g.at < 3 * DAY && !S.dismissed['g:' + g.courseId + ':' + g.id + ':' + g.at]; });
+    if (gnews.length) sec.grades = '<div class="h2">New grades <button data-act="dismissgrades">Clear</button></div><div class="card">' + gnews.slice(0, 5).map(function (g) {
       var col = letterColor((BS.letterFor(g.pct) || {}).letter);
       return '<div class="row tap" data-course="' + h(g.courseId) + '"><div class="kicon" style="background:color-mix(in srgb,' + col + ' 16%,transparent)">📊</div><div class="grow"><div class="b ell">' + h(g.name) + '</div><div class="small muted ell">' + h(BS.shortCourse(g.course)) + (g.changed ? ' · updated' : '') + ' · ' + h(rel(g.at)) + '</div></div><div class="b" style="color:' + col + '">' + (g.num != null && g.den ? BS.round(g.num, 2) + '/' + BS.round(g.den, 2) : h(g.display)) + '</div></div>';
     }).join('') + '</div>';
     var late = items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t && t < now - 30 * MIN && t > now - 7 * DAY && i.kind !== 'event' && !S.dismissed['late:' + i.key]; });
-    if (late.length) out += '<div class="h2">Past due — done? <button data-act="dismisslate">Hide</button></div><div class="card">' + late.slice(0, 5).map(function (i) { return itemRow(i); }).join('') + '</div><div class="tiny muted" style="margin:-8px 6px 6px">Brightspace doesn\'t always mark things as submitted. Tick them off so they stop showing.</div>';
+    if (late.length) sec.late = '<div class="h2">Past due — done? <button data-act="dismisslate">Hide</button></div><div class="card">' + late.slice(0, 5).map(function (i) { return itemRow(i); }).join('') + '</div><div class="tiny muted" style="margin:-8px 6px 6px">Brightspace doesn\'t always mark things as submitted. Tick them off so they stop showing.</div>';
     var horizon = now + (S.settings.homeDays || 7) * DAY;
     var due = items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t && t > now - 12 * HOUR && t < horizon; });
-    out += '<div class="h2">To-do this week <a href="#todo" data-act="gotodo">See all</a></div>';
-    if (due.length) out += '<div class="card">' + due.slice(0, 8).map(function (i) { return itemRow(i); }).join('') + (due.length > 8 ? '<div class="row plain tap" data-act="gotodo"><div class="grow muted">+' + (due.length - 8) + ' more</div><span class="chev">›</span></div>' : '') + '</div>';
-    else out += '<div class="card empty"><div class="e">🎉</div>Nothing due in the next ' + (S.settings.homeDays || 7) + ' days.</div>';
+    sec.todo = '<div class="h2">To-do this week <a href="#todo" data-act="gotodo">See all</a></div>';
+    if (due.length) sec.todo += '<div class="card">' + due.slice(0, 8).map(function (i) { return itemRow(i); }).join('') + (due.length > 8 ? '<div class="row plain tap" data-act="gotodo"><div class="grow muted">+' + (due.length - 8) + ' more</div><span class="chev">›</span></div>' : '') + '</div>';
+    else sec.todo += '<div class="card empty"><div class="e">🎉</div>Nothing due in the next ' + (S.settings.homeDays || 7) + ' days.</div>';
     var cs = courseList().filter(function (c) { return !c.hidden; });
     if (cs.length) {
-      out += '<div class="h2">Classes <a href="#grades" data-act="gogrades">Grades</a></div><div class="grid">' + cs.map(function (c) {
+      sec.classes = '<div class="h2">Classes <a href="#grades" data-act="gogrades">Grades</a></div><div class="grid">' + cs.map(function (c) {
         var col = letterColor(c.letter), nxt = items.filter(function (i) { var t = BS.itemTime(i); return i.courseId === c.id && !i.done && t && t > now; })[0];
         return '<button class="tile tap" data-course="' + h(c.id) + '" aria-label="' + h(c.name + ', ' + (c.pct != null ? BS.round(c.pct, 1) + ' percent, ' + c.letter : 'no grade yet')) + '"><div class="code ell" style="width:100%"><span class="cdot" style="background:' + courseColor(c.id) + '"></span>' + h(c.short) + '</div>' +
           '<div><span class="pct" style="color:' + col + '">' + (c.pct != null ? Math.floor(c.pct) + '%' : '—') + '</span>' + (c.letter && c.pct != null ? '<span class="let" style="color:' + col + '">' + h(c.letter) + '</span>' : '') +
@@ -436,10 +454,29 @@
       }).join('') + '</div>';
     }
     var news = ((S.snapshot && S.snapshot.news) || []).filter(function (n) { return !S.settings.hidden[n.courseId]; }).slice(0, 4);
-    if (news.length) out += '<div class="h2">Announcements</div><div class="card">' + news.map(function (n, idx) {
+    if (news.length) sec.news = '<div class="h2">Announcements</div><div class="card">' + news.map(function (n, idx) {
       return '<div class="row plain tap" data-news="' + idx + '"><div class="grow"><div class="b ell">' + h(n.title) + '</div><div class="small muted ell">' + h(BS.shortCourse(n.course)) + (n.date ? ' · ' + h(ago(n.date)) : '') + '</div></div><span class="chev">›</span></div>';
     }).join('') + '</div>';
-    return out;
+    homeOrder().forEach(function (k) { if (!S.settings.homeHidden[k] && sec[k]) out += sec[k]; });
+    return out + '<div class="center" style="margin:18px 0 6px;display:flex;gap:18px;justify-content:center"><button class="small muted tap" data-act="review">📈 Week in review</button><button class="small muted tap" data-act="homeedit">✏️ Customize Home</button></div>';
+  }
+
+  var HOME_SECTIONS = [['exam', '🎓 Next exam'], ['semester', '📆 Semester progress'], ['today', '🕒 Today'], ['gpa', '📊 GPA'], ['grades', '🆕 New grades'], ['late', '⏰ Past due'], ['todo', '✅ To-do this week'], ['classes', '🏫 Classes'], ['news', '📣 Announcements']];
+  function homeOrder() {
+    var o = (S.settings.homeOrder || []).filter(function (k) { return HOME_SECTIONS.some(function (x) { return x[0] === k; }); });
+    HOME_SECTIONS.forEach(function (x) { if (o.indexOf(x[0]) < 0) o.push(x[0]); });
+    return o;
+  }
+  function homeEditSheet() {
+    var order = homeOrder(), names = {}; HOME_SECTIONS.forEach(function (x) { names[x[0]] = x[1]; });
+    var html = '<h3>Customize Home</h3><div class="muted small">Turn sections on or off and move them up or down.</div><div class="card" style="margin-top:12px">' +
+      order.map(function (k, i) { return '<div class="row plain"><div class="grow b">' + names[k] + '</div><button class="pill tap" data-mv="' + i + ':-1" aria-label="Move up"' + (i ? '' : ' disabled style="opacity:.3"') + '>▲</button><button class="pill tap" data-mv="' + i + ':1" aria-label="Move down"' + (i < order.length - 1 ? '' : ' disabled style="opacity:.3"') + '>▼</button><label class="switch"><input type="checkbox" data-hs="' + k + '"' + (S.settings.homeHidden[k] ? '' : ' checked') + '><i></i></label></div>'; }).join('') +
+      '</div><button class="btn sec" data-x="reset">Reset to default</button>';
+    openSheet(html, function (sh) {
+      $$('[data-mv]', sh).forEach(function (b) { b.addEventListener('click', function () { var p = b.dataset.mv.split(':'), i = +p[0], j = i + +p[1]; if (j < 0 || j >= order.length) return; var x = order[i]; order[i] = order[j]; order[j] = x; S.settings.homeOrder = order; save(); render(); homeEditSheet(); }); });
+      $$('[data-hs]', sh).forEach(function (el) { el.addEventListener('change', function () { if (el.checked) delete S.settings.homeHidden[el.dataset.hs]; else S.settings.homeHidden[el.dataset.hs] = true; save(); render(); }); });
+      $('[data-x="reset"]', sh).addEventListener('click', function () { S.settings.homeOrder = []; S.settings.homeHidden = {}; save(); render(); homeEditSheet(); });
+    });
   }
 
   function todayCard(items) {
@@ -528,9 +565,9 @@
     }));
   }
   function viewStudy() {
-    var out = '<div class="top"><div><h1>Study</h1><div class="sub">Suggested times before your exams</div></div><button class="iconbtn tap" data-act="studyset" aria-label="Study settings">⚙︎</button></div>';
+    var out = '<div class="top"><div><h1>Study</h1><div class="sub">Suggested times before your exams</div></div><div style="display:flex;gap:8px"><button class="iconbtn tap" data-act="focus" aria-label="Focus timer">⏱</button><button class="iconbtn tap" data-act="studyset" aria-label="Study settings">⚙︎</button></div></div>';
     if (!S.snapshot && !S.ics) return out + noData();
-    if (!backendReady()) out += '<div class="banner info"><span>💡</span><div>Connect the Google backend in Settings so suggestions skip your classes, work shifts and other events. Right now it only knows your study hours (' + S.settings.study.dayStart + ':00–' + S.settings.study.dayEnd + ':00).</div></div>';
+    if (!backendReady()) out += '<div class="banner info"><span>💡</span><div>Connect the Google backend in Settings so suggestions skip your classes, work shifts and other events. Right now it only knows your study hours (' + hr12(S.settings.study.dayStart) + '–' + hr12(S.settings.study.dayEnd) + ').</div></div>';
     var plan = studyPlan(), now = Date.now();
     var exams = allItems().filter(function (i) { var t = BS.itemTime(i); return i.kind === 'exam' && !i.done && t && t > now; });
     if (!exams.length) out += '<div class="card empty"><div class="e">🎓</div>No upcoming exams found.<div class="small" style="margin-top:6px">Exams are spotted from quiz and calendar names (Exam, Midterm, Final, Test). Mark anything else as an exam from its detail page.</div></div>';
@@ -551,6 +588,7 @@
         var isAdded = !!S.added[b.id];
         buf += '<div class="row plain"><div class="grow"><div class="b">' + h(fmtTime(s)) + ' – ' + h(fmtTime(e)) + ' <span class="muted small">(' + Math.round((e - s) / MIN) + ' min)</span></div><div class="small ell">' + h(b.examTitle) + (b.course ? ' · ' + h(BS.shortCourse(b.course)) : '') + '</div><div class="tiny muted">' + h(b.focus) + (b.daysOut ? ' · ' + b.daysOut + ' day' + (b.daysOut > 1 ? 's' : '') + ' before' : ' · exam day') + '</div></div>' +
           '<div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end;flex:none"><button class="pill ' + (isAdded ? 'green' : 'blue') + ' tap" style="padding:7px 12px;font-size:14px" data-addblock="' + h(b.id) + '" aria-label="' + (isAdded ? 'Remove from calendar' : 'Add to calendar') + '">' + (isAdded ? '✓ Added' : '+ Calendar') + '</button>' +
+          '<button class="pill tap" data-focus="' + h(b.id) + '">▶ Focus</button>' +
           (isAdded ? (Date.parse(b.start) < Date.now() ? '<button class="pill tap' + (S.studyDone[b.id] ? ' green' : '') + '" data-studydone="' + h(b.id) + '">' + (S.studyDone[b.id] ? '✓ Studied' : 'Did it?') + '</button>' : '') : '<button class="pill tap" data-skip="' + h(b.id) + '" aria-label="Find another time">↻ Other time</button>') + '</div></div>';
       });
       if (buf) out += buf + '</div>';
@@ -584,6 +622,9 @@
       '<div class="field"><label>Past cumulative GPA (before this term)</label><div class="inl"><input inputmode="decimal" placeholder="e.g. 3.40" data-set="priorGpa" value="' + h(st.priorGpa) + '"><input inputmode="numeric" placeholder="credits earned" data-set="priorCredits" value="' + h(st.priorCredits) + '"></div></div>' +
       '<div class="field"><label>Home screen shows to-dos for the next</label><select data-set="homeDays">' + [3, 7, 14].map(function (d) { return '<option value="' + d + '"' + (+st.homeDays === d ? ' selected' : '') + '>' + d + ' days</option>'; }).join('') + '</select></div>' +
       '</div>';
+    out += '<div class="h2">Appearance</div><div class="card"><div class="field"><label>Theme</label><div class="seg" style="margin:0">' + [['auto', 'Automatic'], ['light', 'Light'], ['dark', 'Dark']].map(function (x) { return '<button data-theme-set="' + x[0] + '" class="' + ((st.theme || 'auto') === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+      '<div class="field"><label>Accent color</label><div style="display:flex;gap:10px;flex-wrap:wrap">' + ACCENTS.map(function (x) { return '<button class="swatch' + ((st.accent || '') === x[0] ? ' on' : '') + '" style="background:' + (x[0] || '#007aff') + '" data-accent="' + x[0] + '" aria-label="' + x[1] + '"></button>'; }).join('') + '</div></div>' +
+      rowBtn('🏠', 'Customize Home', 'Show, hide and reorder sections', 'homeedit') + '</div>';
     out += '<div class="h2">Your data</div><div class="card">' +
       rowBtn('💾', 'Back up', 'Save settings & data to a file', 'backup') +
       rowBtn('📥', 'Restore backup', 'From a Brightside backup file', 'restore') +
@@ -677,6 +718,7 @@
   function safeUrl(u) { return /^https:\/\//i.test(u) ? u : '#'; }
   function toggleDone(key, v, quiet) {
     S.done[key] = v; if (!v && S.remoteDone[key]) delete S.remoteDone[key];
+    if (v) S.doneAt[key] = Date.now(); else delete S.doneAt[key];
     save(); setDoneRemote(key, v); render(); updateBadge();
     if (v && !quiet) toast('Done ✓', 4000, 'Undo', function () { toggleDone(key, false, true); });
   }
@@ -1197,6 +1239,7 @@
       var te = $('[data-x="teste"]', sh); if (te) te.addEventListener('click', function () { te.textContent = 'Sending…'; api({ a: 'testEmail' }).then(function () { toast('Test email sent ✓ — check your inbox'); te.textContent = 'Send a test email'; }).catch(function (e) { toast('⚠️ ' + e.message); te.textContent = 'Send a test email'; }); });
     });
   }
+  function hr12(x) { x = +x; return x === 0 || x === 24 ? '12 AM' : x === 12 ? 'noon' : (x % 12) + (x < 12 ? ' AM' : ' PM'); }
   function hoursOpts(cur) { var o = ''; for (var i = 0; i < 24; i++) o += '<option value="' + i + '"' + (+cur === i ? ' selected' : '') + '>' + (i === 0 ? '12 AM' : i === 12 ? 'Noon' : (i % 12) + (i < 12 ? ' AM' : ' PM')) + '</option>'; return o; }
   function inQuiet(now) { var q = S.settings.prefs.quiet; if (!q || !q.on) return false; var hr = new Date(now || Date.now()).getHours(); return q.from > q.to ? (hr >= q.from || hr < q.to) : (hr >= q.from && hr < q.to); }
   // One place that shows a notification (system notification if allowed, otherwise an in-app banner)
@@ -1210,6 +1253,62 @@
     toast(title + (body ? ' — ' + body.split('\n')[0] : ''), 4500); return true;
   }
   function logNotif(title, body) { S.notifLog = [{ at: Date.now(), t: title, b: body }].concat(S.notifLog || []).slice(0, 50); save(); }
+
+  // ---------- focus timer ----------
+  var tick = null;
+  function timerLeft() { var T = S.timer; if (!T) return 0; return T.paused != null ? T.paused : Math.max(0, T.end - Date.now()); }
+  function finishTimer(silent) {
+    var T = S.timer; if (!T) return;
+    S.focusLog = [{ at: Date.now(), min: T.min, label: T.label || '' }].concat(S.focusLog || []).slice(0, 300);
+    if (T.blockId) S.studyDone[T.blockId] = Date.now();
+    S.timer = null; save();
+    if (!silent) notify('⏱ Focus session done', (T.label ? T.label + ' · ' : '') + T.min + ' min — take a 5 minute break', 'focus-' + Date.now(), true);
+  }
+  function focusSheet(opt) {
+    clearInterval(tick);
+    var T = S.timer;
+    if (T && T.paused == null && T.end <= Date.now()) { finishTimer(); T = null; }
+    var mins = (opt && opt.min) || 25;
+    var html = '<h3>Focus</h3><div class="muted small">' + (T ? h(T.label || 'Focus session') : opt && opt.label ? 'Studying for ' + h(opt.label) : 'Phone down, one thing at a time.') + '</div>' +
+      '<div class="timer" id="tmr">' + fmtClock(T ? timerLeft() : mins * MIN) + '</div>' +
+      (T ? '<div class="inl"><button class="btn" id="tPause">' + (T.paused != null ? '▶ Resume' : '⏸ Pause') + '</button><button class="btn sec" id="tStop" style="margin-top:0">Stop</button></div><button class="btn green" id="tDone">✓ Done early</button>'
+        : '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px">' + [15, 25, 45, 50, 60, 90].map(function (m) { return '<button class="pill tap' + (m === mins ? ' blue' : '') + '" style="padding:8px 14px;font-size:15px" data-min="' + m + '">' + m + ' min</button>'; }).join('') + '</div><button class="btn" id="tStart">▶ Start</button>') +
+      '<div class="dayhdr">This week</div><div class="card pad"><b>' + focusMinutes(7) + ' min</b> focused in the last 7 days · ' + (S.focusLog || []).filter(function (f) { return Date.now() - f.at < 7 * DAY; }).length + ' sessions</div>' +
+      '<div class="tiny muted center">The timer keeps running if you leave the app; Brightside tells you when it\'s done next time you open it.</div>';
+    openSheet(html, function (sh) {
+      var pick = mins;
+      $$('[data-min]', sh).forEach(function (b) { b.addEventListener('click', function () { pick = +b.dataset.min; $$('[data-min]', sh).forEach(function (x) { x.classList.toggle('blue', x === b); }); $('#tmr', sh).textContent = fmtClock(pick * MIN); }); });
+      var st = $('#tStart', sh); if (st) st.addEventListener('click', function () { S.timer = { end: Date.now() + pick * MIN, min: pick, label: opt && opt.label || '', blockId: opt && opt.blockId || null, paused: null }; save(); focusSheet(); render(); });
+      var pz = $('#tPause', sh); if (pz) pz.addEventListener('click', function () { var T2 = S.timer; if (T2.paused != null) { T2.end = Date.now() + T2.paused; T2.paused = null; } else T2.paused = timerLeft(); save(); focusSheet(); });
+      var sp = $('#tStop', sh); if (sp) sp.addEventListener('click', function () { S.timer = null; save(); focusSheet(); render(); });
+      var dn = $('#tDone', sh); if (dn) dn.addEventListener('click', function () { var T2 = S.timer; T2.min = Math.max(1, Math.round((T2.min * MIN - timerLeft()) / MIN)); finishTimer(true); toast('Logged ' + T2.min + ' min 💪'); focusSheet(); render(); });
+      if (S.timer && S.timer.paused == null) tick = setInterval(function () {
+        var el = $('#tmr', sh); if (!el || !document.body.contains(el)) { clearInterval(tick); return; }
+        var left = timerLeft(); el.textContent = fmtClock(left);
+        if (left <= 0) { clearInterval(tick); finishTimer(); focusSheet(); render(); }
+      }, 500);
+    });
+  }
+  function fmtClock(ms) { var t = Math.ceil(ms / 1000), m = Math.floor(t / 60), s2 = t % 60; return m + ':' + (s2 < 10 ? '0' : '') + s2; }
+  function focusMinutes(days) { return (S.focusLog || []).filter(function (f) { return Date.now() - f.at < days * DAY; }).reduce(function (a, f) { return a + f.min; }, 0); }
+
+  // ---------- week in review ----------
+  function reviewSheet() {
+    var now = Date.now(), wk = now - 7 * DAY, items = allItems();
+    var doneList = Object.keys(S.doneAt || {}).filter(function (k) { return S.doneAt[k] > wk; }).map(findItem).filter(Boolean);
+    var grades = (S.gradeNews || []).filter(function (g) { return g.at > wk; });
+    var studied = Object.keys(S.studyDone || {}).filter(function (k) { return S.studyDone[k] > wk; }).length;
+    var next = items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t && t > now && t < now + 7 * DAY; });
+    var examsNext = next.filter(function (i) { return i.kind === 'exam'; });
+    function stat(n, l) { return '<div style="flex:1;text-align:center"><div style="font-size:30px;font-weight:800">' + n + '</div><div class="tiny muted">' + l + '</div></div>'; }
+    var html = '<h3>Week in review</h3><div class="muted small">' + h(fmtDay(wk)) + ' – ' + h(fmtDay(now)) + '</div>' +
+      '<div class="card pad" style="display:flex;margin-top:12px">' + stat(doneList.length, 'ticked off') + stat(grades.length, 'grades posted') + stat(studied, 'study blocks') + stat(focusMinutes(7), 'focus min') + '</div>' +
+      (doneList.length ? '<div class="dayhdr">Done ✓</div><div class="card">' + doneList.slice(0, 12).map(function (i) { return itemRow(i); }).join('') + '</div>' : '') +
+      (grades.length ? '<div class="dayhdr">Grades</div><div class="card">' + grades.map(function (g) { return '<div class="row plain"><div class="grow"><div class="b ell">' + h(g.name) + '</div><div class="small muted">' + h(BS.shortCourse(g.course)) + '</div></div><b>' + (g.pct != null ? BS.round(g.pct, 1) + '%' : h(g.display)) + '</b></div>'; }).join('') + '</div>' : '') +
+      '<div class="dayhdr">Next 7 days</div><div class="card pad">' + next.length + ' things due' + (examsNext.length ? ', including <b>' + examsNext.length + ' exam' + (examsNext.length > 1 ? 's' : '') + '</b> (' + examsNext.map(function (e) { return h(e.title); }).join(', ') + ')' : '') + '.</div>' +
+      '<button class="btn" data-x="todo">Plan the week</button>';
+    openSheet(html, function (sh) { $('[data-x="todo"]', sh).addEventListener('click', function () { closeSheet(); go('todo'); }); });
+  }
 
   function unread() { return (S.notifLog || []).filter(function (n) { return n.at > (S.notifSeen || 0); }).length; }
   function inboxSheet() {
@@ -1288,7 +1387,7 @@
   // ---------- event binding ----------
   function bind() {
     var app = $('#app');
-    $$('[data-item]', app).forEach(function (el) { el.addEventListener('click', function (e) { if (e.target.closest('[data-check]')) return; itemSheet(el.dataset.item); }); });
+    $$('[data-item]', app).forEach(function (el) { el.addEventListener('click', function (e) { if (e.target.closest('[data-check]') || el.dataset.swiped) return; itemSheet(el.dataset.item); }); });
     $$('[data-check]', app).forEach(function (el) { el.addEventListener('click', function (e) { e.stopPropagation(); var it = findItem(el.dataset.check); if (it) toggleDone(it.key, !it.done); }); });
     $$('[data-course]', app).forEach(function (el) { el.addEventListener('click', function () { courseSheet(el.dataset.course); }); });
     $$('[data-news]', app).forEach(function (el) { el.addEventListener('click', function () { newsSheet(+el.dataset.news); }); });
@@ -1296,8 +1395,31 @@
     $$('[data-prep]', app).forEach(function (el) { el.addEventListener('click', function (e) { e.stopPropagation(); prepSheet(el.dataset.prep); }); });
     $$('[data-skip]', app).forEach(function (el) { el.addEventListener('click', function () { var b = studyPlan().blocks.filter(function (x) { return x.id === el.dataset.skip; })[0]; if (!b) return; S.dismissed['skip:|' + b.start + '|' + b.end] = Date.now(); save(); render(); toast('Moved to another time', 4000, 'Undo', function () { delete S.dismissed['skip:|' + b.start + '|' + b.end]; save(); render(); }); }); });
     $$('[data-studydone]', app).forEach(function (el) { el.addEventListener('click', function () { var id = el.dataset.studydone; if (S.studyDone[id]) delete S.studyDone[id]; else { S.studyDone[id] = Date.now(); toast('Nice work 💪'); } save(); render(); }); });
+    $$('[data-focus]', app).forEach(function (el) { el.addEventListener('click', function () { var b = studyPlan().blocks.filter(function (x) { return x.id === el.dataset.focus; })[0]; focusSheet(b ? { label: b.examTitle, blockId: b.id, min: Math.round((Date.parse(b.end) - Date.parse(b.start)) / MIN) } : null); }); });
+    $$('.row[data-item]', app).forEach(function (el) {
+      var x0 = null, y0 = null, dx = 0, lock = null;
+      el.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; lock = null; el.style.transition = 'none'; }, { passive: true });
+      el.addEventListener('touchmove', function (e) {
+        if (x0 == null) return; var mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+        if (lock == null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) lock = Math.abs(mx) > Math.abs(my) ? 'x' : 'y';
+        if (lock !== 'x') return; dx = Math.max(-120, Math.min(120, mx)); el.style.transform = 'translateX(' + dx + 'px)';
+        el.classList.toggle('swipe-done', dx > 70); el.classList.toggle('swipe-snooze', dx < -70);
+      }, { passive: true });
+      el.addEventListener('touchend', function () {
+        el.style.transition = 'transform .2s'; el.style.transform = ''; el.classList.remove('swipe-done', 'swipe-snooze');
+        if (lock === 'x') {
+          el.dataset.swiped = '1'; setTimeout(function () { delete el.dataset.swiped; }, 350);
+          var it = findItem(el.dataset.item);
+          if (it && dx > 70) toggleDone(it.key, !it.done);
+          else if (it && dx < -70) { S.snooze[it.key] = Date.now() + 3 * HOUR; save(); toast('⏰ Reminder in 3 hours', 3000, 'Undo', function () { delete S.snooze[it.key]; save(); }); }
+        }
+        x0 = null; lock = null;
+      });
+    });
     $$('.row[role=button]', app).forEach(function (el) { el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); });
     $$('[data-addblock]', app).forEach(function (el) { el.addEventListener('click', function () { el.textContent = '…'; addBlock(el.dataset.addblock).catch(function (e) { toast('⚠️ ' + e.message); render(); }); }); });
+    $$('[data-theme-set]', app).forEach(function (b) { b.addEventListener('click', function () { S.settings.theme = b.dataset.themeSet; save(); applyTheme(); render(); }); });
+    $$('[data-accent]', app).forEach(function (b) { b.addEventListener('click', function () { S.settings.accent = b.dataset.accent; save(); applyTheme(); render(); }); });
     $$('[data-set]', app).forEach(function (el) { el.addEventListener('change', function () { S.settings[el.dataset.set] = el.value.trim(); save(); }); });
     $$('[data-act]', app).forEach(function (el) {
       var act = el.dataset.act, evt = el.tagName === 'INPUT' ? 'change' : 'click';
@@ -1322,6 +1444,9 @@
           case 'csv': exportCsv(); break;
           case 'demo': toggleDemo(); break;
           case 'inbox': inboxSheet(); break;
+          case 'homeedit': homeEditSheet(); break;
+          case 'focus': focusSheet(); break;
+          case 'review': reviewSheet(); break;
           case 'dismissgrades': (S.gradeNews || []).forEach(function (g) { S.dismissed['g:' + g.courseId + ':' + g.id + ':' + g.at] = Date.now(); }); save(); render(); break;
           case 'dismisslate': allItems().forEach(function (i) { var t = BS.itemTime(i); if (t && t < Date.now()) S.dismissed['late:' + i.key] = Date.now(); }); save(); render(); break;
           case 'showdone': ui.showDone = el.checked; render(); break;
@@ -1373,10 +1498,12 @@
     if (location.hash === '#synced') { history.replaceState(null, '', '#home'); }
     if (S.lastVersionSeen && S.lastVersionSeen !== APP_VERSION) changelogSheet();
     S.lastVersionSeen = APP_VERSION; save();
+    if (S.timer && S.timer.paused == null && S.timer.end <= Date.now()) finishTimer();
     checkAlerts(); updateBadge();
     if (backendReady()) refresh();
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible') return;
+      if (S.timer && S.timer.paused == null && S.timer.end <= Date.now()) { finishTimer(); render(); }
       if (backendReady() && Date.now() - S.lastFetch > 5 * MIN) refresh(); else { checkAlerts(); render(); }
     });
     setInterval(function () { if (document.visibilityState === 'visible') { if (backendReady() && Date.now() - S.lastFetch > 15 * MIN) refresh(); else checkAlerts(); } }, 60000);
