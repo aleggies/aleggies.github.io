@@ -15,7 +15,7 @@
    Your notification and email choices are made in the app (Settings → Notifications) — no need to edit anything here.
    "Anyone" only means the URL is reachable; every request must carry your secret token or it is refused.
    ===================================================================== */
-var PRESET_TOKEN = '';                      // filled in by the app when you copy this code
+var PRESET_TOKEN = (typeof PRESET_TOKEN === 'string' && PRESET_TOKEN) ? PRESET_TOKEN : ''; // set by the loader / the app
 var SETTINGS = {
   ICS_URL: '',                              // optional Brightspace calendar feed link
   DEADLINE_CALENDAR: 'Brightspace',         // calendar that holds due dates (created for you)

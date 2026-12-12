@@ -2,8 +2,9 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.7.1';
+  var APP_VERSION = '1.7.2';
   var CHANGELOG = [
+    ['1.7.2', ['Google setup is much easier: the code you paste is now ~30 lines, and your backend updates itself automatically from now on']],
     ['1.7.1', ['If connecting to Google says “Load failed”, Brightside now shows exactly why and how to fix it']],
     ['1.7.0', ['Your settings, notes, goals, exam prep and own items back up to your Google account automatically — set up a new phone and restore in one tap',
       'Subscribe to your deadlines in the iPhone Calendar app for native iPhone alerts',
@@ -1073,10 +1074,10 @@
     return Array.prototype.map.call(a, function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
   }
   var backendCode = null;
-  function loadBackendCode() { return backendCode ? Promise.resolve(backendCode) : fetch('backend.gs', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) { backendCode = t; return t; }); }
+  function loadBackendCode() { return backendCode ? Promise.resolve(backendCode) : fetch('loader.gs', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); }).then(function (t) { backendCode = t; return t; }); }
   function personalCode(code) {
     if (!S.settings.pendingToken) { S.settings.pendingToken = S.settings.token || newToken(); save(); }
-    return code.replace("var PRESET_TOKEN = '';", "var PRESET_TOKEN = '" + S.settings.pendingToken + "';");
+    return code.replace('__TOKEN__', S.settings.pendingToken);
   }
   function connectBackend(url, tok, btn) {
     var old = { u: S.settings.backendUrl, t: S.settings.token };
@@ -1110,9 +1111,9 @@
         '<button class="btn sec" data-x="restore">Restore settings from Google</button><button class="btn sec" data-x="upd">Update backend code</button><button class="btn danger" data-x="disc">Disconnect</button>';
     } else {
       html += '<div class="card pad" style="margin-top:14px"><ol class="steps">' +
-        '<li><b>Copy the code.</b> It already contains your private password, so there\'s nothing to edit.<button class="btn" style="margin-top:8px" data-x="copy">1 · Copy backend code</button></li>' +
-        '<li><b>Make a new Apps Script</b> with the Google account whose calendar you use.<a class="btn sec" style="margin-top:8px" href="https://script.new" target="_blank" rel="noopener">2 · Open script.new</a><div class="tiny muted" style="margin-top:6px">Easiest on a computer. On iPhone, tap “aA” → Request Desktop Website.</div></li>' +
-        '<li>Select everything in the editor, <b>paste</b>, then <b>Save</b> 💾.</li>' +
+        '<li><b>Copy the code.</b> It\'s short (about 30 lines) and already has your private password in it.<button class="btn" style="margin-top:8px" data-x="copy">1 · Copy backend code</button></li>' +
+        '<li><b>Open Apps Script</b> with your personal Gmail.<a class="btn sec" style="margin-top:8px" href="https://script.new" target="_blank" rel="noopener">2 · Open script.new</a><div class="tiny muted" style="margin-top:6px">On iPhone: tap <b>aA</b> in Safari\'s address bar → <b>Request Desktop Website</b> first, or the editor won\'t paste properly.</div></li>' +
+        '<li>Delete the sample <code>function myFunction…</code>, <b>paste</b>, and tap <b>Save</b> 💾. Check: the first line should read <code>/* ☀️ BRIGHTSIDE BACKEND</code>.</li>' +
         '<li><b>Deploy</b> → <b>New deployment</b> → ⚙ → <b>Web app</b>. Execute as <b>Me</b>, Who has access <b>Anyone</b> → <b>Deploy</b>.</li>' +
         '<li><b>Authorize access</b> → your account → <b>Advanced</b> → <b>Go to project (unsafe)</b> → <b>Allow</b>. (Google says “unsafe” for any personal script.)</li>' +
         '<li>Copy the <b>Web app URL</b> and paste it here:</li></ol>' +
@@ -1130,7 +1131,7 @@
       }
       if (cp) cp.addEventListener('click', function () { doCopy(cp); });
       if (upd) upd.addEventListener('click', function () {
-        if (backendCode) copyText(backendCode.replace("var PRESET_TOKEN = '';", "var PRESET_TOKEN = '" + S.settings.token + "';"), 'Code copied');
+        if (backendCode) copyText(backendCode.replace('__TOKEN__', S.settings.token), 'Code copied');
         openSheet('<h3>Update the backend</h3><div class="card pad"><ol class="steps"><li>The new code is copied.</li><li>Open your Brightside project at <a href="https://script.google.com/home" target="_blank" rel="noopener">script.google.com</a>, select all, paste, Save.</li><li><b>Deploy → Manage deployments → ✏️ → Version: New version → Deploy.</b> The URL stays the same.</li></ol></div><button class="btn" data-close>Done</button>');
       });
       var cn = $('[data-x="connect"]', sh);
@@ -1168,7 +1169,7 @@
       '<div class="dayhdr">What you might see → what to do</div><div class="card">' +
       [['A Google <b>sign-in page</b>, or “You need access”', 'In Apps Script: <b>Deploy → Manage deployments → ✏️</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b> (not “Anyone with Google account”, not “University of Maine System”) → <b>Deploy</b>. If “Anyone” isn\'t in the list, your school account blocks it. Redo setup with a personal Gmail; it\'s the same steps.'],
        ['“<b>Authorization is required</b>”', 'In the Apps Script editor, pick <b>setup</b> in the function menu → <b>Run</b> → <b>Review permissions</b> → your account → <b>Advanced</b> → <b>Go to project</b> → <b>Allow</b>. Then try Connect again.'],
-       ['“Script function not found: <b>doGet</b>”', 'The code wasn\'t saved before deploying. Paste the code again, press <b>Save 💾</b>, then <b>Deploy → Manage deployments → ✏️ → Version: New version → Deploy</b>.'],
+       ['“Script function not found: <b>doGet</b>”', 'The code didn\'t make it into the project before deploying (common with the iPhone editor). Tap <b>aA → Request Desktop Website</b>, open your project, paste the code again and check that the first line reads <code>/* ☀️ BRIGHTSIDE BACKEND</code>. Tap <b>Save 💾</b>, then <b>Deploy → New deployment</b> and use the new link.'],
        ['<code>{"ok":false,"error":"bad token"}</code>', 'The script has a different password. Tap <b>Copy backend code</b> again, paste over everything in the editor, Save, then deploy a <b>New version</b>.'],
        ['<code>{"ok":true, …}</code>', 'It works from Safari. Go back and tap <b>Connect</b> again. If it still fails, turn off any VPN or content blocker for script.google.com and try once more.']]
         .map(function (r) { return '<div class="row plain" style="display:block"><div class="b small" style="margin-bottom:3px">' + r[0] + '</div><div class="small muted">' + r[1] + '</div></div>'; }).join('') +
