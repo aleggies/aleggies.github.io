@@ -3,7 +3,7 @@
    This short loader downloads the full Brightside backend from aleggies.github.io and keeps it up to date by itself,
    so you never have to paste code again. Your data stays in your own Google account. */
 var PRESET_TOKEN = '__TOKEN__';
-var BRIGHTSIDE_URL = 'https://aleggies.github.io/brightside/backend.gs';
+var BRIGHTSIDE_URL = 'https://aleggies.github.io/brightside/backend.js';
 
 function doGet(e) { return bs_().doGet(e); }
 function doPost(e) { return bs_().doPost(e); }
@@ -18,7 +18,7 @@ function bs_() {
   if (!code) {
     var r = UrlFetchApp.fetch(BRIGHTSIDE_URL + '?h=' + Math.floor(Date.now() / 3600000), { muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) throw new Error('Could not download the Brightside backend (HTTP ' + r.getResponseCode() + ')');
-    code = r.getContentText();
+    code = r.getContentText('UTF-8');
     try { cache.put('bsCode', code, 3600); } catch (x) {}
   }
   g.__bs = new Function('PRESET_TOKEN', code + '\nreturn { doGet: doGet, doPost: doPost, syncAll: syncAll, setup: setup };')(PRESET_TOKEN);
