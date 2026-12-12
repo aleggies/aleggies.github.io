@@ -415,7 +415,7 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
     if (examish && (hint === 'quiz' || hint === 'event' || hint === '' || hint === 'other' || hint === 'exam')) return 'exam';
     if (hint === 'exam') return 'exam';
     if (hint === 'quiz') return 'quiz';
-    if (hint === 'assignment' || hint === 'dropbox') return 'assignment';
+    if (hint === 'assignment' || hint === 'dropbox') return /\bquiz(zes)?\b/i.test(t) ? 'quiz' : 'assignment';
     if (hint === 'discussion') return 'discussion';
     if (hint === 'survey' || hint === 'checklist' || hint === 'selfassessment') return 'task';
     if (/\bquiz(zes)?\b/i.test(t)) return 'quiz';
@@ -553,12 +553,16 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
   function round(x, p) { var f = Math.pow(10, p || 0); return Math.round(x * f) / f; }
   BS.round = round;
 
+  // D2L GradeObjectType: 1 Numeric, 2 PassFail, 3 SelectBox, 4 Text, 5 Calculated, 6 Formula, 7 FinalCalculated, 8 FinalAdjusted, 9 Category
+  BS.isCategory = function (g) { return g && g.type === 9; };
+  BS.isFinal = function (g) { return g && (g.type === 7 || g.type === 8); };
+  BS.isLeaf = function (g) { return g && !BS.isCategory(g) && !BS.isFinal(g) && g.type !== 5 && g.type !== 6; };
   // Work out a course percentage. final = normalised final-calculated grade or null; items = normalised grade values.
   BS.coursePercent = function (final, items) {
     if (final && final.pct != null) return { pct: round(final.pct, 2), source: 'brightspace', display: final.display };
-    items = (items || []).filter(function (g) { return g && g.type !== 8 && g.type !== 9 && g.type !== 4 && g.type !== 2 && g.type !== 3; });
-    var cats = items.filter(function (g) { return g.type === 10; });
-    var leaf = items.filter(function (g) { return g.type !== 10; });
+    items = (items || []).filter(function (g) { return g && !BS.isFinal(g) && g.type !== 4 && g.type !== 2 && g.type !== 3 && g.type !== 5 && g.type !== 6; });
+    var cats = items.filter(BS.isCategory);
+    var leaf = items.filter(function (g) { return !BS.isCategory(g); });
     function sumW(list) { var a = 0, b = 0; list.forEach(function (g) { if (g.wnum != null && g.wden > 0) { a += g.wnum; b += g.wden; } }); return b > 0 ? a / b * 100 : null; }
     function sumP(list) { var a = 0, b = 0; list.forEach(function (g) { if (g.num != null && g.den > 0) { a += g.num; b += g.den; } }); return b > 0 ? a / b * 100 : null; }
     var p = sumW(leaf); if (p != null) return { pct: round(p, 2), source: 'weighted' };
@@ -823,6 +827,15 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
   BS.googleTemplateUrl = function (title, startMs, endMs, details) {
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(title) + '&dates=' + icsDate(startMs) + '/' + icsDate(endMs) + '&details=' + encodeURIComponent(details || '');
   };
+  // "(2025 Fall)" style term in a course name -> estimated end of that term (ms), or null
+  BS.termEnd = function (name) {
+    var m = String(name || '').match(/\b(20\d\d)\s*(Spring|Summer|Fall|Winter|Autumn|May\s*Term|J-?Term)\b|\b(Spring|Summer|Fall|Winter|Autumn)\s*(20\d\d)\b/i);
+    if (!m) return null;
+    var y = +(m[1] || m[4]), season = (m[2] || m[3]).toLowerCase();
+    var mo = /spring/.test(season) ? 5 : /summer/.test(season) ? 8 : /fall|autumn/.test(season) ? 12 : /winter|j-?term/.test(season) ? 1 : 6;
+    var yr = /winter|j-?term/.test(season) && !m[1] ? y : y;
+    return Date.UTC(yr, mo, 1);
+  };
   BS.shortCourse = function (name) {
     name = clean(name); var m = name.match(/\b([A-Z]{2,5})\s?-?(\d{3}[A-Z]?)\b/);
     if (m) return m[1] + ' ' + m[2];
@@ -952,7 +965,7 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
     (oldSnap.courses || []).forEach(function (c) { (c.grades || []).forEach(function (g) { before[c.id + '|' + g.id] = g; }); });
     (newSnap.courses || []).forEach(function (c) {
       (c.grades || []).forEach(function (g) {
-        if (g.type === 10 || g.type === 8 || g.type === 9) return;
+        if (!BS.isLeaf(g)) return;
         var has = g.num != null || (g.display && g.pct != null);
         if (!has) return;
         var o = before[c.id + '|' + g.id];

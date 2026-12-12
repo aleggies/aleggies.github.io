@@ -9,7 +9,12 @@
   var APP = CFG.app || 'https://aleggies.github.io/brightside/';
   var base = location.origin;
   if (!/\/d2l\//.test(location.pathname) && !/courses\.maine\.edu|brightspace|d2l/i.test(location.host)) {
-    if (confirm('Brightside sync only works on Brightspace. Open courses.maine.edu now? (Then tap the bookmark again.)')) location.href = 'https://courses.maine.edu/d2l/home';
+    var where = location.host ? location.host : 'a blank new tab';
+    var login = /login|sso|auth|idp|microsoftonline|okta|duo/i.test(location.host + location.pathname);
+    var msg = login
+      ? 'You\'re on the login page (' + where + '). Log in to Brightspace first, wait for your Brightspace homepage, then tap Brightside Sync again.'
+      : 'Brightside Sync ran on ' + where + ', not on Brightspace.\n\nOn iPhone: open your Brightspace page, then tap the address bar (or the Bookmarks button) and tap Brightside Sync from there. Opening Bookmarks from a NEW tab makes it run on that empty tab.\n\nOpen Brightspace in this tab now?';
+    if (login) alert(msg); else if (confirm(msg)) location.href = 'https://courses.maine.edu/d2l/home';
     return;
   }
   if (window.__bsRunning) return; window.__bsRunning = true;
@@ -143,6 +148,8 @@
       var end = Date.parse(a.EndDate || ''), start = Date.parse(a.StartDate || '');
       if (isFinite(end) && end < now - 21 * DAY) return false;
       if (isFinite(start) && start > now + 45 * DAY) return false;
+      var te = BS.termEnd(e.OrgUnit && e.OrgUnit.Name);
+      if (te != null && te < now - 30 * DAY) return false; // an old term, e.g. 2025 Fall
       return true;
     }).map(function (e) {
       return { id: String(e.OrgUnit.Id), name: BS.clean(e.OrgUnit.Name), code: BS.clean(e.OrgUnit.Code), start: (e.Access || {}).StartDate || null, end: (e.Access || {}).EndDate || null, lastAccessed: (e.Access || {}).LastAccessed || null };

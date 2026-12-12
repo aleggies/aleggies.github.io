@@ -2,8 +2,12 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.7.2';
+  var APP_VERSION = '1.7.3';
   var CHANGELOG = [
+    ['1.7.3', ['Fixed: grade categories (like “Assignments” totals) were counted as if they were assignments, which threw off class percentages',
+      'Old courses from past terms (e.g. “2025 Fall”) no longer show up',
+      'Quizzes turned in through the assignment dropbox now show as quizzes',
+      'The sync bookmark explains what went wrong if it runs on the wrong page']],
     ['1.7.2', ['Google setup is much easier: the code you paste is now ~30 lines, and your backend updates itself automatically from now on']],
     ['1.7.1', ['If connecting to Google says “Load failed”, Brightside now shows exactly why and how to fix it']],
     ['1.7.0', ['Your settings, notes, goals, exam prep and own items back up to your Google account automatically — set up a new phone and restore in one tap',
@@ -774,7 +778,7 @@
     }).join('') + '</div>';
   }
   function gradeRange(c) {
-    var leaf = c.grades.filter(function (g) { return g.type !== 10 && g.type !== 8 && g.type !== 9; });
+    var leaf = c.grades.filter(BS.isLeaf);
     if (!leaf.some(function (g) { return g.wden > 0; }) || c.pct == null) return null;
     var done = leaf.reduce(function (a, g) { return a + (g.wnum != null && g.wden > 0 ? g.wden : 0); }, 0);
     if (!(done > 0) || done >= 99.5) return null;
@@ -783,7 +787,7 @@
   }
   // Course % if the what-if scores you typed come true (weighted courses only)
   function projected(c) {
-    var wi = S.whatif[c.id] || {}, leaf = c.grades.filter(function (g) { return g.type !== 10 && g.type !== 8 && g.type !== 9; });
+    var wi = S.whatif[c.id] || {}, leaf = c.grades.filter(BS.isLeaf);
     if (!leaf.some(function (g) { return g.wden > 0; }) || c.pct == null) return null;
     var num = 0, den = 0, used = 0;
     leaf.forEach(function (g) {
@@ -834,7 +838,7 @@
     var rows = [['Class', 'Item', 'Score', 'Out of', 'Percent', 'Weight %', 'Comment']];
     courseList().filter(function (c) { return !c.hidden; }).forEach(function (c) {
       rows.push([c.name, 'COURSE TOTAL', '', '', c.pct != null ? c.pct : '', '', (c.letter || '') + ' (' + c.scaleLabel + ')']);
-      c.grades.filter(function (g) { return g.type !== 8 && g.type !== 9; }).forEach(function (g) { rows.push([c.name, (g.type === 10 ? '[Category] ' : '') + g.name, g.num != null ? g.num : g.display, g.den != null ? g.den : '', g.pct != null ? g.pct : '', g.wden || '', g.comment || '']); });
+      c.grades.filter(function (g) { return !BS.isFinal(g); }).forEach(function (g) { rows.push([c.name, (BS.isCategory(g) ? '[Category] ' : '') + g.name, g.num != null ? g.num : g.display, g.den != null ? g.den : '', g.pct != null ? g.pct : '', g.wden || '', g.comment || '']); });
     });
     var csv = rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
     shareFile('grades-' + new Date().toISOString().slice(0, 10) + '.csv', csv, 'text/csv');
@@ -843,8 +847,8 @@
   function courseSheet(id) {
     var c = courseList().filter(function (x) { return x.id === id; })[0]; if (!c) return;
     var col = letterColor(c.letter), st = S.settings;
-    var leaf = c.grades.filter(function (g) { return g.type !== 10 && g.type !== 8 && g.type !== 9; });
-    var cats = c.grades.filter(function (g) { return g.type === 10; });
+    var leaf = c.grades.filter(BS.isLeaf);
+    var cats = c.grades.filter(BS.isCategory);
     var range = gradeRange(c);
     var items = allItems().filter(function (i) { return i.courseId === id && !i.done && BS.itemTime(i) > Date.now(); }).slice(0, 5);
     var hist = (S.gradeHistory[id] || []);
