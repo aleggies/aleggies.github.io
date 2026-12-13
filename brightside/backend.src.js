@@ -80,7 +80,7 @@ function ensureSetup_() {
 // Preferences chosen in the app. Anything missing falls back to SETTINGS above.
 var DEFAULT_PREFS = {
   cal: { exam: [10080, 2880, 1440, 120], quiz: [1440, 180], assignment: [1440, 180], discussion: [1440, 180], task: [1440, 180], event: [60] },
-  email: { newItems: true, newItemKinds: { exam: true, quiz: true, assignment: true, discussion: true, task: true, event: false }, newGrades: true, news: false, examCountdown: true, weekly: true, digest: false, digestHour: 7 },
+  email: { newItems: true, newItemKinds: { exam: true, quiz: true, assignment: true, discussion: true, task: true, event: false }, newGrades: true, news: false, missing: true, examCountdown: true, weekly: true, digest: false, digestHour: 7 },
   muted: {}
 };
 function prefs_() {
@@ -129,6 +129,7 @@ function doPost(e) {
       putBig_('snap', body.data);
       try { notifyGrades_(BS.gradeDiff(prevSnap, body.data).filter(function (g) { return !prefs_().muted[g.courseId]; })); } catch (e) { Logger.log('grade email: ' + e); }
       try { notifyNews_(prevSnap, body.data); } catch (e) { Logger.log('news email: ' + e); }
+      try { notifyMissing_(prevSnap, body.data); } catch (e) { Logger.log('missing email: ' + e); }
       setJson_('snapMeta', { fetchedAt: body.data.fetchedAt, courses: (body.data.courses || []).length, items: (body.data.items || []).length });
       var cal = syncAll(true);
       return out_({ ok: true, calendar: cal });
@@ -319,6 +320,14 @@ function notifyGrades_(list) {
   }).join('');
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '📊 Brightside: ' + list.length + ' new grade' + (list.length > 1 ? 's' : '') + ' posted', htmlBody: '<h3>New grades</h3><table style="font:14px sans-serif;border-collapse:collapse">' + rows + '</table><p style="color:#888;font-size:12px">From your Brightside backend.</p>' });
 }
+function notifyMissing_(oldSnap, newSnap) {
+  var pr = prefs_(); if (!pr.email.missing || !oldSnap || !(oldSnap.courses || []).some(function (c) { return c.work; })) return;
+  var now = Date.now(), before = {};
+  BS.missingWork(oldSnap.courses || [], now).forEach(function (m) { before[m.key] = 1; });
+  var fresh = BS.missingWork(newSnap.courses || [], now).filter(function (m) { return !before[m.key] && !pr.muted[m.courseId]; });
+  if (!fresh.length) return;
+  mail_('⚠️ Brightside: ' + fresh.length + ' assignment' + (fresh.length > 1 ? 's look' : ' looks') + ' missing', fresh.map(function (m) { return { title: m.title + (m.points ? ' (' + m.points + ' pts)' : ''), kind: 'assignment', course: m.course, due: m.due }; }), 'Nothing submitted on Brightspace for these — if you handed them in another way, check with your instructor');
+}
 function notifyNews_(oldSnap, newSnap) {
   var pr = prefs_(); if (!pr.email.news || !oldSnap) return;
   var seen = {}; (oldSnap.news || []).forEach(function (n) { seen[n.key] = 1; });
@@ -342,7 +351,10 @@ function maybeWeekly_(items) {
   if (dow !== '7' || hour < 17 || P.getProperty('weeklySent') === wk) return;
   P.setProperty('weeklySent', wk);
   var t0 = now.getTime(), list = BS.sortItems(items.filter(function (i) { var t = BS.itemTime(i); return !i.done && !i.opensLater && !pr.muted[i.courseId] && t != null && t > t0 && t < t0 + 7 * 86400000; }));
-  if (list.length) mail_('🗓️ Brightside: your week — ' + list.length + ' due' + (list.some(function (i) { return i.kind === 'exam'; }) ? ', exams included' : ''), list, 'Coming up this week');
+  var meta = getJson_('snapMeta', {}), age = meta.fetchedAt ? Math.floor((Date.now() - Date.parse(meta.fetchedAt)) / 86400000) : null;
+  var dueCount = list.length;
+  if (age != null && age >= 5) list.unshift({ title: 'Your grades were last synced ' + age + ' days ago — open Brightspace and tap Brightside Sync', kind: 'event', course: '', due: null });
+  if (list.length) mail_('🗓️ Brightside: your week — ' + dueCount + ' due' + (list.some(function (i) { return i.kind === 'exam'; }) ? ', exams included' : ''), list, 'Coming up this week');
 }
 function maybeExamCountdown_(items) {
   var pr = prefs_(); if (!pr.email.examCountdown) return;

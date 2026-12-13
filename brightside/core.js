@@ -229,7 +229,7 @@
         var existing = byKey[it.key] || byMatch[BS.matchKey(it)];
         if (existing) {
           // keep first (higher priority) but fill gaps
-          ['due', 'start', 'end', 'url', 'course', 'courseId', 'desc'].forEach(function (f) { if (!existing[f] && it[f]) existing[f] = it[f]; });
+          ['due', 'start', 'end', 'url', 'course', 'courseId', 'desc', 'work', 'points'].forEach(function (f) { if (!existing[f] && it[f]) existing[f] = it[f]; });
           if (it.done) existing.done = true;
           if (it.kind === 'exam' && existing.kind !== 'exam') existing.kind = 'exam';
           return;
@@ -603,7 +603,53 @@
     return out;
   };
 
-  BS.VERSION = '1.3.0';
+  // ---------- assignment submission status ----------
+  // folder: D2L DropboxFolder; entities: mysubmissions reply (array of EntityDropbox). Returns a compact record.
+  BS.workRecord = function (ou, f, entities, now) {
+    var subs = [], score = null, status = null;
+    (entities || []).forEach(function (e) { subs = subs.concat(e.Submissions || []); if (e.Feedback && num(e.Feedback.Score) != null) score = num(e.Feedback.Score); if (e.Status != null) status = e.Status; });
+    var due = iso(f.DueDate) || iso(f.Availability && f.Availability.EndDate), points = num(f.Assessment && f.Assessment.ScoreDenominator);
+    var last = subs.map(function (x) { return iso(x.SubmissionDate); }).filter(Boolean).sort().pop() || null;
+    var t = Date.parse(due || ''), past = isFinite(t) && t < now;
+    var state = score != null ? (score === 0 && !subs.length ? 'missing' : 'graded') : subs.length ? 'awaiting' : past ? 'not' : 'open';
+    return { id: String(f.Id), ou: String(ou), name: clean(f.Name), due: due, points: points, gradeItemId: f.GradeItemId != null ? String(f.GradeItemId) : null, state: state, score: score, submittedAt: last, files: subs.length };
+  };
+  BS.WORK_LABEL = { graded: 'Graded', awaiting: 'Submitted · awaiting grade', missing: 'Missing (0, nothing submitted)', not: 'Not submitted', open: 'Not submitted yet' };
+  // Missing work worth flagging: zeros with nothing submitted, and past-due work with nothing submitted and no grade.
+  BS.missingWork = function (courses, now) {
+    var out = [];
+    (courses || []).forEach(function (c) {
+      (c.work || []).forEach(function (w) {
+        var t = Date.parse(w.due || '');
+        if ((w.state === 'missing' || w.state === 'not') && isFinite(t) && t < now - 12 * 3600000) out.push({ key: 'miss:' + c.id + ':' + w.id, courseId: c.id, course: c.name, title: w.name, due: w.due, points: w.points, state: w.state, url: c.host ? c.host + '/d2l/lms/dropbox/user/folder_submit_files.d2l?ou=' + c.id + '&db=' + w.id : '' });
+      });
+    });
+    return out.sort(function (a, b) { return Date.parse(b.due) - Date.parse(a.due); });
+  };
+  // Points-graded classes: what's earned, what's still coming, and the projected % for given scores on the rest.
+  // total: optional course total points (from the syllabus). guesses: {workId: expectedScore}
+  BS.finishLine = function (course, total, guesses) {
+    var leaf = (course.grades || []).filter(BS.isLeaf);
+    var earned = 0, gradedPts = 0, byItem = {};
+    leaf.forEach(function (g) { if (g.num != null && g.den > 0) { earned += g.num; gradedPts += g.den; } byItem[g.id] = g; });
+    var remaining = (course.work || []).filter(function (w) { var g = w.gradeItemId && byItem[w.gradeItemId]; return w.points > 0 && !(g && g.num != null) && w.score == null; });
+    var linked = {}; (course.work || []).forEach(function (w) { if (w.gradeItemId) linked[w.gradeItemId] = 1; });
+    leaf.forEach(function (g) { if (g.num == null && !(g.display && g.pct != null) && g.den > 0 && !linked[g.id]) remaining.push({ id: 'g:' + g.id, name: g.name, points: g.den, due: null, state: 'open' }); });
+    var remainingPts = remaining.reduce(function (a, w) { return a + w.points; }, 0);
+    var possible = total > 0 ? total : gradedPts + remainingPts;
+    if (!(possible > 0)) return null;
+    var projected = earned;
+    remaining.forEach(function (w) { var gss = guesses && guesses[w.id]; projected += gss != null && gss !== '' ? Math.max(0, Math.min(w.points * 1.5, +gss)) : 0; });
+    return { earned: round(earned, 2), gradedPts: round(gradedPts, 2), remaining: remaining, remainingPts: round(remainingPts, 2), possible: round(possible, 2),
+      maxPct: round((earned + remainingPts) / possible * 100, 2), projectedPct: round(projected / possible * 100, 2), unaccounted: round(Math.max(0, possible - gradedPts - remainingPts), 2) };
+  };
+  // Instructor events stamped at 12:00–12:05 AM (or 11:59 PM) with no due time are really "all day".
+  BS.looksAllDay = function (ms) {
+    if (ms == null) return false; var d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+    return (h === 0 && m <= 5) || (h === 23 && m >= 59);
+  };
+
+  BS.VERSION = '1.8.0';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

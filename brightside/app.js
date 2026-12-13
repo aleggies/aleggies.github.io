@@ -2,8 +2,18 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.7.3';
+  var APP_VERSION = '1.8.0';
   var CHANGELOG = [
+    ['1.8.0', ['Submission status on assignments: Submitted · awaiting grade, Graded, or Missing',
+      '“Missing work?” on Home — past-due work with nothing uploaded — with alerts and an optional email',
+      'Finish-line calculator for points-graded classes: what\'s left, best possible grade, and your grade if you score X',
+      'Email your instructor or TA in one tap (subject filled in) from any class, assignment or missing item',
+      'Quick links to each class\'s Content, Grades, Assignments, Discussions, News and Classlist',
+      'Classes where you\'re not a student (TA, instructor) are left out of your GPA automatically',
+      'All-day events (like “12/14: Final Exam”) show as all day instead of 12:01 AM',
+      'Finals list on the Study tab with your current grade and what you need',
+      'A nudge when your grades haven\'t been synced in 4+ days (and a line in the Sunday email)',
+      'Sync is sturdier: it retries when Brightspace hiccups']],
     ['1.7.3', ['Fixed: grade categories (like “Assignments” totals) were counted as if they were assignments, which threw off class percentages',
       'Old courses from past terms (e.g. “2025 Fall”) no longer show up',
       'Quizzes turned in through the assignment dropbox now show as quizzes',
@@ -70,8 +80,8 @@
     return {
       app: { exam: [10080, 4320, 1440, 180], quiz: [1440, 180], assignment: [1440, 180], discussion: [1440, 180], task: [1440], event: [60] },
       cal: { exam: [10080, 2880, 1440, 120], quiz: [1440, 180], assignment: [1440, 180], discussion: [1440, 180], task: [1440, 180], event: [60] },
-      email: { newItems: true, newItemKinds: { exam: true, quiz: true, assignment: true, discussion: true, task: true, event: false }, newGrades: true, news: false, examCountdown: true, weekly: true, digest: false, digestHour: 7 },
-      appGrades: true, appNews: true, quiet: { on: false, from: 22, to: 7 }, muted: {}
+      email: { newItems: true, newItemKinds: { exam: true, quiz: true, assignment: true, discussion: true, task: true, event: false }, newGrades: true, news: false, missing: true, examCountdown: true, weekly: true, digest: false, digestHour: 7 },
+      appGrades: true, appNews: true, appMissing: true, appStale: true, quiet: { on: false, from: 22, to: 7 }, muted: {}
     };
   }
   function defaults() {
@@ -80,10 +90,10 @@
         backendUrl: '', token: '', credits: {}, hidden: {}, names: {}, letter: {}, priorGpa: '', priorCredits: '',
         study: { dayStart: 8, dayEnd: 22, blockMin: 60, daysBefore: 4, prefer: 'afternoon', includeAssignments: false },
         notify: false, homeDays: 7, scales: {}, kindOverride: {},
-        prefs: defaultPrefs(), homeOrder: [], homeHidden: {}, theme: 'auto', accent: ''
+        prefs: defaultPrefs(), totals: {}, gpaInclude: {}, homeOrder: [], homeHidden: {}, theme: 'auto', accent: ''
       },
       studyDone: {}, doneAt: {}, focusLog: [], timer: null, goals: {}, whatif: {}, planLetters: {}, snooze: {}, outbox: [], prep: {}, notifLog: [], notifSeen: 0,
-      custom: [], gradeNews: [], gradeHistory: {}, notes: {}, dismissed: {},
+      custom: [], gradeNews: [], finishGuess: {}, gradeHistory: {}, notes: {}, dismissed: {},
       snapshot: null, ics: null, busy: [], studyEvents: [], remoteDone: {}, done: {}, added: {}, sentAlerts: {},
       lastFetch: 0, lastFetchError: '', lastVersionSeen: '', backendInfo: null
     };
@@ -99,7 +109,10 @@
   (function migrate() {
     var st = S.settings;
     if (st.leads) { st.prefs.app.exam = st.leads.exam || st.prefs.app.exam; ['quiz', 'assignment', 'discussion'].forEach(function (k) { st.prefs.app[k] = (st.leads.other || st.prefs.app[k]).slice(); }); delete st.leads; }
-    var d = defaultPrefs(); ['app', 'cal'].forEach(function (g) { KIND_KEYS.forEach(function (k) { if (!Array.isArray(st.prefs[g][k])) st.prefs[g][k] = d[g][k]; }); });
+    var d = defaultPrefs();
+    ['appMissing', 'appStale'].forEach(function (k) { if (st.prefs[k] == null) st.prefs[k] = true; });
+    if (st.prefs.email && st.prefs.email.missing == null) st.prefs.email.missing = true;
+    ['app', 'cal'].forEach(function (g) { KIND_KEYS.forEach(function (k) { if (!Array.isArray(st.prefs[g][k])) st.prefs[g][k] = d[g][k]; }); });
   })();
   var saveTimer = null, rev = 0, memo = {};
   function save() {
@@ -154,6 +167,8 @@
   }
   function fmtTime(ms) { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
   function fmtDay(ms) { return new Date(ms).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function isAllDay(it) { return !!(it.allDay || (!it.due && it.start && BS.looksAllDay(Date.parse(it.start)))); }
+  function whenFull(it) { var t = BS.itemTime(it); if (!t) return 'No date'; return isAllDay(it) ? new Date(t).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' }) + ' · all day' : fmtFull(t); }
   function fmtFull(ms) { return new Date(ms).toLocaleString([], { weekday: 'long', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
   function startOfDay(ms) { var d = new Date(ms); d.setHours(0, 0, 0, 0); return d.getTime(); }
   function dayLabel(ms) {
@@ -222,12 +237,13 @@
         pct: c.pct, source: c.pctSource, letter: letter, letterFrom: st.letter[c.id] ? 'you' : bsLetter ? 'brightspace' : 'scale',
         scale: sc.scale, scaleSource: sc.source, scaleLabel: sc.label,
         credits: st.credits[c.id] != null && st.credits[c.id] !== '' ? +st.credits[c.id] : 3,
-        hidden: !!st.hidden[c.id], grades: c.grades || []
+        hidden: !!st.hidden[c.id], grades: c.grades || [], work: c.work || [], role: c.role || null,
+        notStudent: !!(c.role && !/learner|student/i.test(c.role) && !(st.gpaInclude || {})[c.id])
       };
     }));
   }
   function gpaInfo() {
-    var cs = courseList().filter(function (c) { return !c.hidden && (c.pct != null || S.settings.letter[c.id]); });
+    var cs = courseList().filter(function (c) { return !c.hidden && !c.notStudent && (c.pct != null || S.settings.letter[c.id]); });
     var g = BS.gpa(cs.map(function (c) { return { credits: c.credits, pct: c.pct, scale: c.scale, letter: c.letterFrom !== 'scale' ? c.letter : null }; }));
     g.cumulative = BS.cumulativeGpa(g.gpa, g.credits, S.settings.priorGpa, S.settings.priorCredits);
     return g;
@@ -246,6 +262,11 @@
       S.gradeNews = fresh.concat(S.gradeNews || []).filter(function (g) { return now - g.at < 30 * DAY; }).slice(0, 60);
       var shown = fresh.filter(function (g) { return !S.settings.prefs.muted[g.courseId]; });
       if (S.settings.prefs.appGrades && shown.length) setTimeout(function () { notify('📊 ' + (shown.length === 1 ? 'New grade: ' + shown[0].name : shown.length + ' new grades posted'), shown.slice(0, 3).map(function (g) { return BS.shortCourse(g.course) + ' — ' + (g.num != null && g.den ? BS.round(g.num, 2) + '/' + BS.round(g.den, 2) : g.display); }).join('\n'), 'grades-' + now); }, 600);
+    }
+    if (old && S.settings.prefs.appMissing) {
+      var before = {}; BS.missingWork((old.courses || []).map(function (c) { return c; }), now).forEach(function (m) { before[m.key] = 1; });
+      var newMiss = BS.missingWork(snap.courses || [], now).filter(function (m) { return !before[m.key] && !S.settings.prefs.muted[m.courseId]; });
+      if (newMiss.length && (old.courses || []).some(function (c) { return c.work; })) setTimeout(function () { notify('⚠️ ' + (newMiss.length === 1 ? 'Missing: ' + newMiss[0].title : newMiss.length + ' assignments look missing'), newMiss.slice(0, 3).map(function (m) { return BS.shortCourse(m.course) + ' — ' + m.title; }).join('\n'), 'miss-' + now); }, 1800);
     }
     if (old && S.settings.prefs.appNews) {
       var seenN = {}; (old.news || []).forEach(function (n) { seenN[n.key] = 1; });
@@ -365,7 +386,15 @@
   }
 
   // ---------- notifications ----------
+  function checkExtraAlerts() {
+    var P = S.settings.prefs, now = Date.now();
+    if (S.snapshot && !S.demo && P.appStale && now - Date.parse(S.snapshot.fetchedAt) > 4 * DAY && now - (S.staleNudgeAt || 0) > 4 * DAY && !inQuiet()) {
+      S.staleNudgeAt = now; save();
+      notify('🔄 Your grades are ' + Math.floor((now - Date.parse(S.snapshot.fetchedAt)) / DAY) + ' days old', 'Open Brightspace and tap Brightside Sync to refresh.', 'stale-' + now);
+    }
+  }
   function checkAlerts() {
+    try { checkExtraAlerts(); } catch (e) {}
     var P = S.settings.prefs, leads = { muted: P.muted }, nowS = Date.now(); KIND_KEYS.forEach(function (k) { leads[k] = P.app[k]; });
     // snoozed reminders that are due now
     Object.keys(S.snooze || {}).forEach(function (k) {
@@ -424,14 +453,14 @@
   function renderSyncChip(sp) { var c = $('#syncchip'); if (c) c.outerHTML = syncChip(sp); var n = $('#syncchip'); if (n) n.addEventListener('click', syncMenu); }
   function itemRow(it, opts) {
     opts = opts || {}; var k = kindOf(it.kind), t = BS.itemTime(it), soon = t && !it.done && t - Date.now() < DAY && t > Date.now();
-    var when = t ? (opts.noDay ? (it.allDay ? 'All day' : fmtTime(t)) : dayLabel(t) + (it.allDay ? '' : ', ' + fmtTime(t))) : 'No date';
+    var ad = isAllDay(it), when = t ? (opts.noDay ? (ad ? 'All day' : fmtTime(t)) : dayLabel(t) + (ad ? ' · all day' : ', ' + fmtTime(t))) : 'No date';
     var overdue = t && t < Date.now() && !it.done;
     return '<div class="row tap' + (it.done ? ' done' : '') + '" data-item="' + h(it.key) + '" role="button" tabindex="0" aria-label="' + h(kindOf(it.kind).label + ': ' + it.title + (t ? ', ' + (it.done ? 'done' : 'due ' + fmtFull(t)) : '')) + '">' +
       '<button class="check' + (it.done ? ' on' : '') + '" data-check="' + h(it.key) + '" aria-label="Mark done">' + (it.done ? '✓' : '') + '</button>' +
       '<div class="kicon" style="background:color-mix(in srgb,' + k.color + ' 16%,transparent)">' + k.icon + '</div>' +
       '<div class="grow"><div class="ttl ell b" style="font-weight:600">' + h(it.title) + '</div>' +
       '<div class="small muted ell">' + (it.course ? '<span class="cdot" style="background:' + courseColor(it.courseId) + '"></span>' : '') + (it.custom ? '✍️ ' : '') + (S.notes[it.key] ? '📝 ' : '') + h(it.course ? BS.shortCourse(it.course) + ' · ' : '') + h(when) + '</div></div>' +
-      (it.kind === 'exam' ? '<span class="pill red">Exam</span>' : soon ? '<span class="pill orange">' + h(rel(t).replace('in ', '')) + '</span>' : overdue ? '<span class="pill red">Late</span>' : '') +
+      (it.kind === 'exam' ? '<span class="pill red">Exam</span>' : it.work === 'awaiting' ? '<span class="pill green">Submitted</span>' : (it.work === 'missing' || it.work === 'not') && overdue ? '<span class="pill red">Missing?</span>' : soon ? '<span class="pill orange">' + h(rel(t).replace('in ', '')) + '</span>' : overdue ? '<span class="pill red">Late</span>' : '') +
       '</div>';
   }
   function noData() {
@@ -459,7 +488,7 @@
     if (exams.length) {
       var e = exams[0], t = BS.itemTime(e), days = Math.floor((t - now) / DAY), hrs = Math.floor((t - now) / HOUR);
       sec.exam = '<div class="card hero tap' + (days > 7 ? ' calm' : '') + '" data-item="' + h(e.key) + '"><div class="lbl">Next exam' + (exams.length > 1 ? ' · ' + exams.length + ' coming up' : '') + '</div>' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div style="min-width:0"><div class="big">' + h(e.title) + '</div><div style="opacity:.9">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(fmtFull(t)) + '</div></div>' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px"><div style="min-width:0"><div class="big">' + h(e.title) + '</div><div style="opacity:.9">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(whenFull(e)) + '</div></div>' +
         '<div style="text-align:right;flex:none"><div class="cd">' + (days >= 1 ? days : hrs) + '</div><div style="opacity:.9;font-size:13px">' + (days >= 1 ? (days === 1 ? 'day' : 'days') : (hrs === 1 ? 'hour' : 'hours')) + '</div></div></div>' +
         '<div class="btns"><button data-act="gostudy">📚 Study plan</button><button data-prep="' + h(e.key) + '">✅ Prep' + (S.prep[e.key] ? ' ' + S.prep[e.key].items.filter(function (x) { return x.d; }).length + '/' + S.prep[e.key].items.length : '') + '</button>' + (exams[1] ? '<button data-act="goexams">All exams</button>' : '') + '</div></div>';
     }
@@ -477,6 +506,10 @@
       var col = letterColor((BS.letterFor(g.pct) || {}).letter);
       return '<div class="row tap" data-course="' + h(g.courseId) + '"><div class="kicon" style="background:color-mix(in srgb,' + col + ' 16%,transparent)">📊</div><div class="grow"><div class="b ell">' + h(g.name) + '</div><div class="small muted ell">' + h(BS.shortCourse(g.course)) + (g.changed ? ' · updated' : '') + ' · ' + h(rel(g.at)) + '</div></div><div class="b" style="color:' + col + '">' + (g.num != null && g.den ? BS.round(g.num, 2) + '/' + BS.round(g.den, 2) : h(g.display)) + '</div></div>';
     }).join('') + '</div>';
+    var miss = missingList();
+    if (miss.length) sec.missing = '<div class="h2">Missing work? <button data-act="dismissmissing">Hide</button></div><div class="card">' + miss.slice(0, 6).map(function (m) {
+      return '<div class="row tap" data-miss="' + h(m.key) + '"><div class="kicon" style="background:color-mix(in srgb,var(--red) 14%,transparent)">⚠️</div><div class="grow"><div class="b ell">' + h(m.title) + '</div><div class="small muted ell"><span class="cdot" style="background:' + courseColor(m.courseId) + '"></span>' + h(BS.shortCourse(m.course)) + ' · was due ' + h(fmtDay(Date.parse(m.due))) + (m.points ? ' · ' + m.points + ' pts' : '') + '</div></div><span class="pill red">' + (m.state === 'missing' ? '0 pts' : 'Not in') + '</span></div>';
+    }).join('') + '</div><div class="tiny muted" style="margin:-8px 6px 6px">Nothing was uploaded for these on Brightspace. If you handed them in another way, ask your instructor (tap one to email).</div>';
     var late = items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t && t < now - 30 * MIN && t > now - 7 * DAY && i.kind !== 'event' && !S.dismissed['late:' + i.key]; });
     if (late.length) sec.late = '<div class="h2">Past due — done? <button data-act="dismisslate">Hide</button></div><div class="card">' + late.slice(0, 5).map(function (i) { return itemRow(i); }).join('') + '</div><div class="tiny muted" style="margin:-8px 6px 6px">Brightspace doesn\'t always mark things as submitted. Tick them off so they stop showing.</div>';
     var horizon = now + (S.settings.homeDays || 7) * DAY;
@@ -502,7 +535,7 @@
     return out + '<div class="center" style="margin:18px 0 6px;display:flex;gap:18px;justify-content:center"><button class="small muted tap" data-act="review">📈 Week in review</button><button class="small muted tap" data-act="homeedit">✏️ Customize Home</button></div>';
   }
 
-  var HOME_SECTIONS = [['exam', '🎓 Next exam'], ['semester', '📆 Semester progress'], ['today', '🕒 Today'], ['gpa', '📊 GPA'], ['grades', '🆕 New grades'], ['late', '⏰ Past due'], ['todo', '✅ To-do this week'], ['classes', '🏫 Classes'], ['news', '📣 Announcements']];
+  var HOME_SECTIONS = [['missing', '⚠️ Missing work'], ['exam', '🎓 Next exam'], ['semester', '📆 Semester progress'], ['today', '🕒 Today'], ['gpa', '📊 GPA'], ['grades', '🆕 New grades'], ['late', '⏰ Past due'], ['todo', '✅ To-do this week'], ['classes', '🏫 Classes'], ['news', '📣 Announcements']];
   function homeOrder() {
     var o = (S.settings.homeOrder || []).filter(function (k) { return HOME_SECTIONS.some(function (x) { return x[0] === k; }); });
     HOME_SECTIONS.forEach(function (x) { if (o.indexOf(x[0]) < 0) o.push(x[0]); });
@@ -586,7 +619,7 @@
     var cs = courseList();
     cs.forEach(function (c) {
       var col = letterColor(c.letter);
-      out += '<div class="card' + (c.hidden ? '" style="opacity:.55' : '') + '"><div class="row plain tap" data-course="' + h(c.id) + '"><div class="grow"><div class="b ell">' + h(c.name) + '</div><div class="small muted">' + h(c.code || '') + ' · ' + c.credits + ' cr' + (c.hidden ? ' · hidden' : '') + ' · ' + (c.source === 'brightspace' ? 'Brightspace grade' : c.source === 'weighted' ? 'estimated (weighted)' : c.source === 'points' ? 'estimated (points)' : 'no grades yet') + '</div>' +
+      out += '<div class="card' + (c.hidden ? '" style="opacity:.55' : '') + '"><div class="row plain tap" data-course="' + h(c.id) + '"><div class="grow"><div class="b ell">' + h(c.name) + '</div><div class="small muted">' + h(c.code || '') + ' · ' + c.credits + ' cr' + (c.hidden ? ' · hidden' : '') + (c.notStudent ? ' · not in GPA (' + h(c.role) + ')' : '') + ' · ' + (c.source === 'brightspace' ? 'Brightspace grade' : c.source === 'weighted' ? 'estimated (weighted)' : c.source === 'points' ? 'estimated (points)' : 'no grades yet') + '</div>' +
         (function () { var gs = goalStatus(c); return gs ? '<div class="tiny" style="color:' + (gs.on ? 'var(--green)' : 'var(--orange)') + '">🎯 ' + h(gs.goal) + ' — ' + h(gs.text) + '</div>' : ''; })() +
         '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, c.pct || 0)) + '%;background:' + col + '"></i></div></div>' +
         '<div style="text-align:right;flex:none;margin-left:8px"><div style="font-size:24px;font-weight:800;color:' + col + '">' + (c.pct != null ? BS.round(c.pct, 1) + '%' : '—') + '</div><div class="grade-l" style="color:' + col + '">' + h(c.letter || '') + '</div></div></div></div>';
@@ -618,6 +651,21 @@
       out += '<div class="h2">Upcoming exams</div><div class="card">' + exams.slice(0, 8).map(function (e) {
         var n = plan.blocks.filter(function (b) { return b.itemKey === e.key; }).length, added = plan.blocks.filter(function (b) { return b.itemKey === e.key && S.added[b.id]; }).length, studied = plan.blocks.filter(function (b) { return b.itemKey === e.key && S.studyDone[b.id]; }).length;
         return '<div class="row tap" data-item="' + h(e.key) + '"><div class="kicon" style="background:color-mix(in srgb,var(--red) 16%,transparent)">🎓</div><div class="grow"><div class="b ell">' + h(e.title) + '</div><div class="small muted ell">' + h(e.course ? BS.shortCourse(e.course) + ' · ' : '') + h(fmtDay(BS.itemTime(e))) + ' · ' + h(rel(BS.itemTime(e))) + '</div></div><span class="pill ' + (added ? 'green' : 'blue') + '">' + (studied ? studied + '/' + n + ' studied' : added ? added + '/' + n + ' added' : n + ' blocks') + '</span></div>';
+      }).join('') + '</div>';
+    }
+    var finals = allItems().filter(function (i) { var t = BS.itemTime(i); return i.kind === 'exam' && !i.done && t && t > now && t < now + 21 * DAY && /final/i.test(i.title); });
+    if (finals.length) {
+      var clist = courseList();
+      out += '<div class="h2">Finals</div><div class="card">' + finals.map(function (e) {
+        var c = clist.filter(function (x) { return x.id === e.courseId; })[0], line = '';
+        if (c && c.pct != null) {
+          var cur = BS.letterFor(c.pct, c.scale) || {}, idx = c.scale.map(function (x) { return x[0]; }).indexOf(cur.letter), next = idx > 0 ? c.scale[idx - 1] : null;
+          var fl = (c.source === 'points') ? BS.finishLine(c, +(S.settings.totals[c.id] || 0), {}) : null, rg = gradeRange(c);
+          line = 'Now ' + BS.round(c.pct, 1) + '% ' + (cur.letter || '');
+          if (fl) line += ' · best possible ' + fl.maxPct + '% ' + ((BS.letterFor(fl.maxPct, c.scale) || {}).letter || '');
+          else if (rg && next) { var nd = BS.neededScore(c.pct, next[1], 100 - rg.done); if (nd != null) line += ' · ' + (nd <= 100 ? 'need ' + Math.max(0, nd) + '% on the rest for ' + next[0] : next[0] + ' out of reach'); }
+        }
+        return '<div class="row tap" data-item="' + h(e.key) + '"><span class="cdot" style="background:' + courseColor(e.courseId) + '"></span><div class="grow"><div class="b ell">' + h(e.title) + '</div><div class="small muted ell">' + h(BS.shortCourse(e.course || '')) + ' · ' + h(isAllDay(e) ? fmtDay(BS.itemTime(e)) : fmtDay(BS.itemTime(e)) + ', ' + fmtTime(BS.itemTime(e))) + '</div>' + (line ? '<div class="tiny" style="color:var(--accent)">' + h(line) + '</div>' : '') + '</div><span class="pill red">' + h(rel(BS.itemTime(e)).replace('in ', '')) + '</span></div>';
       }).join('') + '</div>';
     }
     plan.warnings.forEach(function (w) { out += '<div class="banner"><span>⏰</span><div>Only found ' + w.got + ' of ' + w.wanted + ' study blocks for <b>' + h(w.title) + '</b>' + (w.days.length ? ' — ' + w.days.map(function (d) { return fmtDay(d); }).join(', ') + ' look full' : '') + '. Try widening your study hours.</div></div>'; });
@@ -716,14 +764,29 @@
     setTimeout(function () { s.bg.remove(); s.sh.remove(); }, 320);
   }
 
+  function rawCourse(id) { var cs = (S.snapshot && S.snapshot.courses) || []; for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i]; return null; }
+  function staffButtons(courseId, about) {
+    var c = rawCourse(courseId); if (!c || !(c.staff || []).length) return '';
+    var subj = BS.shortCourse(c.name) + (about ? ' — ' + about : '');
+    return '<div class="dayhdr">Ask about it</div><div class="card">' + c.staff.filter(function (p) { return p.email; }).map(function (p) {
+      return '<a class="row plain tap" style="color:inherit" href="mailto:' + encodeURIComponent(p.email).replace(/%40/g, '@') + '?subject=' + encodeURIComponent(subj) + '"><div class="kicon" style="background:var(--card2)">✉️</div><div class="grow"><div class="b">' + h(p.name.split(',').reverse().join(' ').trim()) + '</div><div class="small muted">' + h(p.role) + ' · ' + h(p.email) + '</div></div><span class="chev">›</span></a>';
+    }).join('') + '</div>';
+  }
+  function missingList() {
+    if (!S.snapshot) return [];
+    var cs = (S.snapshot.courses || []).filter(function (c) { return !S.settings.hidden[c.id]; }).map(function (c) { var o = {}; for (var k in c) o[k] = c[k]; o.host = o.host || S.snapshot.host; return o; });
+    return BS.missingWork(cs, Date.now()).filter(function (m) { return !S.dismissed[m.key]; });
+  }
   function findItem(key) { var all = allItems(); for (var i = 0; i < all.length; i++) if (all[i].key === key) return all[i]; return null; }
   function itemSheet(key) {
     var it = findItem(key); if (!it) return;
     var k = kindOf(it.kind), t = BS.itemTime(it);
     var html = '<div class="pill" style="background:color-mix(in srgb,' + k.color + ' 16%,transparent);color:' + k.color + '">' + k.icon + ' ' + h(k.label) + '</div>' +
       '<h3>' + h(it.title) + '</h3><div class="muted">' + h(it.course || '') + '</div>' +
-      '<div class="card pad" style="margin-top:14px"><div class="b">' + (t ? h(fmtFull(t)) : 'No date') + '</div><div class="muted small">' + (t ? (it.opensLater ? 'Opens ' : t > Date.now() ? 'Due ' : 'Was due ') + h(rel(t)) : '') + (it.start && it.kind !== 'event' ? ' · opens ' + h(fmtDay(Date.parse(it.start))) : '') + '</div>' +
-      (it.graded ? '<div class="small" style="color:var(--green);margin-top:6px">✓ Graded</div>' : '') + '</div>' +
+      '<div class="card pad" style="margin-top:14px"><div class="b">' + h(whenFull(it)) + '</div><div class="muted small">' + (t ? (it.opensLater ? 'Opens ' : t > Date.now() ? 'Due ' : 'Was due ') + h(rel(t)) : '') + (it.start && it.kind !== 'event' ? ' · opens ' + h(fmtDay(Date.parse(it.start))) : '') + '</div>' +
+      (it.graded ? '<div class="small" style="color:var(--green);margin-top:6px">✓ Graded</div>' : '') +
+      (it.work ? '<div class="small" style="margin-top:6px;color:' + (it.work === 'awaiting' || it.work === 'graded' ? 'var(--green)' : it.work === 'open' ? 'var(--sub)' : 'var(--red)') + '">' + (it.work === 'awaiting' || it.work === 'graded' ? '✓ ' : '• ') + h(BS.WORK_LABEL[it.work] || '') + (it.points ? ' · worth ' + it.points + ' pts' : '') + '</div>' : '') + '</div>' +
+      staffButtons(it.courseId, it.title) +
       (it.desc ? '<div class="card pad news small">' + h(it.desc) + '</div>' : '') +
       '<div class="card"><div class="field"><label>My notes</label><textarea id="itNote" style="font:15px -apple-system,system-ui,sans-serif;min-height:70px" placeholder="Chapters to review, what to bring…">' + h(S.notes[it.key] || '') + '</textarea></div></div>' +
       (t && t > Date.now() && !it.done ? '<div class="dayhdr">Remind me</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">' + snoozeOpts(t).map(function (o) { return '<button class="pill tap' + (S.snooze[it.key] && Math.abs(S.snooze[it.key] - o[0]) < 3 * MIN ? ' blue' : '') + '" style="padding:8px 12px;font-size:14px" data-snooze="' + o[0] + '">' + o[1] + '</button>'; }).join('') + (S.snooze[it.key] ? '<span class="small muted" style="align-self:center">⏰ ' + h(fmtFull(S.snooze[it.key])) + '</span>' : '') + '</div>' : '') +
@@ -865,6 +928,18 @@
       (st.scales[id] ? '<button class="btn danger" style="padding:10px;font-size:15px" data-x="reset">Use ' + (c.raw.scale ? 'syllabus' : 'UMaine') + ' scale again</button>' : '') +
       (c.raw.syllabus && c.raw.syllabus.url ? '<a class="btn sec" style="padding:10px;font-size:15px" target="_blank" rel="noopener" href="' + h(safeUrl(c.raw.syllabus.url)) + '">Open syllabus in Brightspace</a>' : '') +
       '<input type="file" id="sylFile" accept=".pdf,.docx,.txt,.html,.htm,application/pdf" style="display:none"></div>';
+    var hostB = (S.snapshot.host || 'https://courses.maine.edu');
+    html += '<div style="display:flex;gap:8px;overflow-x:auto;margin:12px 0 2px;scrollbar-width:none">' + [['📚 Content', '/d2l/le/content/' + id + '/Home'], ['📊 Grades', '/d2l/lms/grades/my_grades/main.d2l?ou=' + id], ['📄 Assignments', '/d2l/lms/dropbox/user/folders_list.d2l?ou=' + id], ['💬 Discussions', '/d2l/le/' + id + '/discussions/List'], ['📣 News', '/d2l/lms/news/main.d2l?ou=' + id], ['👥 Classlist', '/d2l/lms/classlist/classlist.d2l?ou=' + id]].map(function (l) { return '<a class="pill tap" style="padding:8px 12px;font-size:14px;flex:none" target="_blank" rel="noopener" href="' + h(safeUrl(hostB + l[1])) + '">' + l[0] + '</a>'; }).join('') + '</div>';
+    if (c.notStudent) html += '<div class="banner info" style="margin-top:10px"><span>ℹ️</span><div>You\'re listed as <b>' + h(c.role) + '</b> here, so this class isn\'t counted in your GPA. <a href="#" id="gpaInc">Count it anyway</a></div></div>';
+    var fl = (c.source === 'points' || c.source === 'none') ? BS.finishLine(c, +(S.settings.totals[id] || 0), S.finishGuess[id] || {}) : null;
+    if (fl && (fl.remaining.length || S.settings.totals[id])) {
+      html += '<div class="dayhdr">Finish line (points class)</div><div class="card"><div class="pad" style="padding-bottom:4px"><div style="display:flex;justify-content:space-between;gap:10px"><div><div class="small muted">Earned so far</div><div class="b" style="font-size:20px">' + fl.earned + ' / ' + fl.gradedPts + '</div></div><div style="text-align:right"><div class="small muted">With your guesses</div><div class="b" style="font-size:20px;color:' + letterColor((BS.letterFor(fl.projectedPct, c.scale) || {}).letter) + '">' + fl.projectedPct + '% ' + h((BS.letterFor(fl.projectedPct, c.scale) || {}).letter || '') + '</div></div></div>' +
+        '<div class="small" style="margin-top:6px">Best possible: <b>' + fl.maxPct + '% ' + h((BS.letterFor(fl.maxPct, c.scale) || {}).letter || '') + '</b> (full marks on everything left) out of ' + fl.possible + ' total points.</div></div>' +
+        fl.remaining.map(function (w) { var gv = (S.finishGuess[id] || {})[w.id]; return '<div class="row plain"><div class="grow"><div class="ell">' + h(w.name) + '</div><div class="tiny muted">' + (w.state === 'awaiting' ? 'submitted · awaiting grade · ' : '') + 'out of ' + w.points + (w.due ? ' · due ' + h(fmtDay(Date.parse(w.due))) : '') + '</div></div><input data-fg="' + h(w.id) + '" inputmode="decimal" placeholder="score" value="' + h(gv != null ? gv : '') + '" style="width:80px;padding:7px 9px;border-radius:9px;border:0;background:var(--card2);text-align:right;font-size:15px"><span class="small muted" style="width:34px">/' + w.points + '</span></div>'; }).join('') +
+        '<div class="field"><label>Total course points (from the syllabus, if different)</label><input id="flTotal" inputmode="decimal" placeholder="' + fl.possible + '" value="' + h(S.settings.totals[id] || '') + '"></div>' +
+        (fl.unaccounted > 0 ? '<div class="tiny muted" style="padding:0 16px 12px">' + fl.unaccounted + ' points of the total aren\'t on Brightspace yet; they count as 0 until they show up.</div>' : '') + '</div>';
+    }
+    if ((c.raw.staff || []).length) html += staffButtons(id, '');
     if (items.length) html += '<div class="dayhdr">Coming up</div><div class="card">' + items.map(function (i) { return itemRow(i); }).join('') + '</div>';
     if (cats.length) html += '<div class="dayhdr">Categories</div><div class="card">' + cats.map(function (g) {
       var p = g.wden > 0 && g.wnum != null ? g.wnum / g.wden * 100 : g.pct;
@@ -903,6 +978,9 @@
       });
       $('[data-x="edit"]', sh).addEventListener('click', function () { scaleEditor(id, c.scale); });
       var rs = $('[data-x="reset"]', sh); if (rs) rs.addEventListener('click', function () { delete S.settings.scales[id]; save(); reopen(); });
+      $$('[data-fg]', sh).forEach(function (el) { el.addEventListener('change', function () { var m = S.finishGuess[id] || (S.finishGuess[id] = {}), v = el.value.trim(); if (v === '' || !isFinite(+v)) delete m[el.dataset.fg]; else m[el.dataset.fg] = +v; save(); var y = sh.scrollTop; courseSheet(id); requestAnimationFrame(function () { if (sheetEl) sheetEl.sh.scrollTop = y; }); }); });
+      var ft = $('#flTotal', sh); if (ft) ft.addEventListener('change', function () { var v = parseFloat(ft.value); if (v > 0) S.settings.totals[id] = v; else delete S.settings.totals[id]; save(); var y = sh.scrollTop; courseSheet(id); requestAnimationFrame(function () { if (sheetEl) sheetEl.sh.scrollTop = y; }); });
+      var gi = $('#gpaInc', sh); if (gi) gi.addEventListener('click', function (e) { e.preventDefault(); S.settings.gpaInclude[id] = true; save(); render(); courseSheet(id); });
       $('#cGoal', sh).addEventListener('change', function (e) { if (e.target.value) S.goals[id] = e.target.value; else delete S.goals[id]; save(); render(); courseSheet(id); });
       $$('[data-wi]', sh).forEach(function (el) { el.addEventListener('change', function () { var v = el.value.trim(), m = S.whatif[id] || (S.whatif[id] = {}); if (v === '' || !isFinite(+v)) delete m[el.dataset.wi]; else m[el.dataset.wi] = Math.max(0, Math.min(150, +v)); save(); var y = sh.scrollTop; courseSheet(id); requestAnimationFrame(function () { if (sheetEl) sheetEl.sh.scrollTop = y; }); }); });
       $('#cCred', sh).addEventListener('change', function (e) { var v = parseFloat(e.target.value); S.settings.credits[id] = isFinite(v) && v >= 0 ? v : 3; save(); render(); });
@@ -976,7 +1054,7 @@
     var blocks = studyPlan().blocks.filter(function (b) { return b.itemKey === key; });
     var done = p.items.filter(function (x) { return x.d; }).length;
     var html = '<div class="pill red">🎓 Exam prep</div><h3>' + h(it.title) + '</h3><div class="muted">' + h(it.course || '') + '</div>' +
-      '<div class="card hero" style="margin-top:12px"><div class="lbl">Time left</div><div class="cd">' + (d > 0 ? d + 'd ' : '') + hr + 'h</div><div style="opacity:.9;margin-top:4px">' + h(fmtFull(t)) + '</div></div>' +
+      '<div class="card hero" style="margin-top:12px"><div class="lbl">Time left</div><div class="cd">' + (d > 0 ? d + 'd ' : '') + hr + 'h</div><div style="opacity:.9;margin-top:4px">' + h(whenFull(it)) + '</div></div>' +
       '<div class="dayhdr">Checklist · ' + done + '/' + p.items.length + '</div><div class="bar" style="margin:0 4px 8px"><i style="width:' + (p.items.length ? done / p.items.length * 100 : 0) + '%;background:var(--green)"></i></div><div class="card">' +
       p.items.map(function (x, i) { return '<div class="row plain' + (x.d ? ' done' : '') + '"><button class="check' + (x.d ? ' on' : '') + '" data-pi="' + i + '" aria-label="' + h(x.t) + '">' + (x.d ? '✓' : '') + '</button><div class="grow ttl">' + h(x.t) + '</div><button class="muted" data-pdel="' + i + '" aria-label="Remove">✕</button></div>'; }).join('') +
       '<div class="row plain"><input id="pNew" placeholder="Add your own…" style="flex:1;padding:9px 12px;border-radius:10px;border:0;background:var(--card2)"><button class="pill blue tap" style="padding:8px 12px" id="pAdd">Add</button></div></div>' +
@@ -989,6 +1067,18 @@
       function add() { var v = $('#pNew', sh).value.trim(); if (v) { p.items.push({ t: v.slice(0, 200), d: false }); again(); } }
       $('#pAdd', sh).addEventListener('click', add); $('#pNew', sh).addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
       $('[data-x="study"]', sh).addEventListener('click', function () { closeSheet(); go('study'); });
+    });
+  }
+
+  function missingSheet(key) {
+    var m = missingList().filter(function (x) { return x.key === key; })[0]; if (!m) return;
+    openSheet('<div class="pill red">⚠️ ' + (m.state === 'missing' ? 'Graded 0 · nothing submitted' : 'Past due · nothing submitted') + '</div><h3>' + h(m.title) + '</h3><div class="muted">' + h(m.course) + '</div>' +
+      '<div class="card pad" style="margin-top:12px"><div>Was due <b>' + h(fmtFull(Date.parse(m.due))) + '</b></div>' + (m.points ? '<div class="small muted">Worth ' + m.points + ' points</div>' : '') +
+      '<div class="small" style="margin-top:8px">Brightspace has no upload from you for this. If you turned it in on paper, by email, or with your group, it may just need to be entered — worth asking.</div></div>' +
+      staffButtons(m.courseId, m.title) +
+      (m.url ? '<a class="btn sec" target="_blank" rel="noopener" href="' + h(safeUrl(m.url)) + '">Open in Brightspace</a>' : '') +
+      '<button class="btn sec" data-x="hide">It\'s sorted — hide this</button>', function (sh) {
+      $('[data-x="hide"]', sh).addEventListener('click', function () { S.dismissed[key] = Date.now(); save(); closeSheet(); render(); });
     });
   }
 
@@ -1267,7 +1357,7 @@
       html += '<div class="muted small" style="margin:0 4px 10px">Alerts from the Brightside app itself. Tap the times you want; tap again to turn one off. None selected = no alerts for that type.</div>' +
         '<div class="card">' + sw('notify', S.settings.notify, 'Allow phone notifications', 'iPhone shows these while Brightside is open or reopened (Apple limits web apps). For alerts any time, also turn on Calendar reminders or Email.') + '</div>' +
         '<div class="card">' + kinds.map(function (k) { return '<div class="field"><label>' + k[1].icon + ' ' + PLURAL[k[0]] + '</label>' + chipRow('app', k[0]) + '</div>'; }).join('') + '</div>' +
-        '<div class="card">' + sw('appGrades', P.appGrades, '📊 New grades', 'When a sync brings in a new or changed grade') + sw('appNews', P.appNews, '📣 New announcements', '') + '</div>' +
+        '<div class="card">' + sw('appGrades', P.appGrades, '📊 New grades', 'When a sync brings in a new or changed grade') + sw('appMissing', P.appMissing, '⚠️ Missing work', 'When a sync finds past-due work with nothing submitted') + sw('appStale', P.appStale, '🔄 Grades getting old', 'A nudge when you haven\'t synced in 4+ days') + sw('appNews', P.appNews, '📣 New announcements', '') + '</div>' +
         '<div class="card">' + sw('quietOn', P.quiet.on, '🌙 Quiet hours', 'No phone alerts during these hours (they\'ll show when quiet hours end)') +
         '<div class="field"><div class="inl"><div><label>From</label><select data-quiet="from">' + hoursOpts(P.quiet.from) + '</select></div><div><label>Until</label><select data-quiet="to">' + hoursOpts(P.quiet.to) + '</select></div></div></div></div>' +
         '<button class="btn sec" data-x="testn">Send a test notification</button>';
@@ -1280,7 +1370,7 @@
         (backendReady() ? '' : '<div class="banner"><span>☁️</span><div>Needs the Google backend. Your choices are saved and will apply once it\'s connected.</div></div>') +
         '<div class="card">' + sw('e.newItems', E.newItems, '🆕 New items posted', 'When a new assignment, quiz, exam… appears on Brightspace') +
         '<div class="field"><label>Which kinds</label><div style="display:flex;flex-wrap:wrap;gap:6px">' + kinds.map(function (k) { var on = E.newItemKinds[k[0]] !== false; return '<button class="pill tap' + (on ? ' blue' : '') + '" style="padding:6px 10px;font-size:13px" data-ekind="' + k[0] + '" aria-pressed="' + on + '">' + k[1].icon + ' ' + k[1].label + '</button>'; }).join('') + '</div></div></div>' +
-        '<div class="card">' + sw('e.newGrades', E.newGrades, '📊 New grades', 'Checked every time you run the sync button') + sw('e.news', E.news, '📣 New announcements', '') + sw('e.examCountdown', E.examCountdown, '🎓 Exam heads-up', '3 days before each exam, with your study blocks') + sw('e.weekly', E.weekly, '🗓️ Weekly preview', 'Sunday evening: everything due in the coming week') +
+        '<div class="card">' + sw('e.newGrades', E.newGrades, '📊 New grades', 'Checked every time you run the sync button') + sw('e.missing', E.missing, '⚠️ Missing work', 'When a sync finds past-due work with nothing submitted') + sw('e.news', E.news, '📣 New announcements', '') + sw('e.examCountdown', E.examCountdown, '🎓 Exam heads-up', '3 days before each exam, with your study blocks') + sw('e.weekly', E.weekly, '🗓️ Weekly preview', 'Sunday evening: everything due in the coming week') +
         sw('e.digest', E.digest, '☀️ Morning digest', 'Each morning: what\'s due today and tomorrow') +
         '<div class="field"><label>Morning digest time</label><select data-pref="e.digestHour">' + hoursOpts(E.digestHour) + '</select></div></div>' +
         (backendReady() ? '<button class="btn sec" data-x="teste">Send a test email</button>' : '');
@@ -1496,6 +1586,7 @@
     $$('[data-course]', app).forEach(function (el) { el.addEventListener('click', function () { courseSheet(el.dataset.course); }); });
     $$('[data-news]', app).forEach(function (el) { el.addEventListener('click', function () { newsSheet(+el.dataset.news); }); });
     $$('[data-filter]', app).forEach(function (el) { el.addEventListener('click', function () { ui.todoFilter = el.dataset.filter; ui.todoLimit = 0; render(); }); });
+    $$('[data-miss]', app).forEach(function (el) { el.addEventListener('click', function () { missingSheet(el.dataset.miss); }); });
     $$('[data-prep]', app).forEach(function (el) { el.addEventListener('click', function (e) { e.stopPropagation(); prepSheet(el.dataset.prep); }); });
     $$('[data-skip]', app).forEach(function (el) { el.addEventListener('click', function () { var b = studyPlan().blocks.filter(function (x) { return x.id === el.dataset.skip; })[0]; if (!b) return; S.dismissed['skip:|' + b.start + '|' + b.end] = Date.now(); save(); render(); toast('Moved to another time', 4000, 'Undo', function () { delete S.dismissed['skip:|' + b.start + '|' + b.end]; save(); render(); }); }); });
     $$('[data-studydone]', app).forEach(function (el) { el.addEventListener('click', function () { var id = el.dataset.studydone; if (S.studyDone[id]) delete S.studyDone[id]; else { S.studyDone[id] = Date.now(); toast('Nice work 💪'); } save(); render(); }); });
@@ -1553,6 +1644,7 @@
           case 'focus': focusSheet(); break;
           case 'review': reviewSheet(); break;
           case 'diag': diagSheet(); break;
+          case 'dismissmissing': missingList().forEach(function (m) { S.dismissed[m.key] = Date.now(); }); save(); render(); break;
           case 'dismissgrades': (S.gradeNews || []).forEach(function (g) { S.dismissed['g:' + g.courseId + ':' + g.id + ':' + g.at] = Date.now(); }); save(); render(); break;
           case 'dismisslate': allItems().forEach(function (i) { var t = BS.itemTime(i); if (t && t < Date.now()) S.dismissed['late:' + i.key] = Date.now(); }); save(); render(); break;
           case 'showdone': ui.showDone = el.checked; render(); break;

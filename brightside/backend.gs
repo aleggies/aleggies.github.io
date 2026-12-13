@@ -80,7 +80,7 @@ function ensureSetup_() {
 // Preferences chosen in the app. Anything missing falls back to SETTINGS above.
 var DEFAULT_PREFS = {
   cal: { exam: [10080, 2880, 1440, 120], quiz: [1440, 180], assignment: [1440, 180], discussion: [1440, 180], task: [1440, 180], event: [60] },
-  email: { newItems: true, newItemKinds: { exam: true, quiz: true, assignment: true, discussion: true, task: true, event: false }, newGrades: true, news: false, examCountdown: true, weekly: true, digest: false, digestHour: 7 },
+  email: { newItems: true, newItemKinds: { exam: true, quiz: true, assignment: true, discussion: true, task: true, event: false }, newGrades: true, news: false, missing: true, examCountdown: true, weekly: true, digest: false, digestHour: 7 },
   muted: {}
 };
 function prefs_() {
@@ -129,6 +129,7 @@ function doPost(e) {
       putBig_('snap', body.data);
       try { notifyGrades_(BS.gradeDiff(prevSnap, body.data).filter(function (g) { return !prefs_().muted[g.courseId]; })); } catch (e) { Logger.log('grade email: ' + e); }
       try { notifyNews_(prevSnap, body.data); } catch (e) { Logger.log('news email: ' + e); }
+      try { notifyMissing_(prevSnap, body.data); } catch (e) { Logger.log('missing email: ' + e); }
       setJson_('snapMeta', { fetchedAt: body.data.fetchedAt, courses: (body.data.courses || []).length, items: (body.data.items || []).length });
       var cal = syncAll(true);
       return out_({ ok: true, calendar: cal });
@@ -319,6 +320,14 @@ function notifyGrades_(list) {
   }).join('');
   MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: '📊 Brightside: ' + list.length + ' new grade' + (list.length > 1 ? 's' : '') + ' posted', htmlBody: '<h3>New grades</h3><table style="font:14px sans-serif;border-collapse:collapse">' + rows + '</table><p style="color:#888;font-size:12px">From your Brightside backend.</p>' });
 }
+function notifyMissing_(oldSnap, newSnap) {
+  var pr = prefs_(); if (!pr.email.missing || !oldSnap || !(oldSnap.courses || []).some(function (c) { return c.work; })) return;
+  var now = Date.now(), before = {};
+  BS.missingWork(oldSnap.courses || [], now).forEach(function (m) { before[m.key] = 1; });
+  var fresh = BS.missingWork(newSnap.courses || [], now).filter(function (m) { return !before[m.key] && !pr.muted[m.courseId]; });
+  if (!fresh.length) return;
+  mail_('⚠️ Brightside: ' + fresh.length + ' assignment' + (fresh.length > 1 ? 's look' : ' looks') + ' missing', fresh.map(function (m) { return { title: m.title + (m.points ? ' (' + m.points + ' pts)' : ''), kind: 'assignment', course: m.course, due: m.due }; }), 'Nothing submitted on Brightspace for these — if you handed them in another way, check with your instructor');
+}
 function notifyNews_(oldSnap, newSnap) {
   var pr = prefs_(); if (!pr.email.news || !oldSnap) return;
   var seen = {}; (oldSnap.news || []).forEach(function (n) { seen[n.key] = 1; });
@@ -342,7 +351,10 @@ function maybeWeekly_(items) {
   if (dow !== '7' || hour < 17 || P.getProperty('weeklySent') === wk) return;
   P.setProperty('weeklySent', wk);
   var t0 = now.getTime(), list = BS.sortItems(items.filter(function (i) { var t = BS.itemTime(i); return !i.done && !i.opensLater && !pr.muted[i.courseId] && t != null && t > t0 && t < t0 + 7 * 86400000; }));
-  if (list.length) mail_('🗓️ Brightside: your week — ' + list.length + ' due' + (list.some(function (i) { return i.kind === 'exam'; }) ? ', exams included' : ''), list, 'Coming up this week');
+  var meta = getJson_('snapMeta', {}), age = meta.fetchedAt ? Math.floor((Date.now() - Date.parse(meta.fetchedAt)) / 86400000) : null;
+  var dueCount = list.length;
+  if (age != null && age >= 5) list.unshift({ title: 'Your grades were last synced ' + age + ' days ago — open Brightspace and tap Brightside Sync', kind: 'event', course: '', due: null });
+  if (list.length) mail_('🗓️ Brightside: your week — ' + dueCount + ' due' + (list.some(function (i) { return i.kind === 'exam'; }) ? ', exams included' : ''), list, 'Coming up this week');
 }
 function maybeExamCountdown_(items) {
   var pr = prefs_(); if (!pr.email.examCountdown) return;
@@ -613,7 +625,7 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
         var existing = byKey[it.key] || byMatch[BS.matchKey(it)];
         if (existing) {
           // keep first (higher priority) but fill gaps
-          ['due', 'start', 'end', 'url', 'course', 'courseId', 'desc'].forEach(function (f) { if (!existing[f] && it[f]) existing[f] = it[f]; });
+          ['due', 'start', 'end', 'url', 'course', 'courseId', 'desc', 'work', 'points'].forEach(function (f) { if (!existing[f] && it[f]) existing[f] = it[f]; });
           if (it.done) existing.done = true;
           if (it.kind === 'exam' && existing.kind !== 'exam') existing.kind = 'exam';
           return;
@@ -987,7 +999,53 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
     return out;
   };
 
-  BS.VERSION = '1.3.0';
+  // ---------- assignment submission status ----------
+  // folder: D2L DropboxFolder; entities: mysubmissions reply (array of EntityDropbox). Returns a compact record.
+  BS.workRecord = function (ou, f, entities, now) {
+    var subs = [], score = null, status = null;
+    (entities || []).forEach(function (e) { subs = subs.concat(e.Submissions || []); if (e.Feedback && num(e.Feedback.Score) != null) score = num(e.Feedback.Score); if (e.Status != null) status = e.Status; });
+    var due = iso(f.DueDate) || iso(f.Availability && f.Availability.EndDate), points = num(f.Assessment && f.Assessment.ScoreDenominator);
+    var last = subs.map(function (x) { return iso(x.SubmissionDate); }).filter(Boolean).sort().pop() || null;
+    var t = Date.parse(due || ''), past = isFinite(t) && t < now;
+    var state = score != null ? (score === 0 && !subs.length ? 'missing' : 'graded') : subs.length ? 'awaiting' : past ? 'not' : 'open';
+    return { id: String(f.Id), ou: String(ou), name: clean(f.Name), due: due, points: points, gradeItemId: f.GradeItemId != null ? String(f.GradeItemId) : null, state: state, score: score, submittedAt: last, files: subs.length };
+  };
+  BS.WORK_LABEL = { graded: 'Graded', awaiting: 'Submitted · awaiting grade', missing: 'Missing (0, nothing submitted)', not: 'Not submitted', open: 'Not submitted yet' };
+  // Missing work worth flagging: zeros with nothing submitted, and past-due work with nothing submitted and no grade.
+  BS.missingWork = function (courses, now) {
+    var out = [];
+    (courses || []).forEach(function (c) {
+      (c.work || []).forEach(function (w) {
+        var t = Date.parse(w.due || '');
+        if ((w.state === 'missing' || w.state === 'not') && isFinite(t) && t < now - 12 * 3600000) out.push({ key: 'miss:' + c.id + ':' + w.id, courseId: c.id, course: c.name, title: w.name, due: w.due, points: w.points, state: w.state, url: c.host ? c.host + '/d2l/lms/dropbox/user/folder_submit_files.d2l?ou=' + c.id + '&db=' + w.id : '' });
+      });
+    });
+    return out.sort(function (a, b) { return Date.parse(b.due) - Date.parse(a.due); });
+  };
+  // Points-graded classes: what's earned, what's still coming, and the projected % for given scores on the rest.
+  // total: optional course total points (from the syllabus). guesses: {workId: expectedScore}
+  BS.finishLine = function (course, total, guesses) {
+    var leaf = (course.grades || []).filter(BS.isLeaf);
+    var earned = 0, gradedPts = 0, byItem = {};
+    leaf.forEach(function (g) { if (g.num != null && g.den > 0) { earned += g.num; gradedPts += g.den; } byItem[g.id] = g; });
+    var remaining = (course.work || []).filter(function (w) { var g = w.gradeItemId && byItem[w.gradeItemId]; return w.points > 0 && !(g && g.num != null) && w.score == null; });
+    var linked = {}; (course.work || []).forEach(function (w) { if (w.gradeItemId) linked[w.gradeItemId] = 1; });
+    leaf.forEach(function (g) { if (g.num == null && !(g.display && g.pct != null) && g.den > 0 && !linked[g.id]) remaining.push({ id: 'g:' + g.id, name: g.name, points: g.den, due: null, state: 'open' }); });
+    var remainingPts = remaining.reduce(function (a, w) { return a + w.points; }, 0);
+    var possible = total > 0 ? total : gradedPts + remainingPts;
+    if (!(possible > 0)) return null;
+    var projected = earned;
+    remaining.forEach(function (w) { var gss = guesses && guesses[w.id]; projected += gss != null && gss !== '' ? Math.max(0, Math.min(w.points * 1.5, +gss)) : 0; });
+    return { earned: round(earned, 2), gradedPts: round(gradedPts, 2), remaining: remaining, remainingPts: round(remainingPts, 2), possible: round(possible, 2),
+      maxPct: round((earned + remainingPts) / possible * 100, 2), projectedPct: round(projected / possible * 100, 2), unaccounted: round(Math.max(0, possible - gradedPts - remainingPts), 2) };
+  };
+  // Instructor events stamped at 12:00–12:05 AM (or 11:59 PM) with no due time are really "all day".
+  BS.looksAllDay = function (ms) {
+    if (ms == null) return false; var d = new Date(ms), h = d.getHours(), m = d.getMinutes();
+    return (h === 0 && m <= 5) || (h === 23 && m >= 59);
+  };
+
+  BS.VERSION = '1.8.0';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

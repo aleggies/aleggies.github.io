@@ -41,8 +41,10 @@
 
   // ---------- API helpers ----------
   var errors = [];
-  function get(path) {
+  function get(path, tries) {
+    tries = tries || 0;
     return fetch(base + path, { credentials: 'include', headers: { Accept: 'application/json' } }).then(function (r) {
+      if ((r.status === 429 || r.status >= 500) && tries < 2) return new Promise(function (res) { setTimeout(res, 600 * (tries + 1)); }).then(function () { return get(path, tries + 1); });
       if (r.status === 401 || r.status === 403) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
       if (!r.ok) { var e2 = new Error('HTTP ' + r.status); e2.status = r.status; throw e2; }
       return r.json();
@@ -152,7 +154,7 @@
       if (te != null && te < now - 30 * DAY) return false; // an old term, e.g. 2025 Fall
       return true;
     }).map(function (e) {
-      return { id: String(e.OrgUnit.Id), name: BS.clean(e.OrgUnit.Name), code: BS.clean(e.OrgUnit.Code), start: (e.Access || {}).StartDate || null, end: (e.Access || {}).EndDate || null, lastAccessed: (e.Access || {}).LastAccessed || null };
+      return { id: String(e.OrgUnit.Id), name: BS.clean(e.OrgUnit.Name), code: BS.clean(e.OrgUnit.Code), start: (e.Access || {}).StartDate || null, end: (e.Access || {}).EndDate || null, lastAccessed: (e.Access || {}).LastAccessed || null, role: (e.Access || {}).ClasslistRoleName || null, host: base };
     });
     snap.courses = courses;
     var names = {}; courses.forEach(function (c) { names[c.id] = c.name; });
@@ -166,14 +168,24 @@
         soft('/d2l/api/le/' + LE + '/' + ou + '/grades/values/myGradeValues/', 'grades ' + c.code),
         paged('/d2l/api/le/' + LE + '/' + ou + '/quizzes/', 'quizzes ' + c.code, 5),
         soft('/d2l/api/le/' + LE + '/' + ou + '/dropbox/folders/', 'assignments ' + c.code),
-        soft('/d2l/api/le/' + LE + '/' + ou + '/news/', 'news ' + c.code)
+        soft('/d2l/api/le/' + LE + '/' + ou + '/news/', 'news ' + c.code),
+        soft('/d2l/api/le/' + LE + '/' + ou + '/classlist/', 'class list ' + c.code)
       ]).then(function (r) {
+        c.staff = (r[5] || []).filter(function (u) { return u && /instructor|professor|teacher|teaching assistant|^ta$|grader/i.test(u.ClasslistRoleDisplayName || ''); })
+          .slice(0, 6).map(function (u) { return { name: BS.clean(u.DisplayName), email: BS.clean(u.Email || ''), role: BS.clean(u.ClasslistRoleDisplayName) }; });
+        var folders = (r[3] || []).filter(function (f) { return f && !f.IsHidden; });
+        return pool(folders, 4, function (f) {
+          return soft('/d2l/api/le/' + LE + '/' + ou + '/dropbox/folders/' + f.Id + '/submissions/mysubmissions/', 'submissions ' + c.code).then(function (ents) { return BS.workRecord(ou, f, ents, now); });
+        }).then(function (work) { c.work = work; return r; });
+      }).then(function (r) {
         var final = BS.normGradeValue(r[0]);
         c.grades = (r[1] || []).map(BS.normGradeValue).filter(Boolean);
         c.final = final && (final.pct != null || final.display) ? final : null;
         var cp = BS.coursePercent(c.final, c.grades); c.pct = cp.pct; c.pctSource = cp.source;
         c._quiz = BS.itemsFromQuizzes(ou, r[2] || [], c.name, base);
         c._drop = BS.itemsFromDropbox(ou, r[3] || [], c.name, base);
+        var wmap = {}; (c.work || []).forEach(function (w) { wmap[w.id] = w; });
+        c._drop.forEach(function (it) { var w = wmap[it.key.split(':').pop()]; if (w) { it.work = w.state; if (w.state === 'awaiting' || w.state === 'graded') it.done = true; it.points = w.points; } });
         (r[4] || []).filter(function (n) { return n && n.IsPublished !== false; }).slice(0, 8).forEach(function (n) {
           var d = BS.iso(n.StartDate) || BS.iso(n.CreatedDate);
           if (d && Date.parse(d) < now - 45 * DAY) return;
