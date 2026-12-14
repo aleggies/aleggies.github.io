@@ -649,7 +649,7 @@
     return (h === 0 && m <= 5) || (h === 23 && m >= 59);
   };
 
-  BS.VERSION = '1.8.0';
+  BS.VERSION = '1.8.1';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

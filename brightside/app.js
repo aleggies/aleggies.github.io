@@ -2,8 +2,10 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.8.0';
+  var APP_VERSION = '1.8.1';
   var CHANGELOG = [
+    ['1.8.1', ['Security: the app now only talks to your own Google backend, and blocks any script that isn\'t part of Brightside',
+      'Links you open from Brightside no longer tell other sites where you came from']],
     ['1.8.0', ['Submission status on assignments: Submitted · awaiting grade, Graded, or Missing',
       '“Missing work?” on Home — past-due work with nothing uploaded — with alerts and an optional email',
       'Finish-line calculator for points-graded classes: what\'s left, best possible grade, and your grade if you score X',
