@@ -2,8 +2,15 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.8.1';
+  var APP_VERSION = '1.9.0';
   var CHANGELOG = [
+    ['1.9.0', ['Grades are easier to read: each class shows Exams, Quizzes, Homework, Labs and Participation separately, and a class opens to scores grouped by type',
+      'Cleaner class names (“Silviculture · SFR 408” instead of the long Brightspace title)',
+      'More accurate grades: extra credit no longer raises the total possible, and grad-section-only work (e.g. “Grad student projects”, “-sfr544”) isn\'t counted against you',
+      'Finish line uses your syllabus total automatically and no longer assumes 0 on work that isn\'t graded yet',
+      'Finals from your Google Calendar (like “FINAL – SFR 408”) show up as exams',
+      'Sync bookmark is much more reliable: it remembers your Google link, double-checks that Google got the data, and has a backup way to send it',
+      'Today\'s all-day events no longer show as past due; tidier rows everywhere']],
     ['1.8.1', ['Security: the app now only talks to your own Google backend, and blocks any script that isn\'t part of Brightside',
       'Links you open from Brightside no longer tell other sites where you came from']],
     ['1.8.0', ['Submission status on assignments: Submitted · awaiting grade, Graded, or Missing',
@@ -206,6 +213,14 @@
     var snap = S.snapshot, ics = S.ics, ov = S.settings.kindOverride || {};
     var mine = (S.custom || []).map(function (c) { var o = {}; for (var k in c) o[k] = c[k]; o.custom = true; return o; });
     var items = BS.mergeItems([mine, (snap && snap.items) || [], (ics && ics.items) || []]);
+    var codes = ((snap && snap.courses) || []).map(function (c) { return { id: c.id, code: BS.shortCourse(c.name), name: c.name }; });
+    (S.busy || []).forEach(function (b) {
+      if (!/\b(final|exam|midterm|prelim)\b/i.test(b.t || '') || /review|study|grading|proctor/i.test(b.t)) return;
+      var s0 = Date.parse(b.s), e0 = Date.parse(b.e); if (!isFinite(s0)) return;
+      var cc = codes.filter(function (c) { return new RegExp('\\b' + c.code.replace(' ', '\\s?') + '\\b', 'i').test(b.t); })[0];
+      var dup = items.some(function (i) { return i.kind === 'exam' && cc && i.courseId === cc.id && Math.abs((BS.itemTime(i) || 0) - s0) < 36 * HOUR; });
+      if (!dup) items.push({ key: 'gcal:' + s0 + ':' + (b.t || '').slice(0, 40), courseId: cc ? cc.id : '', course: cc ? cc.name : '', title: b.t, kind: 'exam', due: b.s, start: b.s, end: b.e, source: 'gcal', desc: 'From your Google Calendar' });
+    });
     var courses = (snap && snap.courses) || [];
     var byId = {}; courses.forEach(function (c) { byId[c.id] = c; });
     items.forEach(function (i) {
@@ -230,13 +245,16 @@
     var snap = S.snapshot; if (!snap || !snap.courses) return [];
     memo.rev = rev;
     return (memo.courses = snap.courses.map(function (c) {
-      var st = S.settings, disp = (c.final && c.final.display || '').trim();
+      var st = S.settings, disp = (c.final && c.final.display || '').trim(), pc = BS.prettyCourse(c.name), nick = st.names[c.id];
       var bsLetter = /^[A-F][+-]?$/i.test(disp) ? disp.toUpperCase() : null;
-      var sc = courseScale(c), lf = BS.letterFor(c.pct, sc.scale);
+      // recompute from the raw scores so fixes (extra credit, grad-only items) apply without a new sync
+      var cp = c.pctSource === 'brightspace' || !(c.grades || []).length ? { pct: c.pct, source: c.pctSource } : BS.coursePercent(c.final, c.grades || [], c.name);
+      if (cp.pct == null && c.pct != null) cp = { pct: c.pct, source: c.pctSource };
+      var sc = courseScale(c), lf = BS.letterFor(cp.pct, sc.scale);
       var letter = st.letter[c.id] || bsLetter || (lf && lf.letter) || null;
       return {
-        id: c.id, raw: c, name: st.names[c.id] || c.name, code: c.code, short: BS.shortCourse(st.names[c.id] || c.name),
-        pct: c.pct, source: c.pctSource, letter: letter, letterFrom: st.letter[c.id] ? 'you' : bsLetter ? 'brightspace' : 'scale',
+        id: c.id, raw: c, name: nick || pc.title, fullName: c.name, code: pc.code, short: pc.code,
+        pct: cp.pct, source: cp.source, letter: letter, letterFrom: st.letter[c.id] ? 'you' : bsLetter ? 'brightspace' : 'scale',
         scale: sc.scale, scaleSource: sc.source, scaleLabel: sc.label,
         credits: st.credits[c.id] != null && st.credits[c.id] !== '' ? +st.credits[c.id] : 3,
         hidden: !!st.hidden[c.id], grades: c.grades || [], work: c.work || [], role: c.role || null,
@@ -244,6 +262,24 @@
       };
     }));
   }
+  // Scores grouped by type (Exams, Quizzes, Homework…), each with its own average
+  function gradeGroups(c) {
+    var byKey = {}, order = BS.GROUPS.map(function (g) { return g[0]; });
+    c.grades.filter(BS.isLeaf).forEach(function (g) {
+      var grad = BS.isGradOnly(g.name, c.fullName || c.name), k = grad ? 'grad' : BS.gradeGroup(g.name);
+      var G = byKey[k] || (byKey[k] = { key: k, items: [], earned: 0, possible: 0 });
+      G.items.push(g);
+      if (g.num != null && g.den > 0) { G.earned += g.num; if (k !== 'bonus') G.possible += g.den; }
+    });
+    var list = order.concat(['grad']).filter(function (k) { return byKey[k]; }).map(function (k) {
+      var G = byKey[k], meta = BS.GROUPS.filter(function (x) { return x[0] === k; })[0] || ['grad', 'Grad section only (not counted)', '🎓'];
+      G.label = meta[1]; G.icon = meta[2]; G.pct = G.possible > 0 ? G.earned / G.possible * 100 : null;
+      G.graded = G.items.filter(function (g) { return g.num != null || (g.display && g.pct != null); }).length;
+      return G;
+    });
+    return list;
+  }
+  function courseTotal(c) { return +(S.settings.totals[c.id] || c.raw.syllabusTotal || 0); }
   function gpaInfo() {
     var cs = courseList().filter(function (c) { return !c.hidden && !c.notStudent && (c.pct != null || S.settings.letter[c.id]); });
     var g = BS.gpa(cs.map(function (c) { return { credits: c.credits, pct: c.pct, scale: c.scale, letter: c.letterFrom !== 'scale' ? c.letter : null }; }));
@@ -484,6 +520,7 @@
     if (typeof navigator.onLine === 'boolean' && !navigator.onLine) out += '<div class="banner info"><span>📴</span><div>You\'re offline — showing what was saved.</div></div>';
     else if (S.lastFetchError && backendReady()) out += '<div class="banner"><span>⚠️</span><div>Google backend: ' + h(S.lastFetchError) + '. Showing saved data.</div></div>';
     if (!S.snapshot && !S.ics) return out + noData();
+    if (S.snapshot && !S.demo && Date.now() - Date.parse(S.snapshot.fetchedAt) > 20 * HOUR && Date.now() - Date.parse(S.snapshot.fetchedAt) <= 3 * DAY) out += '<div class="banner info"><span>🔄</span><div style="flex:1">Grades last synced ' + h(ago(S.snapshot.fetchedAt)) + '. Open Brightspace and tap your <b>Brightside Sync</b> bookmark. <a href="#" data-act="bookmarklet">Bookmark not working?</a></div></div>';
     if (S.snapshot && Date.now() - Date.parse(S.snapshot.fetchedAt) > 3 * DAY) out += '<a class="banner info tap" style="color:inherit" href="' + h(safeUrl((S.snapshot.host || 'https://courses.maine.edu') + '/d2l/home')) + '" target="_blank" rel="noopener"><span>ℹ️</span><div>Grades were last synced ' + h(ago(S.snapshot.fetchedAt)) + '. <b>Tap to open Brightspace</b>, then use your <b>Brightside Sync</b> bookmark.</div></a>';
     var items = allItems(), now = Date.now(), sec = {};
     var exams = items.filter(function (i) { var t = BS.itemTime(i); return i.kind === 'exam' && !i.done && t && t > now; });
@@ -510,9 +547,9 @@
     }).join('') + '</div>';
     var miss = missingList();
     if (miss.length) sec.missing = '<div class="h2">Missing work? <button data-act="dismissmissing">Hide</button></div><div class="card">' + miss.slice(0, 6).map(function (m) {
-      return '<div class="row tap" data-miss="' + h(m.key) + '"><div class="kicon" style="background:color-mix(in srgb,var(--red) 14%,transparent)">⚠️</div><div class="grow"><div class="b ell">' + h(m.title) + '</div><div class="small muted ell"><span class="cdot" style="background:' + courseColor(m.courseId) + '"></span>' + h(BS.shortCourse(m.course)) + ' · was due ' + h(fmtDay(Date.parse(m.due))) + (m.points ? ' · ' + m.points + ' pts' : '') + '</div></div><span class="pill red">' + (m.state === 'missing' ? '0 pts' : 'Not in') + '</span></div>';
+      return '<div class="row tap" data-miss="' + h(m.key) + '"><div class="kicon" style="background:color-mix(in srgb,var(--red) 14%,transparent)">⚠️</div><div class="grow"><div class="b ell">' + h(m.title) + '</div><div class="small muted ell"><span class="cdot" style="background:' + courseColor(m.courseId) + '"></span>' + h(BS.shortCourse(m.course)) + ' · ' + h(new Date(Date.parse(m.due)).toLocaleDateString([], { month: 'short', day: 'numeric' })) + (m.points ? ' · ' + m.points + ' pts' : '') + '</div></div><span class="pill red">' + (m.state === 'missing' ? '0 pts' : 'Not in') + '</span></div>';
     }).join('') + '</div><div class="tiny muted" style="margin:-8px 6px 6px">Nothing was uploaded for these on Brightspace. If you handed them in another way, ask your instructor (tap one to email).</div>';
-    var late = items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t && t < now - 30 * MIN && t > now - 7 * DAY && i.kind !== 'event' && !S.dismissed['late:' + i.key]; });
+    var late = items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t && !(isAllDay(i) && startOfDay(t) === startOfDay(now)) && t < now - 30 * MIN && t > now - 7 * DAY && i.kind !== 'event' && !S.dismissed['late:' + i.key]; });
     if (late.length) sec.late = '<div class="h2">Past due — done? <button data-act="dismisslate">Hide</button></div><div class="card">' + late.slice(0, 5).map(function (i) { return itemRow(i); }).join('') + '</div><div class="tiny muted" style="margin:-8px 6px 6px">Brightspace doesn\'t always mark things as submitted. Tick them off so they stop showing.</div>';
     var horizon = now + (S.settings.homeDays || 7) * DAY;
     var due = items.filter(function (i) { var t = BS.itemTime(i); return !i.done && t && t > now - 12 * HOUR && t < horizon; });
@@ -620,11 +657,15 @@
       '<div class="inl" style="margin-top:12px"><button class="btn sec" style="padding:10px;font-size:15px" data-act="gpaplan">🧮 GPA planner</button><button class="btn sec" style="padding:10px;font-size:15px;margin-top:0" data-act="csv">⬇️ Export CSV</button></div></div>';
     var cs = courseList();
     cs.forEach(function (c) {
-      var col = letterColor(c.letter);
-      out += '<div class="card' + (c.hidden ? '" style="opacity:.55' : '') + '"><div class="row plain tap" data-course="' + h(c.id) + '"><div class="grow"><div class="b ell">' + h(c.name) + '</div><div class="small muted">' + h(c.code || '') + ' · ' + c.credits + ' cr' + (c.hidden ? ' · hidden' : '') + (c.notStudent ? ' · not in GPA (' + h(c.role) + ')' : '') + ' · ' + (c.source === 'brightspace' ? 'Brightspace grade' : c.source === 'weighted' ? 'estimated (weighted)' : c.source === 'points' ? 'estimated (points)' : 'no grades yet') + '</div>' +
-        (function () { var gs = goalStatus(c); return gs ? '<div class="tiny" style="color:' + (gs.on ? 'var(--green)' : 'var(--orange)') + '">🎯 ' + h(gs.goal) + ' — ' + h(gs.text) + '</div>' : ''; })() +
-        '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, c.pct || 0)) + '%;background:' + col + '"></i></div></div>' +
-        '<div style="text-align:right;flex:none;margin-left:8px"><div style="font-size:24px;font-weight:800;color:' + col + '">' + (c.pct != null ? BS.round(c.pct, 1) + '%' : '—') + '</div><div class="grade-l" style="color:' + col + '">' + h(c.letter || '') + '</div></div></div></div>';
+      var col = letterColor(c.letter), groups = gradeGroups(c).filter(function (G) { return G.key !== 'grad' && G.key !== 'bonus' && G.pct != null; }), gs = goalStatus(c);
+      out += '<div class="card tap gcard" data-course="' + h(c.id) + '"' + (c.hidden ? ' style="opacity:.55"' : '') + '>' +
+        '<div class="gtop"><div class="gname"><div class="gcode"><span class="cdot" style="background:' + courseColor(c.id) + '"></span>' + h(c.short) + ' · ' + c.credits + ' cr' + (c.hidden ? ' · hidden' : '') + '</div><div class="gtitle">' + h(c.name) + '</div></div>' +
+        '<div class="gscore" style="color:' + col + '"><div class="gpct">' + (c.pct != null ? BS.round(c.pct, 1) + '%' : '—') + '</div><div class="glet">' + h(c.pct != null || c.letterFrom !== 'scale' ? c.letter || '' : '') + '</div></div></div>' +
+        '<div class="bar" style="margin:8px 0 0"><i style="width:' + Math.max(0, Math.min(100, c.pct || 0)) + '%;background:' + col + '"></i></div>' +
+        (groups.length ? '<div class="gchips">' + groups.map(function (G) { var gc = letterColor((BS.letterFor(G.pct, c.scale) || {}).letter); return '<span class="gchip"><span>' + G.icon + ' ' + h(G.label.split(' ')[0]) + '</span><b style="color:' + gc + '">' + Math.round(G.pct) + '%</b></span>'; }).join('') + '</div>' : '<div class="tiny muted" style="margin-top:8px">No grades posted yet</div>') +
+        (c.notStudent ? '<div class="tiny muted" style="margin-top:6px">Not counted in GPA (' + h(c.role) + ')</div>' : '') +
+        (gs ? '<div class="tiny" style="margin-top:6px;color:' + (gs.on ? 'var(--green)' : 'var(--orange)') + '">🎯 ' + h(gs.goal) + ' — ' + h(gs.text) + '</div>' : '') +
+        '</div>';
     });
     if (!cs.length) out += '<div class="card empty">No courses in the last sync.</div>';
     return out;
@@ -662,7 +703,8 @@
         var c = clist.filter(function (x) { return x.id === e.courseId; })[0], line = '';
         if (c && c.pct != null) {
           var cur = BS.letterFor(c.pct, c.scale) || {}, idx = c.scale.map(function (x) { return x[0]; }).indexOf(cur.letter), next = idx > 0 ? c.scale[idx - 1] : null;
-          var fl = (c.source === 'points') ? BS.finishLine(c, +(S.settings.totals[c.id] || 0), {}) : null, rg = gradeRange(c);
+          var fl = (c.source === 'points') ? BS.finishLine(Object.assign({}, c, { name: c.fullName }), courseTotal(c), {}) : null, rg = gradeRange(c);
+          if (fl && fl.unaccounted > 0) fl.maxPct = BS.round(fl.maxPct + fl.unaccounted / fl.possible * 100, 2);
           line = 'Now ' + BS.round(c.pct, 1) + '% ' + (cur.letter || '');
           if (fl) line += ' · best possible ' + fl.maxPct + '% ' + ((BS.letterFor(fl.maxPct, c.scale) || {}).letter || '');
           else if (rg && next) { var nd = BS.neededScore(c.pct, next[1], 100 - rg.done); if (nd != null) line += ' · ' + (nd <= 100 ? 'need ' + Math.max(0, nd) + '% on the rest for ' + next[0] : next[0] + ' out of reach'); }
@@ -902,8 +944,8 @@
   function exportCsv() {
     var rows = [['Class', 'Item', 'Score', 'Out of', 'Percent', 'Weight %', 'Comment']];
     courseList().filter(function (c) { return !c.hidden; }).forEach(function (c) {
-      rows.push([c.name, 'COURSE TOTAL', '', '', c.pct != null ? c.pct : '', '', (c.letter || '') + ' (' + c.scaleLabel + ')']);
-      c.grades.filter(function (g) { return !BS.isFinal(g); }).forEach(function (g) { rows.push([c.name, (BS.isCategory(g) ? '[Category] ' : '') + g.name, g.num != null ? g.num : g.display, g.den != null ? g.den : '', g.pct != null ? g.pct : '', g.wden || '', g.comment || '']); });
+      rows.push([c.short + ' ' + c.name, 'COURSE TOTAL', '', '', c.pct != null ? c.pct : '', '', (c.letter || '') + ' (' + c.scaleLabel + ')']);
+      c.grades.filter(function (g) { return !BS.isFinal(g); }).forEach(function (g) { rows.push([c.short + ' ' + c.name, (BS.isCategory(g) ? '[Category] ' : '') + g.name, g.num != null ? g.num : g.display, g.den != null ? g.den : '', g.pct != null ? g.pct : '', g.wden || '', g.comment || '']); });
     });
     var csv = rows.map(function (r) { return r.map(function (v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n');
     shareFile('grades-' + new Date().toISOString().slice(0, 10) + '.csv', csv, 'text/csv');
@@ -917,7 +959,7 @@
     var range = gradeRange(c);
     var items = allItems().filter(function (i) { return i.courseId === id && !i.done && BS.itemTime(i) > Date.now(); }).slice(0, 5);
     var hist = (S.gradeHistory[id] || []);
-    var html = '<div class="muted small b">' + h(c.code || '') + '</div><h3>' + h(c.name) + '</h3>' +
+    var html = '<div class="muted small b"><span class="cdot" style="background:' + courseColor(c.id) + '"></span>' + h(c.short) + ' · ' + c.credits + ' credits</div><h3>' + h(c.name) + '</h3>' +
       '<div class="card pad"><div style="display:flex;align-items:center;justify-content:space-between"><div><div style="font-size:40px;font-weight:800;color:' + col + '">' + (c.pct != null ? BS.round(c.pct, 2) + '%' : '—') + '</div><div class="muted small">' + (c.source === 'brightspace' ? 'Calculated by Brightspace' : c.source === 'none' ? 'No grades yet' : 'Estimated from graded items') + '</div></div><div style="text-align:right"><div style="font-size:40px;font-weight:800;color:' + col + '">' + h(c.letter || '') + '</div><div class="tiny muted">' + (c.letterFrom === 'you' ? 'set by you' : c.letterFrom === 'brightspace' ? 'from Brightspace' : c.scaleSource === 'default' ? 'UMaine scale' : 'class scale') + '</div></div></div>' +
       (hist.length > 1 ? sparkline(hist) : '') +
       (function () { var pj = projected(c); return pj ? '<div class="small" style="margin-top:8px;color:var(--accent)">With your what-if scores (' + pj.used + '): <b>' + pj.pct + '% ' + h((BS.letterFor(pj.pct, c.scale) || {}).letter || '') + '</b></div>' : ''; })() +
@@ -933,25 +975,31 @@
     var hostB = (S.snapshot.host || 'https://courses.maine.edu');
     html += '<div style="display:flex;gap:8px;overflow-x:auto;margin:12px 0 2px;scrollbar-width:none">' + [['📚 Content', '/d2l/le/content/' + id + '/Home'], ['📊 Grades', '/d2l/lms/grades/my_grades/main.d2l?ou=' + id], ['📄 Assignments', '/d2l/lms/dropbox/user/folders_list.d2l?ou=' + id], ['💬 Discussions', '/d2l/le/' + id + '/discussions/List'], ['📣 News', '/d2l/lms/news/main.d2l?ou=' + id], ['👥 Classlist', '/d2l/lms/classlist/classlist.d2l?ou=' + id]].map(function (l) { return '<a class="pill tap" style="padding:8px 12px;font-size:14px;flex:none" target="_blank" rel="noopener" href="' + h(safeUrl(hostB + l[1])) + '">' + l[0] + '</a>'; }).join('') + '</div>';
     if (c.notStudent) html += '<div class="banner info" style="margin-top:10px"><span>ℹ️</span><div>You\'re listed as <b>' + h(c.role) + '</b> here, so this class isn\'t counted in your GPA. <a href="#" id="gpaInc">Count it anyway</a></div></div>';
-    var fl = (c.source === 'points' || c.source === 'none') ? BS.finishLine(c, +(S.settings.totals[id] || 0), S.finishGuess[id] || {}) : null;
-    if (fl && (fl.remaining.length || S.settings.totals[id])) {
-      html += '<div class="dayhdr">Finish line (points class)</div><div class="card"><div class="pad" style="padding-bottom:4px"><div style="display:flex;justify-content:space-between;gap:10px"><div><div class="small muted">Earned so far</div><div class="b" style="font-size:20px">' + fl.earned + ' / ' + fl.gradedPts + '</div></div><div style="text-align:right"><div class="small muted">With your guesses</div><div class="b" style="font-size:20px;color:' + letterColor((BS.letterFor(fl.projectedPct, c.scale) || {}).letter) + '">' + fl.projectedPct + '% ' + h((BS.letterFor(fl.projectedPct, c.scale) || {}).letter || '') + '</div></div></div>' +
+    var fl = (c.source === 'points' || c.source === 'none') ? BS.finishLine(Object.assign({}, c, { name: c.fullName }), courseTotal(c), S.finishGuess[id] || {}) : null;
+    if (fl && fl.unaccounted > 0) { var avgP = fl.currentPct != null ? fl.currentPct / 100 : 0; fl.projectedPct = BS.round(fl.projectedPct + fl.unaccounted * avgP / fl.possible * 100, 2); fl.maxPct = BS.round(fl.maxPct + fl.unaccounted / fl.possible * 100, 2); }
+    if (fl && (fl.remaining.length || courseTotal(c))) {
+      html += '<div class="dayhdr">Finish line (points class)</div><div class="card"><div class="pad" style="padding-bottom:4px"><div style="display:flex;justify-content:space-between;gap:10px"><div><div class="small muted">Earned so far</div><div class="b" style="font-size:20px">' + fl.earned + ' / ' + fl.gradedPts + '</div></div><div style="text-align:right"><div class="small muted">' + (fl.guessed ? 'With your guesses' : 'If you keep this average') + '</div><div class="b" style="font-size:20px;color:' + letterColor((BS.letterFor(fl.projectedPct, c.scale) || {}).letter) + '">' + fl.projectedPct + '% ' + h((BS.letterFor(fl.projectedPct, c.scale) || {}).letter || '') + '</div></div></div>' +
         '<div class="small" style="margin-top:6px">Best possible: <b>' + fl.maxPct + '% ' + h((BS.letterFor(fl.maxPct, c.scale) || {}).letter || '') + '</b> (full marks on everything left) out of ' + fl.possible + ' total points.</div></div>' +
         fl.remaining.map(function (w) { var gv = (S.finishGuess[id] || {})[w.id]; return '<div class="row plain"><div class="grow"><div class="ell">' + h(w.name) + '</div><div class="tiny muted">' + (w.state === 'awaiting' ? 'submitted · awaiting grade · ' : '') + 'out of ' + w.points + (w.due ? ' · due ' + h(fmtDay(Date.parse(w.due))) : '') + '</div></div><input data-fg="' + h(w.id) + '" inputmode="decimal" placeholder="score" value="' + h(gv != null ? gv : '') + '" style="width:80px;padding:7px 9px;border-radius:9px;border:0;background:var(--card2);text-align:right;font-size:15px"><span class="small muted" style="width:34px">/' + w.points + '</span></div>'; }).join('') +
-        '<div class="field"><label>Total course points (from the syllabus, if different)</label><input id="flTotal" inputmode="decimal" placeholder="' + fl.possible + '" value="' + h(S.settings.totals[id] || '') + '"></div>' +
-        (fl.unaccounted > 0 ? '<div class="tiny muted" style="padding:0 16px 12px">' + fl.unaccounted + ' points of the total aren\'t on Brightspace yet; they count as 0 until they show up.</div>' : '') + '</div>';
+        '<div class="field"><label>Total course points' + (c.raw.syllabusTotal && !S.settings.totals[id] ? ' (found in your syllabus: ' + c.raw.syllabusTotal + ')' : '') + '</label><input id="flTotal" inputmode="decimal" placeholder="' + fl.possible + '" value="' + h(S.settings.totals[id] || '') + '"></div>' +
+        (fl.unaccounted > 0 ? '<div class="tiny muted" style="padding:0 16px 12px">' + fl.unaccounted + ' points of the total aren\'t on Brightspace yet (like a final exam). The projection assumes your current average on them; “Best possible” assumes full marks.</div>' : '') + '</div>';
     }
     if ((c.raw.staff || []).length) html += staffButtons(id, '');
     if (items.length) html += '<div class="dayhdr">Coming up</div><div class="card">' + items.map(function (i) { return itemRow(i); }).join('') + '</div>';
-    if (cats.length) html += '<div class="dayhdr">Categories</div><div class="card">' + cats.map(function (g) {
-      var p = g.wden > 0 && g.wnum != null ? g.wnum / g.wden * 100 : g.pct;
-      return '<div class="row plain"><div class="grow"><div class="ell b">' + h(g.name) + '</div>' + (g.wden > 0 ? '<div class="tiny muted">worth ' + BS.round(g.wden, 1) + '% · earned ' + BS.round(g.wnum || 0, 2) + '</div>' : '') + '<div class="bar"><i style="width:' + Math.max(0, Math.min(100, p || 0)) + '%;background:' + letterColor((BS.letterFor(p, c.scale) || {}).letter) + '"></i></div></div><div class="b" style="margin-left:8px">' + (p != null ? BS.round(p, 1) + '%' : '—') + '</div></div>';
-    }).join('') + '</div>';
-    html += '<div class="dayhdr">Grade items</div><div class="card">' + (leaf.length ? leaf.map(function (g) {
-      var p = g.pct, isNew = S.gradeNews.some(function (n) { return n.courseId === id && n.id === g.id && Date.now() - n.at < 7 * DAY; });
-      var ungraded = g.num == null && !(g.display && g.pct != null) && g.wden > 0;
-      return '<div class="row plain"><div class="grow"><div class="ell">' + (isNew ? '<span class="pill blue" style="margin-right:6px">New</span>' : '') + h(g.name) + '</div>' + (g.comment ? '<div class="tiny muted ell">💬 ' + h(g.comment) + '</div>' : '') + (g.wden > 0 ? '<div class="tiny muted">worth ' + BS.round(g.wden, 2) + '% of grade</div>' : '') + '</div><div style="text-align:right;flex:none">' + (ungraded ? '<input data-wi="' + h(g.id) + '" inputmode="decimal" placeholder="what if %" value="' + h((S.whatif[id] || {})[g.id] != null ? S.whatif[id][g.id] : '') + '" style="width:96px;padding:7px 9px;border-radius:9px;border:0;background:var(--card2);text-align:right;font-size:15px">' : '<div class="b">' + (g.num != null && g.den ? BS.round(g.num, 2) + ' / ' + BS.round(g.den, 2) : h(g.display || '—')) + '</div>') + (p != null ? '<div class="small" style="color:' + letterColor((BS.letterFor(p, c.scale) || {}).letter) + '">' + BS.round(p, 1) + '%</div>' : '') + '</div></div>';
-    }).join('') : '<div class="empty small">Nothing graded yet.</div>') + '</div>';
+    var groups = gradeGroups(c);
+    html += '<div class="dayhdr">Scores by type</div>' + (groups.length ? groups.map(function (G) {
+      var gc = letterColor((BS.letterFor(G.pct, c.scale) || {}).letter);
+      return '<div class="card"><div class="ghead"><span class="gicon">' + G.icon + '</span><div class="grow"><div class="b">' + h(G.label) + '</div><div class="tiny muted">' + G.graded + ' graded' + (G.possible > 0 ? ' · ' + BS.round(G.earned, 2) + ' / ' + BS.round(G.possible, 2) + ' pts' : '') + '</div></div>' +
+        (G.pct != null && G.key !== 'grad' ? '<div class="gavg" style="color:' + gc + '">' + BS.round(G.pct, 1) + '%</div>' : '') + '</div>' +
+        G.items.map(function (g) {
+          var p = g.pct, isNew = S.gradeNews.some(function (n) { return n.courseId === id && n.id === g.id && Date.now() - n.at < 7 * DAY; });
+          var ungraded = g.num == null && !(g.display && g.pct != null);
+          var score = g.num != null && g.den ? BS.round(g.num, 2) + '/' + BS.round(g.den, 2) : (ungraded ? '—' : h(g.display || '—'));
+          return '<div class="gitem"><div class="grow"><div class="gname2">' + (isNew ? '<span class="pill blue" style="margin-right:6px">New</span>' : '') + h(g.name) + '</div>' + (g.comment ? '<div class="tiny muted ell">💬 ' + h(g.comment) + '</div>' : '') + '</div>' +
+            (ungraded && g.wden > 0 ? '<input data-wi="' + h(g.id) + '" inputmode="decimal" placeholder="what if %" value="' + h((S.whatif[id] || {})[g.id] != null ? S.whatif[id][g.id] : '') + '" style="width:86px;padding:6px 8px;border-radius:9px;border:0;background:var(--card2);text-align:right;font-size:15px">' :
+              '<div class="gscore2"><div class="b">' + score + '</div>' + (p != null ? '<div class="tiny" style="color:' + letterColor((BS.letterFor(p, c.scale) || {}).letter) + '">' + BS.round(p, 1) + '%</div>' : (ungraded ? '<div class="tiny muted">not graded</div>' : '')) + '</div>') + '</div>';
+        }).join('') + '</div>';
+    }).join('') : '<div class="card empty small">Nothing graded yet.</div>');
     html += '<div class="dayhdr">What do I need?</div><div class="card"><div class="field"><div class="inl"><div><label>Target grade</label><select id="wTarget">' + c.scale.filter(function (x) { return x[0] !== 'F'; }).map(function (x) { return '<option value="' + x[1] + '"' + (x[0] === 'B' || x[0] === 'A' && c.scale.length < 6 ? ' selected' : '') + '>' + x[0] + ' (' + BS.round(x[1], 2) + '%)</option>'; }).join('') + '</select></div><div><label>% of grade still left</label><input id="wLeft" inputmode="decimal" value="' + (range ? BS.round(100 - range.done, 1) : '') + '" placeholder="e.g. 25"></div></div></div><div class="pad" id="wOut" style="padding-top:0"></div></div>';
     html += '<div class="dayhdr">Settings for this class</div><div class="card"><div class="field"><div class="inl"><div><label>Credits</label><input id="cCred" inputmode="decimal" value="' + h(st.credits[id] != null ? st.credits[id] : 3) + '"></div><div><label>Letter override</label><select id="cLet"><option value="">Auto (' + h((BS.letterFor(c.pct, c.scale) || {}).letter || '—') + ')</option>' + BS.DEFAULT_SCALE.map(function (x) { return '<option' + (st.letter[id] === x[0] ? ' selected' : '') + '>' + x[0] + '</option>'; }).join('') + '<option value="P"' + (st.letter[id] === 'P' ? ' selected' : '') + '>Pass (no GPA)</option></select></div></div></div>' +
       '<div class="field"><label>🎯 Goal grade</label><select id="cGoal"><option value="">No goal</option>' + c.scale.filter(function (x) { return x[0] !== 'F'; }).map(function (x) { return '<option' + (S.goals[id] === x[0] ? ' selected' : '') + '>' + x[0] + '</option>'; }).join('') + '</select></div>' +
@@ -1180,7 +1228,7 @@
     S.settings.backendUrl = url; S.settings.token = tok;
     if (btn) { btn.textContent = 'Connecting… (first time takes ~20 s)'; btn.disabled = true; }
     return api({ a: 'status' }, 90000).then(function (j) {
-      S.backendInfo = { tz: j.tz, email: j.email, version: j.version, backend: j.backend, hasIcs: j.hasIcs, lastSync: j.lastSync };
+      S.backendInfo = { tz: j.tz, email: j.email, version: j.version, backend: j.backend, hasIcs: j.hasIcs, lastSync: j.lastSync }; S.connectedAt = Date.now();
       S.settings.pendingToken = ''; save();
       pushPrefs(); if ((S.custom || []).length) pushCustom();
       toast('Connected to ' + (j.email || 'Google') + ' ✓', 3500);

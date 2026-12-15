@@ -173,14 +173,55 @@
   BS.isCategory = function (g) { return g && g.type === 9; };
   BS.isFinal = function (g) { return g && (g.type === 7 || g.type === 8); };
   BS.isLeaf = function (g) { return g && !BS.isCategory(g) && !BS.isFinal(g) && g.type !== 5 && g.type !== 6; };
+  // ---------- course names, grade groups, grad-only and bonus items ----------
+  // "SFR 408/SFR 509: Silviculture//Silviculture (2026 Fall)" -> {code:'SFR 408', title:'Silviculture', others:['509']}
+  BS.prettyCourse = function (name) {
+    var n = clean(name), code = BS.shortCourse(n), others = [];
+    var rest = n.replace(/\((19|20)\d\d\s*(Spring|Summer|Fall|Winter|Autumn)[^)]*\)/i, '');
+    var m = rest.match(/^([A-Z]{2,5}\s?\d{3}[A-Z]?(?:[:\-.]\d{3,5})?(?:\s*\/\s*[A-Z]{0,5}\s?\d{3}[A-Z]?)*)\s*[:\-–]?\s*(.*)$/);
+    var title = m ? m[2] : rest;
+    if (m) { var re2 = /\/\s*[A-Z]{0,5}\s?(\d{3}[A-Z]?)/g, mm2; while ((mm2 = re2.exec(m[1]))) others.push(mm2[1]); }
+    title = title.replace(/^\d{3,5}\s*[-–:]\s*/, '').split('//')[0].replace(/\s+/g, ' ').trim();
+    return { code: code, title: title || code, others: others };
+  };
+  BS.GROUPS = [['exams', 'Exams', '🎓'], ['quizzes', 'Quizzes', '✏️'], ['homework', 'Homework & projects', '📄'], ['labs', 'Labs', '🧪'], ['participation', 'Participation & discussions', '💬'], ['bonus', 'Extra credit', '⭐'], ['other', 'Other', '•']];
+  BS.gradeGroup = function (name) {
+    var t = clean(name).toLowerCase();
+    if (/extra credit|bonus/.test(t)) return 'bonus';
+    if (/\b(exam|midterm|prelim|final exam|test)\b/.test(t) && !/practice|review/.test(t)) return 'exams';
+    if (/\bquiz/.test(t)) return 'quizzes';
+    if (/\blab\b|\blab[\s_\d]|\blabs\b/.test(t) && !/report/.test(t)) return 'labs';
+    if (/discussion|article|participation|attendance|survey|lecture|reflection|forum/.test(t)) return 'participation';
+    if (/homework|\bhw\b|problem set|assignment|prescription|paper|project|report|essay|worksheet|map|exercise/.test(t)) return 'homework';
+    return 'other';
+  };
+  BS.isBonus = function (g) { return /extra credit|bonus/i.test((g && (g.name || g.title)) || ''); };
+  // Work meant only for the grad section of a cross-listed class (you're in the undergrad one).
+  BS.isGradOnly = function (name, courseName) {
+    var t = clean(name);
+    if (/\bgrad(uate)?\s*(student|students|only|section)?\b/i.test(t) && !/undergrad/i.test(t)) return true;
+    var pc = BS.prettyCourse(courseName || '');
+    return pc.others.some(function (n) { return new RegExp('(^|[^0-9])' + n + '([^0-9]|$)').test(t); });
+  };
+  // Total course points stated in a syllabus ("Total Points available = 530", "100 points total", "3 at 20 points each … 1 at 40 points")
+  BS.parseTotalPoints = function (text) {
+    var t = String(text || '').replace(/\s+/g, ' ');
+    var m = t.match(/total\s*(?:points?)?\s*(?:available|possible)?\s*[=:]\s*(\d{2,4})/i) || t.match(/(\d{2,4})\s*(?:total\s*points|points?\s*total)/i);
+    if (m && +m[1] >= 20) return +m[1];
+    var parts = [], re = /(\d{1,2})\s*(?:at|x|×)\s*(\d{1,3})\s*points?/gi, mm;
+    while ((mm = re.exec(t))) parts.push(+mm[1] * +mm[2]);
+    if (parts.length >= 2) { var sum = parts.reduce(function (a, b) { return a + b; }, 0); if (sum >= 40 && sum <= 2000) return sum; }
+    return null;
+  };
+
   // Work out a course percentage. final = normalised final-calculated grade or null; items = normalised grade values.
-  BS.coursePercent = function (final, items) {
+  BS.coursePercent = function (final, items, courseName) {
     if (final && final.pct != null) return { pct: round(final.pct, 2), source: 'brightspace', display: final.display };
-    items = (items || []).filter(function (g) { return g && !BS.isFinal(g) && g.type !== 4 && g.type !== 2 && g.type !== 3 && g.type !== 5 && g.type !== 6; });
+    items = (items || []).filter(function (g) { return g && !BS.isFinal(g) && g.type !== 4 && g.type !== 2 && g.type !== 3 && g.type !== 5 && g.type !== 6 && !(courseName && BS.isGradOnly(g.name, courseName)); });
     var cats = items.filter(BS.isCategory);
     var leaf = items.filter(function (g) { return !BS.isCategory(g); });
     function sumW(list) { var a = 0, b = 0; list.forEach(function (g) { if (g.wnum != null && g.wden > 0) { a += g.wnum; b += g.wden; } }); return b > 0 ? a / b * 100 : null; }
-    function sumP(list) { var a = 0, b = 0; list.forEach(function (g) { if (g.num != null && g.den > 0) { a += g.num; b += g.den; } }); return b > 0 ? a / b * 100 : null; }
+    function sumP(list) { var a = 0, b = 0; list.forEach(function (g) { if (g.num != null && g.den > 0 && !g.gradOnly) { a += g.num; if (!BS.isBonus(g)) b += g.den; } }); return b > 0 ? a / b * 100 : null; }
     var p = sumW(leaf); if (p != null) return { pct: round(p, 2), source: 'weighted' };
     p = sumW(cats); if (p != null) return { pct: round(p, 2), source: 'weighted' };
     p = sumP(leaf); if (p != null) return { pct: round(p, 2), source: 'points' };
@@ -621,7 +662,7 @@
     (courses || []).forEach(function (c) {
       (c.work || []).forEach(function (w) {
         var t = Date.parse(w.due || '');
-        if ((w.state === 'missing' || w.state === 'not') && isFinite(t) && t < now - 12 * 3600000) out.push({ key: 'miss:' + c.id + ':' + w.id, courseId: c.id, course: c.name, title: w.name, due: w.due, points: w.points, state: w.state, url: c.host ? c.host + '/d2l/lms/dropbox/user/folder_submit_files.d2l?ou=' + c.id + '&db=' + w.id : '' });
+        if ((w.state === 'missing' || w.state === 'not') && isFinite(t) && t < now - 12 * 3600000 && !BS.isGradOnly(w.name, c.name) && !(w.points != null && w.points <= 0.1)) out.push({ key: 'miss:' + c.id + ':' + w.id, courseId: c.id, course: c.name, title: w.name, due: w.due, points: w.points, state: w.state, url: c.host ? c.host + '/d2l/lms/dropbox/user/folder_submit_files.d2l?ou=' + c.id + '&db=' + w.id : '' });
       });
     });
     return out.sort(function (a, b) { return Date.parse(b.due) - Date.parse(a.due); });
@@ -631,17 +672,18 @@
   BS.finishLine = function (course, total, guesses) {
     var leaf = (course.grades || []).filter(BS.isLeaf);
     var earned = 0, gradedPts = 0, byItem = {};
-    leaf.forEach(function (g) { if (g.num != null && g.den > 0) { earned += g.num; gradedPts += g.den; } byItem[g.id] = g; });
-    var remaining = (course.work || []).filter(function (w) { var g = w.gradeItemId && byItem[w.gradeItemId]; return w.points > 0 && !(g && g.num != null) && w.score == null; });
+    leaf.forEach(function (g) { byItem[g.id] = g; if (BS.isGradOnly(g.name, course.name)) return; if (g.num != null && g.den > 0) { earned += g.num; if (!BS.isBonus(g)) gradedPts += g.den; } });
+    var remaining = (course.work || []).filter(function (w) { var g = w.gradeItemId && byItem[w.gradeItemId]; return w.points > 0 && !(g && g.num != null) && w.score == null && !BS.isBonus(w) && !BS.isGradOnly(w.name, course.name); });
     var linked = {}; (course.work || []).forEach(function (w) { if (w.gradeItemId) linked[w.gradeItemId] = 1; });
-    leaf.forEach(function (g) { if (g.num == null && !(g.display && g.pct != null) && g.den > 0 && !linked[g.id]) remaining.push({ id: 'g:' + g.id, name: g.name, points: g.den, due: null, state: 'open' }); });
+    leaf.forEach(function (g) { if (g.num == null && !(g.display && g.pct != null) && g.den > 0 && !linked[g.id] && !BS.isBonus(g) && !BS.isGradOnly(g.name, course.name)) remaining.push({ id: 'g:' + g.id, name: g.name, points: g.den, due: null, state: 'open' }); });
     var remainingPts = remaining.reduce(function (a, w) { return a + w.points; }, 0);
     var possible = total > 0 ? total : gradedPts + remainingPts;
     if (!(possible > 0)) return null;
-    var projected = earned;
-    remaining.forEach(function (w) { var gss = guesses && guesses[w.id]; projected += gss != null && gss !== '' ? Math.max(0, Math.min(w.points * 1.5, +gss)) : 0; });
+    var projected = earned, guessed = 0, avg = gradedPts > 0 ? earned / gradedPts : 0, atAvg = earned;
+    remaining.forEach(function (w) { var gss = guesses && guesses[w.id]; atAvg += w.points * avg; if (gss != null && gss !== '') { guessed++; projected += Math.max(0, Math.min(w.points * 1.5, +gss)); } else projected += w.points * avg; });
     return { earned: round(earned, 2), gradedPts: round(gradedPts, 2), remaining: remaining, remainingPts: round(remainingPts, 2), possible: round(possible, 2),
-      maxPct: round((earned + remainingPts) / possible * 100, 2), projectedPct: round(projected / possible * 100, 2), unaccounted: round(Math.max(0, possible - gradedPts - remainingPts), 2) };
+      maxPct: round((earned + remainingPts) / possible * 100, 2), projectedPct: round(projected / possible * 100, 2), guessed: guessed, atAvgPct: round(atAvg / possible * 100, 2),
+      currentPct: gradedPts > 0 ? round(earned / gradedPts * 100, 2) : null, unaccounted: round(Math.max(0, possible - gradedPts - remainingPts), 2) };
   };
   // Instructor events stamped at 12:00–12:05 AM (or 11:59 PM) with no due time are really "all day".
   BS.looksAllDay = function (ms) {
@@ -649,7 +691,7 @@
     return (h === 0 && m <= 5) || (h === 23 && m >= 59);
   };
 
-  BS.VERSION = '1.8.1';
+  BS.VERSION = '1.9.0';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

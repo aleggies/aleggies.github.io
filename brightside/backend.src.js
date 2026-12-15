@@ -119,7 +119,8 @@ function doGet(e) {
 }
 
 function doPost(e) {
-  var body; try { body = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false, error: 'bad json' }); }
+  var body;
+  try { body = JSON.parse(e && e.parameter && e.parameter.payload ? e.parameter.payload : e.postData.contents); } catch (x) { return out_({ ok: false, error: 'bad json' }); }
   if (!authed_(body.t)) return out_({ ok: false, error: 'bad token' });
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return out_({ ok: false, error: 'busy, try again' });

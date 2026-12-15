@@ -6,6 +6,11 @@
   'use strict';
   var BS = (typeof globalThis !== 'undefined' ? globalThis : window).BS;
   var CFG = window.__BS_CFG || {};
+  // Remember the Google link on this site, so an older bookmark (copied before Google was connected) still works.
+  try {
+    if (CFG.u && CFG.t) localStorage.setItem('brightside.cfg', JSON.stringify({ u: CFG.u, t: CFG.t, app: CFG.app }));
+    else { var saved = JSON.parse(localStorage.getItem('brightside.cfg') || 'null'); if (saved && saved.u && saved.t) { CFG.u = saved.u; CFG.t = saved.t; CFG.app = CFG.app || saved.app; CFG.fromSaved = true; } }
+  } catch (e) {}
   var APP = CFG.app || 'https://aleggies.github.io/brightside/';
   var base = location.origin;
   if (!/\/d2l\//.test(location.pathname) && !/courses\.maine\.edu|brightspace|d2l/i.test(location.host)) {
@@ -84,6 +89,7 @@
     });
   }
   function tryText(text, title, url, c) {
+    var tot = BS.parseTotalPoints(text); if (tot && !c.syllabusTotal) c.syllabusTotal = tot;
     var sc = BS.parseGradeScale(text);
     if (sc) { c.scale = sc; c.scaleSource = 'syllabus'; c.syllabus = { title: title, url: url }; return true; }
     if (!c.syllabus) c.syllabus = { title: title, url: url, noScale: true };
@@ -181,7 +187,7 @@
         var final = BS.normGradeValue(r[0]);
         c.grades = (r[1] || []).map(BS.normGradeValue).filter(Boolean);
         c.final = final && (final.pct != null || final.display) ? final : null;
-        var cp = BS.coursePercent(c.final, c.grades); c.pct = cp.pct; c.pctSource = cp.source;
+        var cp = BS.coursePercent(c.final, c.grades, c.name); c.pct = cp.pct; c.pctSource = cp.source;
         c._quiz = BS.itemsFromQuizzes(ou, r[2] || [], c.name, base);
         c._drop = BS.itemsFromDropbox(ou, r[3] || [], c.name, base);
         var wmap = {}; (c.work || []).forEach(function (w) { wmap[w.id] = w; });
@@ -262,25 +268,50 @@
     var open = button('Open Brightside', false, function () { location.href = APP + (CFG.u ? '#synced' : '#paste'); });
     body.appendChild(open);
     body.appendChild(button('Close', false, close));
-    if (!CFG.u) { setStatus('Done! Copy the data into the app.', 100); cloudLine.textContent = 'No Google backend set up — use Copy, then open the app.'; return; }
+    if (!CFG.u) {
+      setStatus('Not linked to Google yet', 100); fill.style.background = '#ff9500';
+      cloudLine.innerHTML = '';
+      var warn = el('div', 'background:#fff4e5;border-radius:14px;padding:12px 14px;font-size:15px;line-height:1.45');
+      warn.appendChild(el('div', 'font-weight:700;margin-bottom:4px', '⚠️ This bookmark doesn\'t know your Google backend'));
+      warn.appendChild(el('div', '', 'It was probably copied before you connected Google. Fix it once: in Brightside go to Settings → Brightspace sync button → Copy sync button, then edit this bookmark and paste over its address. For now, tap “Copy for Brightside app” and open Brightside — it will offer to import.'));
+      cloudLine.appendChild(warn);
+      return;
+    }
     setStatus('Sending to your Google backend…', 90);
     var payload = JSON.stringify({ t: CFG.t, a: 'snapshot', data: snap });
+    function ok(r, how) {
+      setStatus('Synced ✓', 100); fill.style.background = '#34c759';
+      cloudLine.textContent = '☁️ Saved to your Google backend' + (r && r.calendar ? ' · Calendar: ' + r.calendar.created + ' added, ' + r.calendar.updated + ' updated' : '') + (how ? ' (' + how + ')' : '') + '. Pull down in Brightside to see it.';
+    }
+    function confirmArrived() { // ask Google which sync it has; true if it's this one
+      return fetch(CFG.u + (CFG.u.indexOf('?') < 0 ? '?' : '&') + 't=' + encodeURIComponent(CFG.t) + '&a=status').then(function (r) { return r.json(); })
+        .then(function (j) { return !!(j && j.ok && j.snapshotAt === snap.fetchedAt); }).catch(function () { return false; });
+    }
+    function formFallback(reason) {
+      // Last resort: a normal form post in a new tab (no browser security rules can block that). Google shows {"ok":true} there.
+      setStatus('One more step…', 95); fill.style.background = '#ff9500';
+      cloudLine.innerHTML = '';
+      cloudLine.appendChild(el('div', 'font-size:14px;margin-bottom:6px', 'Your browser blocked the direct send (' + reason + '). Tap below — a Google tab opens and saves it; you can close that tab when it says "ok":true.'));
+      var f = document.createElement('form'); f.method = 'POST'; f.action = CFG.u; f.target = '_blank'; f.style.display = 'none';
+      var i = document.createElement('input'); i.type = 'hidden'; i.name = 'payload'; i.value = payload; f.appendChild(i); document.body.appendChild(f);
+      var b = button('Send to Google', true, function () { f.submit(); b.textContent = 'Sent — check the new tab ✓'; b.style.background = '#34c759'; setTimeout(function () { confirmArrived().then(function (yes) { if (yes) ok(null, 'via new tab'); }); }, 6000); });
+      cloudLine.appendChild(b);
+    }
     return fetch(CFG.u, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload, redirect: 'follow' })
       .then(function (r) { return r.json(); })
       .then(function (r) {
+        if (r && r.error === 'bad token') throw Object.assign(new Error('bad token'), { fatal: true });
         if (!r || !r.ok) throw new Error(r && r.error || 'backend error');
-        setStatus('Synced ✓', 100); fill.style.background = '#34c759';
-        cloudLine.textContent = '☁️ Saved to your Google backend' + (r.calendar ? ' · Calendar: ' + r.calendar.created + ' added, ' + r.calendar.updated + ' updated' : '') + '. Your phone app will pick it up.';
+        ok(r);
       })
       .catch(function (e) {
-        // Some browsers block reading the reply; send blind, then the app will confirm.
-        return fetch(CFG.u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload }).then(function () {
-          setStatus('Sent ✓', 100); fill.style.background = '#34c759';
-          cloudLine.textContent = '☁️ Sent to your Google backend (could not read the reply: ' + e.message + '). If the app doesn\'t update, use Copy.';
-        }).catch(function (e2) {
-          setStatus('Could not reach Google — use Copy instead.', 100); fill.style.background = '#ff9500';
-          cloudLine.textContent = 'Google backend unreachable from this page (' + e2.message + ').';
-        });
+        if (e.fatal) { setStatus('Wrong password for your Google backend', 100); fill.style.background = '#ff3b30'; cloudLine.textContent = 'Copy the sync button again in Brightside (Settings → Brightspace sync button) and replace this bookmark.'; return; }
+        // Reply unreadable? Send blind, then ask Google whether it arrived.
+        return fetch(CFG.u, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: payload })
+          .catch(function () {})
+          .then(function () { setStatus('Checking with Google…', 95); return new Promise(function (res) { setTimeout(res, 2500); }); })
+          .then(confirmArrived)
+          .then(function (yes) { if (yes) ok(null, 'confirmed'); else formFallback(e.message); });
       });
   }
 })();
