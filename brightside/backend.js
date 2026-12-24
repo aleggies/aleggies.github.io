@@ -66,7 +66,13 @@ function token_() {
   if (!tok && PRESET_TOKEN && PRESET_TOKEN.length >= 24) { P.setProperty('TOKEN', PRESET_TOKEN); tok = PRESET_TOKEN; }
   return tok;
 }
-function authed_(t) { var tok = token_(); return !!(tok && t && String(t) === tok); }
+function authed_(t) {
+  var tok = token_(); if (!tok || !t) return false;
+  t = String(t); if (t.length !== tok.length) return false;
+  var d = 0; for (var i = 0; i < tok.length; i++) d |= tok.charCodeAt(i) ^ t.charCodeAt(i); // same time whatever the guess
+  return d === 0;
+}
+function pruneDone_(dm) { var cut = Date.now() - 240 * 86400000; Object.keys(dm).forEach(function (k) { if (dm[k] < cut) delete dm[k]; }); return dm; }
 // Creates the calendars and the hourly job the first time the app connects (so you never have to press Run).
 function ensureSetup_() {
   if (P.getProperty('setupDone') === '2') return { already: true };
@@ -113,7 +119,7 @@ function doGet(e) {
     if (a === 'sync') { var r = syncAll(); return out_({ ok: true, calendar: r }); }
     if (a === 'addStudy') return out_(addStudy_(q.s, q.e, q.title, q.d, q.id));
     if (a === 'delStudy') return out_(delStudy_(q.id));
-    if (a === 'done') { var dm = getJson_('done', {}); if (q.v === '0') delete dm[q.k]; else dm[q.k] = Date.now(); setJson_('done', dm); return out_({ ok: true }); }
+    if (a === 'done') { var dm = getJson_('done', {}); if (q.v === '0') delete dm[q.k]; else dm[q.k] = Date.now(); setJson_('done', pruneDone_(dm)); return out_({ ok: true }); }
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
 }
@@ -127,6 +133,9 @@ function doPost(e) {
   try {
     if (body.a === 'snapshot' && body.data && body.data.app === 'brightside') {
       var prevSnap = getBig_('snap');
+      // A late delivery (e.g. the slow fallback path) must not replace newer data.
+      if (prevSnap && Date.parse(body.data.fetchedAt) < Date.parse(prevSnap.fetchedAt)) return out_({ ok: true, stale: true });
+      if (!Array.isArray(body.data.courses)) return out_({ ok: false, error: 'bad json' });
       putBig_('snap', body.data);
       try { notifyGrades_(BS.gradeDiff(prevSnap, body.data).filter(function (g) { return !prefs_().muted[g.courseId]; })); } catch (e) { Logger.log('grade email: ' + e); }
       try { notifyNews_(prevSnap, body.data); } catch (e) { Logger.log('news email: ' + e); }
@@ -147,7 +156,7 @@ function doPost(e) {
     }
     if (body.a === 'prefs' && body.prefs) { setJson_('prefs', { cal: body.prefs.cal, email: body.prefs.email, muted: body.prefs.muted || {} }); var c3 = syncAll(true); return out_({ ok: true, calendar: c3 }); }
     if (body.a === 'custom' && Array.isArray(body.items)) { putBig_('custom', body.items.slice(0, 300)); var c2 = syncAll(true); return out_({ ok: true, calendar: c2 }); }
-    if (body.a === 'done' && body.k) { var dm = getJson_('done', {}); if (body.v === 0) delete dm[body.k]; else dm[body.k] = Date.now(); setJson_('done', dm); return out_({ ok: true }); }
+    if (body.a === 'done' && body.k) { var dm = getJson_('done', {}); if (body.v === 0) delete dm[body.k]; else dm[body.k] = Date.now(); setJson_('done', pruneDone_(dm)); return out_({ ok: true }); }
     return out_({ ok: false, error: 'unknown action' });
   } catch (err) { return out_({ ok: false, error: String(err && err.message || err) }); }
   finally { lock.releaseLock(); }
@@ -1088,7 +1097,7 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
     return (h === 0 && m <= 5) || (h === 23 && m >= 59);
   };
 
-  BS.VERSION = '1.9.0';
+  BS.VERSION = '1.10.0';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

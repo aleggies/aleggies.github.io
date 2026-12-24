@@ -1,5 +1,5 @@
 // Brightside offline cache. Network first so updates arrive, cache fallback so it opens offline.
-const CACHE = 'brightside-1.9.0';
+const CACHE = 'brightside-1.10.0';
 const FILES = ['./', './index.html', './app.js', './core.js', './extract.js', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -23,8 +23,10 @@ self.addEventListener('fetch', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const hash = (e.notification.data && /^#[a-z]+$/.test(e.notification.data.hash)) ? e.notification.data.hash : '#todo';
   e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
-    for (const c of list) if (c.url.includes('/brightside/') && 'focus' in c) return c.focus();
-    return self.clients.openWindow('./#todo');
+    // Already open: bring it forward and switch to the right tab. Otherwise open it there.
+    for (const c of list) if (c.url.includes('/brightside/') && 'focus' in c) return c.focus().then(w => { (w || c).postMessage({type: 'nav', hash}); });
+    return self.clients.openWindow('./' + hash);
   }));
 });

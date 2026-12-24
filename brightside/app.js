@@ -2,8 +2,16 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.9.0';
+  var APP_VERSION = '1.10.0';
   var CHANGELOG = [
+    ['1.10.0', ['Changes for Google are never silently lost: failed sends are retried with backoff, and a banner tells you if something is stuck',
+      'The sync button stops with a clear “signed out” message instead of sending blank data when Brightspace has logged you out',
+      'Tapping a notification opens the right tab, even if Brightside is already open',
+      'Undo after marking something done now puts it back exactly as it was',
+      'Backup files no longer contain your secret Google key; restoring keeps your Google connection',
+      'Better with VoiceOver and keyboards: labelled buttons, sheets that trap focus and close with Escape',
+      'Steadier storage: saves before iOS closes the app, recovers when storage is full, and tidies old data',
+      'Friendlier error messages, and a log of app errors in Settings → Troubleshooting']],
     ['1.9.0', ['Grades are easier to read: each class shows Exams, Quizzes, Homework, Labs and Participation separately, and a class opens to scores grouped by type',
       'Cleaner class names (“Silviculture · SFR 408” instead of the long Brightspace title)',
       'More accurate grades: extra credit no longer raises the total possible, and grad-section-only work (e.g. “Grad student projects”, “-sfr544”) isn\'t counted against you',
@@ -113,8 +121,21 @@
     if (raw) { try { var o = JSON.parse(raw); merge(s, o); } catch (e) { try { var b = JSON.parse(localStorage.getItem(KEY + '.bak') || 'null'); if (b) merge(s, b); } catch (e2) {} } }
     return s;
   }
-  function merge(dst, src) { for (var k in src) { if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object' && !Array.isArray(dst[k])) merge(dst[k], src[k]); else dst[k] = src[k]; } return dst; }
+  function merge(dst, src) {
+    if (!src || typeof src !== 'object' || Array.isArray(src)) return dst;
+    for (var k in src) {
+      if (!Object.prototype.hasOwnProperty.call(src, k) || k === '__proto__' || k === 'constructor') continue;
+      var d = dst[k], v = src[k], dObj = d && typeof d === 'object' && !Array.isArray(d);
+      if (dObj && v && typeof v === 'object' && !Array.isArray(v)) merge(d, v);
+      else if (dObj && (v === null || typeof v !== 'object' || Array.isArray(v))) continue;   // keep the default rather than a wrong-shaped value
+      else if (Array.isArray(d) && !Array.isArray(v)) continue;
+      else dst[k] = v;
+    }
+    return dst;
+  }
   var S = load();
+  if (S.snapshot && !cleanSnapshot(S.snapshot)) S.snapshot = null;
+  if (S.realSnapshot && !cleanSnapshot(S.realSnapshot)) S.realSnapshot = null;
   (function migrate() {
     var st = S.settings;
     if (st.leads) { st.prefs.app.exam = st.leads.exam || st.prefs.app.exam; ['quiz', 'assignment', 'discussion'].forEach(function (k) { st.prefs.app[k] = (st.leads.other || st.prefs.app[k]).slice(); }); delete st.leads; }
@@ -124,17 +145,34 @@
     ['app', 'cal'].forEach(function (g) { KIND_KEYS.forEach(function (k) { if (!Array.isArray(st.prefs[g][k])) st.prefs[g][k] = d[g][k]; }); });
   })();
   var saveTimer = null, rev = 0, memo = {};
+  window.addEventListener('storage', function (e) {
+    if (e.key !== KEY || !e.newValue || saveTimer) return;
+    try { var o = JSON.parse(e.newValue); S = merge(defaults(), o); rev++; memo = {}; applyTheme(); if (!sheetEl) render(); } catch (x) {}
+  });
   function save() {
     rev++; memo = {};
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(function () {
-      try {
-        var prev = localStorage.getItem(KEY); if (prev) localStorage.setItem(KEY + '.bak', prev);
-        localStorage.setItem(KEY, JSON.stringify(S));
-      } catch (e) { toast('⚠️ Could not save: storage full?'); }
-    }, 150);
+    saveTimer = setTimeout(writeNow, 150);
     scheduleBackup();
   }
+  function writeNow() {
+    clearTimeout(saveTimer); saveTimer = null;
+    var json;
+    try { json = JSON.stringify(S); } catch (e) { logError('save: ' + e.message); return false; }
+    try {
+      var prev = localStorage.getItem(KEY); if (prev) localStorage.setItem(KEY + '.bak', prev);
+      localStorage.setItem(KEY, json); return true;
+    } catch (e) {
+      // Storage full: the backup copy and old logs are the first things to go, never your data.
+      try {
+        localStorage.removeItem(KEY + '.bak');
+        if (!S.demo) S.realSnapshot = null; S.notifLog = (S.notifLog || []).slice(0, 15); S.errLog = []; json = JSON.stringify(S);
+        localStorage.setItem(KEY, json); return true;
+      } catch (e2) { toast('⚠️ Could not save — phone storage is full', 4000); return false; }
+    }
+  }
+  window.addEventListener('pagehide', function () { if (saveTimer) writeNow(); });
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden' && saveTimer) writeNow(); });
   var backupT = null;
   var BACKUP_KEYS = ['custom', 'done', 'doneAt', 'notes', 'prep', 'goals', 'whatif', 'studyDone', 'added', 'focusLog', 'gradeHistory', 'snooze', 'kindOverride'];
   function backupState() {
@@ -165,6 +203,9 @@
   }
 
   // ---------- helpers ----------
+  function logError(msg) {
+    try { S.errLog = [{ at: Date.now(), m: String(msg).slice(0, 300) }].concat(S.errLog || []).slice(0, 20); if (!saveTimer) saveTimer = setTimeout(writeNow, 400); } catch (x) {}
+  }
   function h(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function $(s, r) { return (r || document).querySelector(s); }
   function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
@@ -290,8 +331,18 @@
   // ---------- network: Google backend ----------
   var fetching = false;
   // Called whenever a newer Brightspace snapshot arrives (from Google or a paste)
+  function cleanSnapshot(snap) {
+    if (!snap || typeof snap !== 'object' || !Array.isArray(snap.courses)) return null;
+    snap.courses = snap.courses.filter(function (c) { return c && c.id != null; });
+    snap.courses.forEach(function (c) { if (!Array.isArray(c.grades)) c.grades = []; if (typeof c.name !== 'string') c.name = String(c.name || 'Class'); });
+    snap.items = (Array.isArray(snap.items) ? snap.items : []).filter(function (i) { return i && i.key && typeof i.title === 'string'; });
+    snap.news = (Array.isArray(snap.news) ? snap.news : []).filter(function (n) { return n && n.key; });
+    if (!isFinite(Date.parse(snap.fetchedAt))) snap.fetchedAt = new Date().toISOString();
+    return snap;
+  }
   function acceptSnapshot(snap) {
-    if (S.demo) { S.realSnapshot = snap; S.demo = false; S.snapshot = null; toast('Real data arrived — sample data turned off'); }
+    snap = cleanSnapshot(snap); if (!snap) { logError('Ignored a sync with no class list'); return false; }
+    if (S.demo) { S.snapshot = S.realSnapshot || null; S.realSnapshot = null; S.demo = false; toast('Real data arrived — sample data turned off'); }
     var old = S.snapshot;
     if (old && Date.parse(snap.fetchedAt) < Date.parse(old.fetchedAt || 0)) return false;
     var fresh = BS.gradeDiff(old, snap), now = Date.now();
@@ -362,9 +413,12 @@
   }
   function refresh(manual) {
     if (!backendReady()) { if (manual) toast('Set up the Google backend in Settings, or paste a sync.'); return Promise.resolve(); }
-    if (fetching) return Promise.resolve(); fetching = true; renderSyncChip(true);
+    if (fetching) return Promise.resolve();
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) { if (manual) toast('📴 You\'re offline — showing saved data'); return Promise.resolve(); }
+    fetching = true; renderSyncChip(true);
     return api({ a: 'data', days: 21 }).then(function (j) {
-      if (j.snapshot && (!S.snapshot || j.snapshot.fetchedAt !== S.snapshot.fetchedAt)) acceptSnapshot(j.snapshot);
+      // Only take Google's copy if it is newer than what's here (e.g. a pasted sync can be newer).
+      if (j.snapshot && (!S.snapshot || S.demo || !(Date.parse(j.snapshot.fetchedAt) <= Date.parse(S.snapshot.fetchedAt)))) acceptSnapshot(j.snapshot);
       if (j.ics) S.ics = j.ics;
       S.busy = j.busy || []; S.studyEvents = j.study || []; S.remoteDone = j.done || {};
       S.lastFetch = Date.now(); S.lastFetchError = ''; S.backendInfo = Object.assign(S.backendInfo || {}, { tz: j.tz, lastSync: j.lastSync, version: j.version, backend: j.backend || 1 });
@@ -372,7 +426,7 @@
       save(); if (manual) toast('Up to date ✓');
       checkAlerts(); updateBadge();
     }).catch(function (e) {
-      S.lastFetchError = e.name === 'AbortError' ? 'Timed out' : e.message; save();
+      S.lastFetchError = netMsg(e); save();
       if (manual) toast('⚠️ ' + S.lastFetchError, 3500);
     }).finally(function () { fetching = false; render(); });
   }
@@ -380,9 +434,20 @@
   function post(kind, body) {
     if (!backendReady()) return Promise.resolve(null);
     body.t = S.settings.token; body.a = kind;
-    return fetch(S.settings.backendUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })
-      .then(function (r) { return r.json().catch(function () { return { ok: true }; }); })
-      .then(function (j) { if (j && j.ok === false && j.error === 'bad token') throw new Error('Wrong token'); return j; });
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 45000);
+    return fetch(S.settings.backendUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl && ctl.signal })
+      .then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.text().then(function (t) {
+          // Google sometimes answers with an HTML error page; that is a failure, not a success.
+          try { return JSON.parse(t); } catch (e) { var err = new Error(/<html/i.test(t) ? 'Google returned a web page instead of data' : 'Bad reply from Google'); throw err; }
+        });
+      })
+      .then(function (j) {
+        if (j && j.ok === false) { var e = new Error(j.error === 'bad token' ? 'Wrong token' : (j.error || 'Backend error')); e.permanent = j.error === 'bad token' || j.error === 'unknown action' || j.error === 'bad json'; throw e; }
+        return j;
+      }).finally(function () { clearTimeout(timer); });
   }
   function queue(kind, body, replaceKey) {
     S.outbox = (S.outbox || []).filter(function (x) { return !(replaceKey && x.rk === replaceKey); });
@@ -396,8 +461,25 @@
     flushing = true;
     var job = S.outbox[0];
     post(job.kind, JSON.parse(JSON.stringify(job.body))).then(function () {
-      S.outbox.shift(); save(); flushing = false; if (S.outbox.length) setTimeout(flushOutbox, 300); else render();
-    }).catch(function () { flushing = false; setTimeout(flushOutbox, 60000); });
+      if (S.outbox[0] === job) S.outbox.shift(); else S.outbox = S.outbox.filter(function (x) { return x !== job; });
+      outboxFails = 0; S.outboxError = ''; save(); flushing = false; if (S.outbox.length) setTimeout(flushOutbox, 300); else render();
+    }).catch(function (e) {
+      flushing = false; S.outboxError = netMsg(e);
+      if (e && e.permanent && e.message !== 'Wrong token') { S.outbox = S.outbox.filter(function (x) { return x !== job; }); logError('Google refused a change (' + job.kind + '): ' + e.message); save(); setTimeout(flushOutbox, 300); return; }
+      save();
+      if (e && e.message === 'Wrong token') return; // retrying cannot help; shown in Settings/Troubleshooting until reconnected
+      outboxFails++; clearTimeout(outboxT);
+      outboxT = setTimeout(flushOutbox, Math.min(10 * MIN, 5000 * Math.pow(2, outboxFails - 1)));
+    });
+  }
+  var outboxFails = 0, outboxT = null;
+  function netMsg(e) {
+    var m = (e && e.message) || String(e || 'Error');
+    if (e && e.name === 'AbortError') return 'Timed out — Google took too long';
+    if (typeof navigator.onLine === 'boolean' && !navigator.onLine) return 'You\'re offline';
+    if (/^(Load failed|Failed to fetch|NetworkError)/i.test(m)) return 'Couldn\'t reach Google (network)';
+    if (/^HTTP 5\d\d/.test(m)) return 'Google had a hiccup (' + m + ') — try again shortly';
+    return m;
   }
   function pendingCount() { return (S.outbox || []).filter(function (x) { return x.kind !== 'backup'; }).length; }
   function pushCustom() { queue('custom', { items: S.custom }, 'custom'); }
@@ -405,6 +487,9 @@
 
   // ---------- import from clipboard ----------
   function decodeSync(text) {
+    try { return decodeSyncInner(text); } catch (e) { return Promise.reject(new Error('That sync text looks cut off or damaged. Run the sync button again and copy it fresh.')); }
+  }
+  function decodeSyncInner(text) {
     text = String(text || '').trim();
     if (text.indexOf('BSJ:') === 0) return Promise.resolve(JSON.parse(text.slice(4)));
     if (text.charAt(0) === '{') return Promise.resolve(JSON.parse(text));
@@ -412,7 +497,7 @@
     if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('This browser can\'t unpack the data. Update iOS.'));
     var bin = atob(text.slice(4)), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(JSON.parse);
+    return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text().then(JSON.parse).catch(function () { throw new Error('That sync text looks cut off or damaged. Run the sync button again and copy it fresh.'); });
   }
   function importSnapshot(text) {
     return decodeSync(text).then(function (snap) {
@@ -473,9 +558,15 @@
   var ui = { todoFilter: 'upcoming', showDone: false, openCourse: null };
   function go(t) { tab = t; history.replaceState(null, '', '#' + t); render(); window.scrollTo(0, 0); }
   $$('#tabs button').forEach(function (b) { b.addEventListener('click', function () { go(b.dataset.tab); }); });
+  function routeTo(hash) {
+    var t = String(hash || '').replace('#', '').split('?')[0];
+    if (VALID[t] && t !== tab) { closeSheet(true); tab = t; render(); window.scrollTo(0, 0); }
+  }
+  window.addEventListener('hashchange', function () { routeTo(location.hash); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'nav') routeTo(e.data.hash); });
 
   function render() {
-    $$('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
+    $$('#tabs button').forEach(function (b) { var on = b.dataset.tab === tab; b.classList.toggle('on', on); if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     var html = ({ home: viewHome, todo: viewTodo, grades: viewGrades, study: viewStudy, settings: viewSettings })[tab]();
     $('#app').innerHTML = html;
     bind();
@@ -494,7 +585,7 @@
     var ad = isAllDay(it), when = t ? (opts.noDay ? (ad ? 'All day' : fmtTime(t)) : dayLabel(t) + (ad ? ' · all day' : ', ' + fmtTime(t))) : 'No date';
     var overdue = t && t < Date.now() && !it.done;
     return '<div class="row tap' + (it.done ? ' done' : '') + '" data-item="' + h(it.key) + '" role="button" tabindex="0" aria-label="' + h(kindOf(it.kind).label + ': ' + it.title + (t ? ', ' + (it.done ? 'done' : 'due ' + fmtFull(t)) : '')) + '">' +
-      '<button class="check' + (it.done ? ' on' : '') + '" data-check="' + h(it.key) + '" aria-label="Mark done">' + (it.done ? '✓' : '') + '</button>' +
+      '<button class="check' + (it.done ? ' on' : '') + '" data-check="' + h(it.key) + '" aria-pressed="' + (it.done ? 'true' : 'false') + '" aria-label="' + h((it.done ? 'Mark not done: ' : 'Mark done: ') + it.title) + '">' + (it.done ? '✓' : '') + '</button>' +
       '<div class="kicon" style="background:color-mix(in srgb,' + k.color + ' 16%,transparent)">' + k.icon + '</div>' +
       '<div class="grow"><div class="ttl ell b" style="font-weight:600">' + h(it.title) + '</div>' +
       '<div class="small muted ell">' + (it.course ? '<span class="cdot" style="background:' + courseColor(it.courseId) + '"></span>' : '') + (it.custom ? '✍️ ' : '') + (S.notes[it.key] ? '📝 ' : '') + h(it.course ? BS.shortCourse(it.course) + ' · ' : '') + h(when) + '</div></div>' +
@@ -518,6 +609,8 @@
     if (backendReady() && S.backendInfo && S.backendInfo.backend && S.backendInfo.backend < BACKEND_EXPECTED) out += '<a href="#" class="banner tap" style="color:inherit" data-act="backend"><span>⬆️</span><div><b>Update your Google backend</b> to get the newest features (notification choices, announcement emails…). Takes 1 minute — tap.</div></a>';
     if (S.demo) out += '<div class="banner info"><span>🧪</span><div style="flex:1">You\'re looking at <b>sample data</b>. <a href="#" data-act="setup">Set up</a> to see your real classes.</div><button class="small b" style="color:var(--accent)" data-act="demo">Turn off</button></div>';
     if (typeof navigator.onLine === 'boolean' && !navigator.onLine) out += '<div class="banner info"><span>📴</span><div>You\'re offline — showing what was saved.</div></div>';
+    else if (backendReady() && (S.lastFetchError === 'Wrong token' || S.outboxError === 'Wrong token')) out += '<div class="banner"><span>🔑</span><div><b>Google won\'t accept this phone\'s key.</b> Your script was probably replaced. Open Settings → Google backend to reconnect — nothing on this phone is lost.</div></div>';
+    else if (pendingCount() && (S.outbox[0] || {}).at < Date.now() - HOUR && S.outboxError) out += '<div class="banner"><span>⏳</span><div style="flex:1"><b>' + pendingCount() + ' change' + (pendingCount() > 1 ? 's haven\'t' : ' hasn\'t') + ' reached Google yet</b><div class="small muted">' + h(S.outboxError) + '</div></div><button class="pill blue tap" data-act="retrysend">Retry</button></div>';
     else if (S.lastFetchError && backendReady()) out += '<div class="banner"><span>⚠️</span><div>Google backend: ' + h(S.lastFetchError) + '. Showing saved data.</div></div>';
     if (!S.snapshot && !S.ics) return out + noData();
     if (S.snapshot && !S.demo && Date.now() - Date.parse(S.snapshot.fetchedAt) > 20 * HOUR && Date.now() - Date.parse(S.snapshot.fetchedAt) <= 3 * DAY) out += '<div class="banner info"><span>🔄</span><div style="flex:1">Grades last synced ' + h(ago(S.snapshot.fetchedAt)) + '. Open Brightspace and tap your <b>Brightside Sync</b> bookmark. <a href="#" data-act="bookmarklet">Bookmark not working?</a></div></div>';
@@ -786,8 +879,11 @@
     closeSheet(true);
     $$('.sheet,.sheetbg').forEach(function (n) { n.remove(); });
     var bg = document.createElement('div'); bg.className = 'sheetbg';
-    var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog');
-    sh.innerHTML = '<div class="grab"></div><button class="close" data-close>✕</button>' + html;
+    var sh = document.createElement('div'); sh.className = 'sheet'; sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.tabIndex = -1;
+    sh.innerHTML = '<div class="grab" aria-hidden="true"></div><button class="close" data-close aria-label="Close">✕</button>' + html;
+    var hd = sh.querySelector('h3'); if (hd) { hd.id = 'sheet-title'; sh.setAttribute('aria-labelledby', 'sheet-title'); hd.tabIndex = -1; }
+    if (!sheetOpener) sheetOpener = document.activeElement;
+    document.documentElement.classList.add('sheet-lock');
     document.body.appendChild(bg); document.body.appendChild(sh);
     sheetEl = { bg: bg, sh: sh };
     requestAnimationFrame(function () { bg.classList.add('open'); sh.classList.add('open'); });
@@ -799,15 +895,43 @@
     sh.addEventListener('touchmove', function (e) { if (y0 != null) { var dy = e.touches[0].clientY - y0; if (dy > 0) sh.style.transform = 'translateY(' + dy + 'px)'; } }, { passive: true });
     sh.addEventListener('touchend', function (e) { if (y0 != null) { var dy = (e.changedTouches[0].clientY - y0); sh.style.transform = ''; if (dy > 110) closeSheet(); } y0 = null; });
     if (onBind) onBind(sh);
+    $$('[data-act]:not(button):not(a):not(input):not(select):not(textarea)', sh).forEach(makeKeyable);
+    setTimeout(function () { if (sheetEl && sheetEl.sh === sh && !sh.contains(document.activeElement)) { try { (hd || sh).focus({ preventScroll: true }); } catch (x) {} } }, 60);
     return sh;
   }
+  var sheetOpener = null;
+  document.addEventListener('keydown', function (e) {
+    if (!sheetEl) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeSheet(); return; }
+    if (e.key === 'Tab') {
+      var f = $$('a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex="0"]', sheetEl.sh).filter(function (x) { return x.offsetParent !== null; });
+      if (!f.length) return; var first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !sheetEl.sh.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  });
+  function makeKeyable(el) {
+    if (el.hasAttribute('data-keyable')) return; el.setAttribute('data-keyable', '');
+    if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+    if (!el.hasAttribute('tabindex')) el.tabIndex = 0;
+  }
+  // One listener for every tappable row: Enter/Space acts like a tap.
+  document.addEventListener('keydown', function (e) {
+    var el = e.target; if ((e.key === 'Enter' || e.key === ' ') && el && el.hasAttribute && el.hasAttribute('data-keyable')) { e.preventDefault(); el.click(); }
+  });
   function closeSheet(instant) {
     if (!sheetEl) return; var s = sheetEl; sheetEl = null;
-    if (instant) { s.bg.remove(); s.sh.remove(); return; }
+    if (instant) { s.bg.remove(); s.sh.remove(); if (!opening) releaseSheet(); return; }
+    releaseSheet();
     s.bg.classList.remove('open'); s.sh.classList.remove('open');
     setTimeout(function () { s.bg.remove(); s.sh.remove(); }, 320);
   }
 
+  function releaseSheet() {
+    document.documentElement.classList.remove('sheet-lock');
+    var o = sheetOpener; sheetOpener = null;
+    if (o && o.focus && document.contains(o)) { try { o.focus({ preventScroll: true }); } catch (x) {} }
+  }
   function rawCourse(id) { var cs = (S.snapshot && S.snapshot.courses) || []; for (var i = 0; i < cs.length; i++) if (cs[i].id === id) return cs[i]; return null; }
   function staffButtons(courseId, about) {
     var c = rawCourse(courseId); if (!c || !(c.staff || []).length) return '';
@@ -868,10 +992,17 @@
   }
   function safeUrl(u) { return /^https:\/\//i.test(u) ? u : '#'; }
   function toggleDone(key, v, quiet) {
+    var prev = { has: Object.prototype.hasOwnProperty.call(S.done, key), v: S.done[key], at: S.doneAt[key], remote: S.remoteDone[key] };
     S.done[key] = v; if (!v && S.remoteDone[key]) delete S.remoteDone[key];
     if (v) S.doneAt[key] = Date.now(); else delete S.doneAt[key];
     save(); setDoneRemote(key, v); render(); updateBadge();
-    if (v && !quiet) toast('Done ✓', 4000, 'Undo', function () { toggleDone(key, false, true); });
+    if (v && !quiet) toast('Done ✓', 4000, 'Undo', function () {
+      // Put things back exactly as they were, so Brightspace can still mark it done later.
+      if (prev.has) S.done[key] = prev.v; else delete S.done[key];
+      if (prev.at) S.doneAt[key] = prev.at; else delete S.doneAt[key];
+      if (prev.remote) S.remoteDone[key] = prev.remote;
+      save(); setDoneRemote(key, !!(prev.v || prev.remote)); render(); updateBadge();
+    });
   }
 
   var extractP = null;
@@ -1147,7 +1278,7 @@
       (S.snapshot && S.snapshot.errors && S.snapshot.errors.length ? '<div class="muted tiny" style="margin-top:6px">Skipped (not available to students): ' + h(S.snapshot.errors.slice(0, 6).join('; ')) + '</div>' : '') +
       '</div><div class="muted small" style="margin:0 4px 12px">Grades only update when you tap the <b>Brightside Sync</b> bookmark on Brightspace (Brightspace needs you logged in). Due dates can also update hourly through the calendar feed.</div>' +
       (backendReady() ? '<button class="btn" data-x="pull">Refresh from Google now</button><button class="btn sec" data-x="srv">Re-sync Google Calendar now</button>' : '') +
-      '<a class="btn sec" href="' + h((S.snapshot && S.snapshot.host) || 'https://courses.maine.edu') + '/d2l/home" target="_blank" rel="noopener">Open Brightspace</a><button class="btn sec" data-x="paste">Paste a sync</button>';
+      '<a class="btn sec" href="' + h(safeUrl(((S.snapshot && S.snapshot.host) || 'https://courses.maine.edu') + '/d2l/home')) + '" target="_blank" rel="noopener">Open Brightspace</a><button class="btn sec" data-x="paste">Paste a sync</button>';
     openSheet(html, function (sh) {
       var p = $('[data-x="pull"]', sh); if (p) p.addEventListener('click', function () { closeSheet(); refresh(true); });
       var s = $('[data-x="srv"]', sh); if (s) s.addEventListener('click', function () { s.textContent = 'Syncing…'; api({ a: 'sync' }, 90000).then(function (r) { toast('Calendar: ' + r.calendar.created + ' added, ' + r.calendar.updated + ' updated'); closeSheet(); refresh(); }).catch(function (e) { toast('⚠️ ' + e.message); s.textContent = 'Re-sync Google Calendar now'; }); });
@@ -1464,7 +1595,8 @@
     logNotif(title, body);
     if (!force && inQuiet()) return false;
     if (S.settings.notify && 'Notification' in window && Notification.permission === 'granted' && navigator.serviceWorker) {
-      navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, { body: body, tag: tag, icon: 'icon-192.png', badge: 'icon-192.png' }); }).catch(function () { toast(title + ' — ' + body, 4500); });
+      var dest = /^📊/.test(title) ? '#grades' : /^(📣|☀️|🔄)/.test(title) ? '#home' : /^⏱/.test(title) ? '#study' : '#todo';
+      navigator.serviceWorker.ready.then(function (reg) { return reg.showNotification(title, { body: body, tag: tag, icon: 'icon-192.png', badge: 'icon-192.png', data: { hash: dest } }); }).catch(function () { toast(title + ' — ' + body, 4500); });
       return true;
     }
     toast(title + (body ? ' — ' + body.split('\n')[0] : ''), 4500); return true;
@@ -1541,7 +1673,9 @@
       ['Waiting to send', (S.outbox || []).length + ' change(s)'],
       ['Backup to Google', S.lastBackupAt ? rel(S.lastBackupAt) : 'not yet'],
       ['Notifications', 'Notification' in window ? Notification.permission + (S.settings.notify ? ', on' : ', off') : 'not supported here'],
-      ['Storage used', Math.round(size / 1024) + ' KB']
+      ['Storage used', Math.round(size / 1024) + ' KB'],
+      ['Sending problem', S.outboxError || 'none'],
+      ['Recent app errors', (S.errLog || []).length ? (S.errLog || []).slice(0, 5).map(function (x) { return rel(x.at) + ': ' + x.m; }).join(' | ') : 'none']
     ];
     var errs = (sn && sn.errors) || [];
     var report = lines.map(function (l) { return l[0] + ': ' + l[1]; }).join('\n') + (errs.length ? '\nSync notes: ' + errs.join('; ') : '');
@@ -1618,16 +1752,31 @@
     var text = 'My grades (' + new Date().toLocaleDateString() + ')\n' + lines.join('\n') + (g.gpa != null ? '\nEstimated term GPA: ' + g.gpa.toFixed(2) : '');
     if (navigator.share) navigator.share({ title: 'My grades', text: text }).catch(function () {}); else copyText(text, 'Grades copied');
   }
-  function backup() { shareFile('brightside-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ brightsideBackup: 1, at: new Date().toISOString(), state: S }), 'application/json'); }
+  function backup() {
+    // The file can end up in Files, iCloud or a chat, so it never carries the secret token for your Google script.
+    var st = JSON.parse(JSON.stringify(S)); if (st.demo) { st.snapshot = st.realSnapshot || null; st.demo = false; } delete st.realSnapshot; delete st.errLog; st.outbox = [];
+    if (st.settings) { delete st.settings.token; delete st.settings.pendingToken; delete st.settings.backendUrl; }
+    shareFile('brightside-backup-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify({ brightsideBackup: 1, at: new Date().toISOString(), state: st }), 'application/json');
+  }
   function restore(file) {
+    if (file.size > 20 * 1024 * 1024) { toast('⚠️ That file is too big to be a Brightside backup'); return; }
     var r = new FileReader();
+    r.onerror = function () { toast('⚠️ Could not read that file'); };
     r.onload = function () {
-      try { var o = JSON.parse(r.result); if (!o.brightsideBackup || !o.state) throw new Error('Not a Brightside backup'); S = merge(defaults(), o.state); save(); render(); toast('Restored ✓'); }
-      catch (e) { toast('⚠️ ' + e.message); }
+      var o; try { o = JSON.parse(r.result); } catch (e) { toast('⚠️ That isn\'t a Brightside backup file'); return; }
+      if (!o || !o.brightsideBackup || !o.state || typeof o.state !== 'object') { toast('⚠️ That isn\'t a Brightside backup file'); return; }
+      if (!confirm('Replace what\'s on this phone with the backup from ' + (o.at ? new Date(o.at).toLocaleDateString() : 'that file') + '? Your Google connection stays as it is.')) return;
+      var keep = { backendUrl: S.settings.backendUrl, token: S.settings.token };
+      var ns = merge(defaults(), o.state);
+      if (keep.backendUrl) { ns.settings.backendUrl = keep.backendUrl; ns.settings.token = keep.token; }
+      if (ns.snapshot && !cleanSnapshot(ns.snapshot)) ns.snapshot = null;
+      S = ns; rev++; memo = {}; save(); applyTheme(); render(); toast('Restored ✓');
+      if (backendReady()) refresh();
     };
     r.readAsText(file);
   }
 
+  var searchT = null;
   // ---------- event binding ----------
   function bind() {
     var app = $('#app');
@@ -1661,6 +1810,7 @@
         x0 = null; lock = null;
       });
     });
+    $$('[data-act]:not(button):not(a):not(input):not(select):not(textarea),[data-course]:not(button),[data-news]:not(button),[data-miss]:not(button)', app).forEach(makeKeyable);
     $$('.row[role=button]', app).forEach(function (el) { el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); });
     $$('[data-addblock]', app).forEach(function (el) { el.addEventListener('click', function () { el.textContent = '…'; addBlock(el.dataset.addblock).catch(function (e) { toast('⚠️ ' + e.message); render(); }); }); });
     $$('[data-theme-set]', app).forEach(function (b) { b.addEventListener('click', function () { S.settings.theme = b.dataset.themeSet; save(); applyTheme(); render(); }); });
@@ -1672,6 +1822,7 @@
         if (el.tagName === 'A') e.preventDefault();
         switch (act) {
           case 'refresh': refresh(true); break;
+          case 'retrysend': outboxFails = 0; clearTimeout(outboxT); flushing = false; flushOutbox(); toast('Retrying…'); break;
           case 'syncmenu': syncMenu(); break;
           case 'setup': setupSheet(); break;
           case 'paste': pasteSheet(); break;
@@ -1704,7 +1855,7 @@
           case 'changelog': changelogSheet(); break;
           case 'backup': backup(); break;
           case 'restore': $('#restoreFile').click(); break;
-          case 'reset': if (confirm('Erase all Brightside data on this phone? (Make a backup first if unsure.)')) { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.bak'); S = defaults(); render(); toast('Erased'); } break;
+          case 'reset': if (confirm('Erase all Brightside data on this phone? (Make a backup first if unsure.)')) { clearTimeout(saveTimer); saveTimer = null; clearTimeout(backupT); clearTimeout(outboxT); try { localStorage.removeItem(KEY); localStorage.removeItem(KEY + '.bak'); } catch (x) {} S = defaults(); rev++; memo = {}; closeSheet(true); applyTheme(); updateBadge(); render(); toast('Erased'); } break;
           case 'notify':
             if (el.checked && 'Notification' in window) {
               Notification.requestPermission().then(function (p) { S.settings.notify = p === 'granted'; if (p !== 'granted') toast('Notifications not allowed — alerts will show inside the app'); save(); render(); });
@@ -1713,11 +1864,14 @@
         }
       });
     });
-    var rf = $('#restoreFile'); if (rf) rf.addEventListener('change', function () { if (rf.files[0]) restore(rf.files[0]); });
+    var rf = $('#restoreFile'); if (rf) rf.addEventListener('change', function () { var f = rf.files[0]; rf.value = ''; if (f) restore(f); });
     var ts = $('#todoSearch'); if (ts) {
       ts.addEventListener('input', function () {
-        ui.q = ts.value; var pos = ts.selectionStart; render();
-        var n = $('#todoSearch'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} }
+        ui.q = ts.value; clearTimeout(searchT);
+        searchT = setTimeout(function () {
+          var cur = $('#todoSearch'), pos = cur ? cur.selectionStart : null; render();
+          var n = $('#todoSearch'); if (n) { n.focus(); try { if (pos != null) n.setSelectionRange(pos, pos); } catch (e) {} }
+        }, 160);
       });
     }
   }
@@ -1738,9 +1892,17 @@
     window.addEventListener('touchend', function () { if (y0 != null && pulled > 90) { refresh(true); } ind.style.transform = 'translate(-50%,-60px)'; y0 = null; pulled = 0; }, { passive: true });
   })();
 
+  function housekeeping() {
+    var old = Date.now() - 240 * DAY;
+    Object.keys(S.doneAt || {}).forEach(function (k) { if (S.doneAt[k] < old) { delete S.doneAt[k]; delete S.done[k]; } });
+    S.gradeNews = (S.gradeNews || []).filter(function (g) { return g && Date.now() - (g.at || 0) < 30 * DAY; });
+    if (!S.demo && S.realSnapshot) S.realSnapshot = null;
+    if (Array.isArray(S.outbox) && S.outbox.length) S.outbox = S.outbox.filter(function (x) { return x && x.kind && Date.now() - (x.at || 0) < 30 * DAY; });
+  }
   // ---------- start ----------
   function start() {
     Object.keys(S.dismissed || {}).forEach(function (k) { if (S.dismissed[k] < Date.now() - 45 * DAY) delete S.dismissed[k]; });
+    housekeeping();
     render();
     if (location.hash === '#paste') { history.replaceState(null, '', '#home'); pasteSheet(); }
     if (location.hash === '#synced') { history.replaceState(null, '', '#home'); }
@@ -1752,13 +1914,20 @@
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState !== 'visible') return;
       if (S.timer && S.timer.paused == null && S.timer.end <= Date.now()) { finishTimer(); render(); }
-      if (backendReady() && Date.now() - S.lastFetch > 5 * MIN) refresh(); else { checkAlerts(); render(); }
+      if (backendReady() && (S.outbox || []).length) { outboxFails = 0; flushOutbox(); }
+      if (backendReady() && Date.now() - S.lastFetch > 5 * MIN) refresh(); else { checkAlerts(); if (!sheetEl) render(); }
     });
     setInterval(function () { if (document.visibilityState === 'visible') { if (backendReady() && Date.now() - S.lastFetch > 15 * MIN) refresh(); else checkAlerts(); } }, 60000);
-    window.addEventListener('online', function () { render(); if (backendReady()) { flushOutbox(); refresh(); } });
+    window.addEventListener('online', function () { render(); if (backendReady()) { outboxFails = 0; clearTimeout(outboxT); flushOutbox(); refresh(); } });
     window.addEventListener('offline', render);
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
   }
-  window.addEventListener('error', function (e) { try { toast('⚠️ ' + (e.message || 'Error'), 4000); } catch (x) {} });
+  var lastErrToast = 0;
+  window.addEventListener('error', function (e) {
+    if (!e || !e.message || e.message === 'Script error.' || /ResizeObserver/.test(e.message)) return;
+    logError(e.message + (e.filename ? ' @' + String(e.filename).split('/').pop() + ':' + e.lineno : ''));
+    if (Date.now() - lastErrToast > 15000) { lastErrToast = Date.now(); try { toast('⚠️ Something went wrong — details in Settings → Troubleshooting', 4000); } catch (x) {} }
+  });
+  window.addEventListener('unhandledrejection', function (e) { var r = e && e.reason; if (r && r.name === 'AbortError') return; logError('promise: ' + ((r && r.message) || String(r))); });
   start();
 })();

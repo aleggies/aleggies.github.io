@@ -45,12 +45,13 @@
   }
 
   // ---------- API helpers ----------
-  var errors = [];
+  var errors = [], authFails = 0;
+  var SIGNED_OUT = 'Brightspace has signed you out. Log in again on this page (wait for your Brightspace homepage), then tap Brightside Sync again.';
   function get(path, tries) {
     tries = tries || 0;
     return fetch(base + path, { credentials: 'include', headers: { Accept: 'application/json' } }).then(function (r) {
       if ((r.status === 429 || r.status >= 500) && tries < 2) return new Promise(function (res) { setTimeout(res, 600 * (tries + 1)); }).then(function () { return get(path, tries + 1); });
-      if (r.status === 401 || r.status === 403) { var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+      if (r.status === 401 || r.status === 403) { if (r.status === 401) authFails++; var e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
       if (!r.ok) { var e2 = new Error('HTTP ' + r.status); e2.status = r.status; throw e2; }
       return r.json();
     });
@@ -150,7 +151,7 @@
     setStatus('Finding your courses…', 10);
     return paged('/d2l/api/lp/' + LP + '/enrollments/myenrollments/?orgUnitTypeId=3&isActive=true', 'enrollments');
   }).then(function (enr) {
-    if (!enr || !enr.length) throw new Error(errors.join('; ') || 'No courses found. Are you logged in to Brightspace?');
+    if (!enr || !enr.length) throw new Error(authFails ? SIGNED_OUT : (errors.join('; ') || 'No courses found. Are you logged in to Brightspace?'));
     var courses = enr.filter(function (e) {
       var a = e.Access || {}; if (a.CanAccess === false || a.IsActive === false) return false;
       var end = Date.parse(a.EndDate || ''), start = Date.parse(a.StartDate || '');
@@ -217,6 +218,8 @@
       snap.items = items.filter(function (i) { var t = BS.itemTime(i); return t == null || t > now - 14 * DAY; });
       snap.news.sort(function (a, b) { return Date.parse(b.date || 0) - Date.parse(a.date || 0); });
       snap.errors = errors.slice(0, 30);
+      // Signed out part-way through: sending this would replace good grades with blanks.
+      if (authFails >= Math.max(2, snap.courses.length)) throw new Error(SIGNED_OUT);
       return deliver();
     });
   }).catch(function (e) {
