@@ -2,8 +2,9 @@
 (function () {
   'use strict';
   var BS = window.BS;
-  var APP_VERSION = '1.10.0';
+  var APP_VERSION = '1.10.1';
   var CHANGELOG = [
+    ['1.10.1', ['Pasting a sync into the app now also sends it to your Google script, so calendar and emails update even from an old sync bookmark']],
     ['1.10.0', ['Changes for Google are never silently lost: failed sends are retried with backoff, and a banner tells you if something is stuck',
       'The sync button stops with a clear “signed out” message instead of sending blank data when Brightspace has logged you out',
       'Tapping a notification opens the right tab, even if Brightside is already open',
@@ -502,8 +503,13 @@
   function importSnapshot(text) {
     return decodeSync(text).then(function (snap) {
       if (!snap || snap.app !== 'brightside' || !Array.isArray(snap.courses)) throw new Error('Data not recognised');
-      acceptSnapshot(snap); save(); checkAlerts(); render();
-      toast('Imported ' + snap.courses.length + ' courses ✓');
+      var older = S.snapshot && Date.parse(snap.fetchedAt) < Date.parse(S.snapshot.fetchedAt);
+      if (acceptSnapshot(snap) === false) throw new Error(older ? 'That sync is older than what Brightside already has' : 'Data not recognised');
+      // Pass it on to your Google script too, so email alerts and Google Calendar get the new data
+      // even when the sync bookmark itself couldn't reach Google.
+      if (backendReady()) queue('snapshot', { data: snap }, 'snapshot');
+      save(); checkAlerts(); render();
+      toast('Imported ' + snap.courses.length + ' courses ✓' + (backendReady() ? ' · sending to Google' : ''));
       return true;
     });
   }

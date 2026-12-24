@@ -1097,7 +1097,7 @@ function newToken() { P.deleteProperty('TOKEN'); setup(); }
     return (h === 0 && m <= 5) || (h === 23 && m >= 59);
   };
 
-  BS.VERSION = '1.10.0';
+  BS.VERSION = '1.10.1';
   if (typeof module !== 'undefined' && module.exports) module.exports = BS;
   root.BS = BS;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
