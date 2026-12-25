@@ -48,6 +48,15 @@ button:focus-visible{outline:3px solid #7cc2ff;outline-offset:2px}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px}
 .bonus{color:var(--moss)}.ico.s{width:16px;height:16px;vertical-align:-3px;display:inline-block}.rw{flex:none;font-weight:800;color:var(--sub);white-space:nowrap}
 .row.isle .lk{flex:none}
+body #tabs{z-index:60}body #sheet{padding-bottom:calc(env(safe-area-inset-bottom) + 96px)}
+:focus-visible{outline:3px solid var(--moss);outline-offset:2px;border-radius:10px}#sTitle:focus{outline:none}
+.note.warn{background:light-dark(#fff4d6,#4a3b16);border-radius:12px;padding:10px 12px;color:var(--ink)}
+#paused{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:24px;background:rgba(30,20,40,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}#paused>div{max-width:360px;background:light-dark(#f8f3ee,#261d31);color:var(--ink);border-radius:22px;padding:22px}#paused b{font-size:19px}#paused p{color:var(--sub);margin:8px 0 16px}
+.no3d{position:fixed;z-index:20;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 80px);background:light-dark(#fff,#2d2439);color:var(--ink);border-radius:18px;padding:14px;box-shadow:0 6px 20px rgba(0,0,0,.15);display:flex;flex-direction:column;gap:6px}.no3d span{color:var(--sub);font-size:14px}
+@media (orientation:landscape){.hud{padding-left:calc(env(safe-area-inset-left) + 12px);padding-right:calc(env(safe-area-inset-right) + 12px)}.tabs{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}#sheet{max-height:88dvh}}
+@media (min-width:700px){body #tabs{left:50%;right:auto;width:min(100%,560px);transform:translateX(-50%);border-radius:22px 22px 0 0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-iteration-count:1!important}#trip.on{animation:none!important;background:rgba(155,107,255,.22)!important}body.trip #cv{animation:none!important;filter:none!important}#trip p{animation:none!important;opacity:1!important}.wmap .pin{animation:none!important}#sBody.sl,#sBody.sr{animation:none!important}}
+
 .iconbtn[hidden]{display:none}
 .chips.fit{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;overflow:visible}.chips.fit button{justify-content:center;padding:0 6px;font-size:14px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wmap{display:block;width:100%;height:auto;margin:4px 0 10px;background:linear-gradient(#cfe6ff,#eef4ff);border-radius:20px}.wmap .wi{cursor:pointer}.wmap .wi.lk{opacity:.75}.wmap .wl{font:700 12px -apple-system,system-ui,sans-serif;fill:#3c2b45}.wmap .pin{animation:pinb 1.2s ease-in-out infinite}@keyframes pinb{50%{transform:translateY(-4px)}}
@@ -163,7 +172,7 @@ body.trip #cv{animation:tripcv 7.2s ease-in-out;transform-origin:50% 50%}
 <div id="scrim"></div>
 <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sTitle">
   <div class="grab"></div>
-  <div class="shd"><h2 id="sTitle"></h2><button class="done" id="sClose">Done</button></div>
+  <div class="shd"><h2 id="sTitle" tabindex="-1"></h2><button class="done" id="sClose">Done</button></div>
   <div id="sBody"></div>
 </section>
 <div id="toast" role="status"></div>
@@ -173,10 +182,11 @@ body.trip #cv{animation:tripcv 7.2s ease-in-out;transform-origin:50% 50%}
 <script>
 {
 'use strict';
-const APP_VER='5.2';
+const APP_VER='5.3';
 /* Feedback goes to this address (set by the owner). Empty = feedback form shows a not-set-up note. */
 const FEEDBACK_TO='';
 const CHANGELOG=[
+{v:'5.3',items:['Harvest all: when 2 or more beds are ready, tap the bar above the tabs to harvest them all at once.','Plant all: the planting screen can fill every empty bed with your last mushroom in one tap.','Safer saves: if your phone refuses to save, the game trims old backups, retries and tells you. Opening the game in a second window pauses the first, so they can never overwrite each other.','Steadier game: a glitch in one frame can no longer stop saving, and the island rebuilds itself if your phone drops the 3D graphics. If 3D cannot load at all, you get a clear message and can still open your beds.','Messages no longer cover each other: they now wait their turn.','Swipe a menu down by its top bar to close it.','Battery saver in Settings, and the island draws at 30 fps by itself when you are not touching it.','Golden shroomlings wait while a menu is open, so you do not miss them.','Auto-replant tells you when it runs out of coins instead of silently stopping.','Big numbers past a trillion now read properly (Qa, Qi, Sx…).','Save codes still work if Notes or Messages wrapped them onto several lines.','Better for screen readers and keyboards, and calmer effects when Reduce Motion is on.','Settings shows how much storage your saves use, and reminds you to save a backup file every couple of weeks.','Skipping orders now has a short cooldown.']},
 {v:'5.2',items:['Grow methods are now learned: a new Methods branch in Research teaches bucket tek, grow bags, jars, monotubs, straw columns, log inoculation and the Martha tent. Upgrades → Methods shows them all. Beds already using a method keep it.','Reaching a new island takes real work: each island has mastery goals (level, island size, island upgrades and native harvests) before its relic culture will grow, and you need to grow 3 relics to make the journey. The map shows your progress.','The Mysterious Culture now needs level 45 and the Heated Benches research from Frostpeak, so ascending is a long-term goal.','A full balance pass: island bonuses, island upgrades, perks, golden shroomlings, daily rewards, grow methods and ascension boosts were toned down where they stacked too high. Star Spores are a bit rarer and perks cost more.','Plant trees and other scenery on any plot of the island, not just around the edge. Tap a wild plot and choose Plant scenery.','Mossy Hollow is now a deep, misty forest with darker moss, toadstools and drifting spores.','Backups stay small: fewer copies, no duplicates, and old ones are trimmed if storage gets full.','Settings are grouped into sections.']},
 {v:'5.1',items:['A real world map: tap any island to fly there. The map button shows up once the next island is close.','Every island has its own research (a new Islands branch), its own upgrades (Upgrades → This island) and two native mushrooms that only grow there. 12 new species in all.','Coins, level, gear and the main research trees still go everywhere with you.','Shroomlings walk faster, rest less, wander the whole island, and hop over anything they cannot walk around, so no corner gets skipped.','Shroomlings no longer get in the way: taps always go to the plot underneath them. Press and hold one to boop it.','Tidier menus: Upgrades and Market now have tabs, extra bed options fold into More options, and the ground has fewer weeds.','On a phone, the famous secret code can be typed as a farm name.']},
 {v:'5.0',items:['Six islands to explore. Each one has its own look, bonuses and beds. Reach a new island by growing and eating a strange relic culture on the one before it. Open the world map with the new map button at the top.','Eight grow methods: raised beds, buckets, grow bags, jars, monotubs, straw columns, hardwood logs and a Martha tent. Each one changes speed, harvest size and mold risk, and some mushrooms love certain methods.','Flip between your beds with the arrows at the top of a bed, or swipe left and right.','Ascending now gives Star Spores. Spend them in the Mycelial Network (Cookbook, Spores tab) on permanent perks.','28 feats to unlock, including some secrets hidden around the island.','A daily gift that grows with your streak, three daily tasks, a special mushroom of the day that sells for double, and golden shroomlings that visit while you play.','Beds that sit ready for more than 8 hours go overripe and sell for less, so check in!','Customize your farm: name it, and pick the menu color, shroomling caps, bed wood, shed roof and market awning.','Move the trees, shed, stall and pond around the edge of the island, or swap any scenery for something else.','Shroomlings now walk around decor and lab walls instead of through them.','The top buttons sit a little lower.']},
@@ -382,7 +392,7 @@ const RINFO={pine:['Old Pine','Shade for the beds and a home for a very loud red
 
 /* ---------------- helpers ---------------- */
 function h3(a,b,c){let h=(Math.imul(a|0,374761393)+Math.imul(b|0,668265263)+Math.imul(c|0,1013904223))|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
-function fmt(n){n=Math.floor(n);if(n<1e4)return n.toLocaleString('en-US');const u=['K','M','B','T'];let i=-1;while(n>=1e3&&i<3){n/=1e3;i++}return(n<100?n.toFixed(1):Math.round(n))+u[i]}
+function fmt(n){n=Math.floor(n);if(n<1e4)return n.toLocaleString('en-US');const u=['K','M','B','T','Qa','Qi','Sx','Sp','Oc','No','Dc'];let i=-1;while(n>=1e3&&i<10){n/=1e3;i++}return(n<100?n.toFixed(1):Math.round(n))+u[i]}
 function fmtT(s){s=Math.max(0,Math.ceil(s));if(s<60)return s+'s';const m=Math.floor(s/60),r=s%60;if(m<60)return m+'m'+(r&&m<10?' '+r+'s':'');const h=Math.floor(m/60);if(h<48)return h+'h '+(m%60)+'m';return Math.floor(h/24)+'d '+(h%24)+'h'}
 function ago(t){const s=(Date.now()-t)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+' min ago';if(s<86400)return Math.floor(s/3600)+' h ago';return new Date(t).toLocaleDateString()}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -391,7 +401,7 @@ function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 function emptyTiles(size){const tiles={};for(let x=1;x<=size;x++)for(let y=1;y<=size;y++)tiles[x+','+y]={k:'wild'};return tiles}
 function fresh(){const home=newIsl();
  const up={};UP.forEach(u=>up[u.id]=0);
- return{v:5,coins:25,xp:0,lvl:1,sp:0,rep:0,asc:0,myst:0,cook:{},isl:{home},cur:'home',unl:{home:1},size:5,tiles:home.tiles,up,res:{done:{},cur:null,quiz:{},q:{}},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{},gold:0,quests:0,boop:0,mused:{}},opt:{snd:1,mus:1,tod:0,px:3,intro:0},seenVer:APP_VER,inst:0,savedAt:Date.now(),created:Date.now(),lastSp:'pearl',
+ return{v:5,coins:25,xp:0,lvl:1,sp:0,rep:0,asc:0,myst:0,cook:{},isl:{home},cur:'home',unl:{home:1},size:5,tiles:home.tiles,up,res:{done:{},cur:null,quiz:{},q:{}},deco:{},ords:[],stats:{harv:0,earned:0,contam:0,orders:0,play:0,bySp:{},gold:0,quests:0,boop:0,mused:{}},opt:{snd:1,mus:1,tod:0,px:3,intro:0,eco:0,tips:0},seenVer:APP_VER,inst:0,savedAt:Date.now(),created:Date.now(),lastSp:'pearl',
   star:0,perk:{},ach:{},eggs:{},relic:{},runEarned:0,daily:null,style:{accent:'moss',cap:'lav',wood:'oak',roof:'red',awn:'red',name:''}}}
 let G=fresh();
 const R=id=>!!G.res.done[id];
@@ -461,7 +471,7 @@ function sanitize(o){
  const s=o.stats||{};for(const k of['harv','earned','contam','orders','play','gold','quests','boop'])f.stats[k]=n(s[k],0,1e18,0);
  if(s.bySp&&typeof s.bySp==='object')for(const sp of SP){const c=n(s.bySp[sp.id],0,1e12,0);if(c)f.stats.bySp[sp.id]=c}
  if(s.mused&&typeof s.mused==='object')for(const m of BM)if(s.mused[m.id])f.stats.mused[m.id]=1;
- const op=o.opt||{};f.opt={snd:op.snd===0?0:1,mus:op.mus===0?0:1,tod:[0,1,2].includes(op.tod)?op.tod:0,px:[2,3,4].includes(op.px)?op.px:3,intro:op.intro?1:0};
+ const op=o.opt||{};f.opt={snd:op.snd===0?0:1,mus:op.mus===0?0:1,tod:[0,1,2].includes(op.tod)?op.tod:0,px:[2,3,4].includes(op.px)?op.px:3,intro:op.intro?1:0,eco:op.eco?1:0,tips:op.tips?1:0};
  f.seenVer=typeof o.seenVer==='string'?o.seenVer.slice(0,12):'';
  f.savedAt=n(o.savedAt,0,Date.now()+864e5,Date.now());f.created=n(o.created,0,Date.now()+864e5,Date.now());
  f.lastSp=SPM[o.lastSp]?o.lastSp:'pearl';
@@ -471,24 +481,24 @@ function sanitize(o){
  if(o.eggs&&typeof o.eggs==='object')for(const k of['koi','moon','chim','boop','spin','code','mid'])if(o.eggs[k])f.eggs[k]=1;
  if(o.relic&&typeof o.relic==='object')for(const sp of SP)if(sp.relic){const c=Math.floor(n(o.relic[sp.id],0,99,0));if(c)f.relic[sp.id]=c}
  const D=o.daily;if(D&&typeof D==='object'&&typeof D.day==='string'&&Array.isArray(D.quests)&&SPM[D.feat]){const qs=D.quests.filter(q=>q&&typeof q==='object'&&typeof q.t==='string'&&['harv','hall','ord','plant','mist','gold','taste'].includes(q.t)&&(!q.sp||SPM[q.sp])).slice(0,3).map(q=>({t:q.t,sp:q.sp||undefined,n:Math.floor(n(q.n,1,999,1)),have:Math.floor(n(q.have,0,999,0)),done:q.done?1:0}));
-  f.daily={day:D.day.slice(0,12),streak:Math.floor(n(D.streak,1,1e5,1)),quests:qs,feat:D.feat,gift:D.gift?1:0,all:D.all?1:0}}
+  f.daily={day:D.day.slice(0,12),dn:Math.floor(n(D.dn,0,1e6,0)),streak:Math.floor(n(D.streak,1,1e5,1)),quests:qs,feat:D.feat,gift:D.gift?1:0,all:D.all?1:0}}
  const st=o.style||{};for(const k of['accent','cap','wood','roof','awn'])if(STYLE[k][st[k]])f.style[k]=st[k];f.style.name=typeof st.name==='string'?st.name.slice(0,24):'';
  f.newMeth=o.newMeth?1:0;bindTo(f);return f}
 let lsOK=true;
 function lsGet(k){try{return localStorage.getItem(k)}catch(e){lsOK=false;return null}}
-function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){lsOK=false;return false}}
+function lsSet(k,v){try{localStorage.setItem(k,v);lsOK=true;return true}catch(e){lsOK=false;return false}}
 function getBackups(){try{const a=JSON.parse(lsGet(BK)||'[]');return Array.isArray(a)?a.filter(b=>b&&typeof b.env==='string'&&typeof b.t==='number'):[]}catch(e){return[]}}
-function snapshot(why,env){env=env||pack();const a=getBackups();if(a[0]&&a[0].env===env)return;
+function snapshot(why,env){if(PAUSED)return;env=env||pack();const a=getBackups();if(a[0]&&a[0].env===env)return;
  a.unshift({t:Date.now(),why:String(why).slice(0,40),coins:G.coins,lvl:G.lvl,env});
  const auto=a.filter(b=>b.why==='Auto backup'),other=a.filter(b=>b.why!=='Auto backup'&&!/^Before update/.test(b.why)),upd=a.filter(b=>/^Before update/.test(b.why));
  let keep=[...auto.slice(0,3),...other.slice(0,3),...upd.slice(0,1)].sort((x,y)=>y.t-x.t);
  while(keep.length>1&&JSON.stringify(keep).length>1.5e6)keep.pop();
  if(!lsSet(BK,JSON.stringify(keep))){keep=keep.slice(0,2);lsSet(BK,JSON.stringify(keep))}}
-function saveLocal(){lsSet(KEY,pack())}
+function saveLocal(){if(PAUSED||HANDOFF)return;if(!lsSet(KEY,pack()))saveFailed()}
 function loadLocal(){const raw=lsGet(KEY)||'';const g=unpack(raw);if(g)return{g,raw};for(const b of getBackups()){const x=unpack(b.env);if(x)return{g:x,raw:b.env}}return null}
 const cloud={st:IN_CLAUDE?'connecting':'off',ref:null,last:0,busy:false,rev:-1};
 let rev=0;const bump=()=>{rev++};
-function cloudSave(){if(!cloud.ref||cloud.busy||cloud.rev===rev)return;cloud.busy=true;const r=rev,env=pack();
+function cloudSave(){if(PAUSED||!cloud.ref||cloud.busy||cloud.rev===rev)return;cloud.busy=true;const r=rev,env=pack();
  cloud.ref.set({env,savedAt:G.savedAt,lvl:G.lvl}).then(()=>{cloud.rev=r;cloud.last=Date.now();cloud.st='ok'}).catch(e=>{cloud.st=e&&e.code==='quota_exceeded'?'full':'err'}).finally(()=>{cloud.busy=false})}
 async function cloudInit(){
  try{if(!IN_CLAUDE){cloud.st='off';return}const C=window.claude;
@@ -704,16 +714,16 @@ function questReward(){return Math.round(Math.max(50*G.lvl,rateH()*.2))}
 function questProg(type,spid){const D=G.daily;if(!D||quiet)return;for(const q of D.quests){if(q.done||q.t!==type||(q.sp&&q.sp!==spid))continue;q.have++;if(q.have>=q.n){q.done=1;const c=questReward();G.coins+=c;G.stats.earned+=c;G.runEarned+=c;G.stats.quests=(G.stats.quests||0)+1;ev('quest',[questText(q),c]);
   if(D.quests.every(x=>x.done)&&!D.all){D.all=1;G.star++;ev('allq')}}}}
 let giftPending=false;
-function checkDaily(){const today=dayKey();if(G.daily&&G.daily.day===today)return;const y=new Date();y.setDate(y.getDate()-1);const streak=G.daily&&G.daily.day===dayKey(y)?G.daily.streak+1:1;
- const un=SP.filter(s=>spUnlocked(s)&&!s.relic&&!s.nat&&s.id!=='myst');G.daily={day:today,streak,quests:genQuests(),feat:rnd(un).id,gift:0,all:0};giftPending=true;bump()}
+function checkDaily(){const today=dayKey();if(G.daily&&G.daily.day===today)return;if(G.daily&&G.daily.dn&&dayNum(new Date())<G.daily.dn)return;const y=new Date();y.setDate(y.getDate()-1);const streak=G.daily&&G.daily.day===dayKey(y)?G.daily.streak+1:1;
+ const un=SP.filter(s=>spUnlocked(s)&&!s.relic&&!s.nat&&s.id!=='myst');G.daily={day:today,dn:dayNum(new Date()),streak,quests:genQuests(),feat:rnd(un).id,gift:0,all:0};giftPending=true;bump()}
 function giftAmount(){return Math.round(Math.max(60*G.lvl,rateH()*.3)*(.6+.15*Math.min(G.daily.streak,7)))}
 function giftSheet(){const D=G.daily,c=giftAmount(),star=D.streak%7===0;openSheet('gift','Daily gift','<div class="big">'+pix('star')+'<div class="tx"><b>Day '+D.streak+' in a row</b><small>Come back tomorrow to grow your streak. Every 7th day brings a Star Spore.</small></div></div><div class="kv"><div><small>Gift</small><b>$'+fmt(c)+(star?' + 1 '+starI():'')+'</b></div><div><small>Today’s special</small><b>'+esc(SPM[D.feat].n)+' ×1.5</b></div></div><h3>Today’s tasks</h3>'+D.quests.map(q=>'<div class="row"><div class="tx"><b>'+esc(questText(q))+'</b><small>Reward about $'+fmt(questReward())+'</small></div></div>').join('')+'<p class="note">Finish all three for a Star Spore. Tasks are in the Market tab.</p><button class="btn wide" data-a="claimgift">Collect</button>')}
 
 /* ---- golden shroomling visitor ---- */
 const GOLD={on:false,x:0,y:0,life:0,next:200+Math.random()*200,ph:0};
 let BOOST_UNTIL=0;
-function goldTick(dt){if(GOLD.on){GOLD.life-=dt;GOLD.ph+=dt*8;const a=GOLD.ph*.13;GOLD.x+=Math.cos(a)*dt*3;GOLD.y+=Math.sin(a*1.3)*dt*3;GOLD.x=clamp(GOLD.x,V+1,(G.size+1)*V-4);GOLD.y=clamp(GOLD.y,V+1,(G.size+1)*V-4);if(GOLD.life<=0){GOLD.on=false;GOLD.next=(240+Math.random()*240)/(1+.3*pk('luck'))}return}
- if(G.lvl<2)return;GOLD.next-=dt;if(GOLD.next<=0){GOLD.on=true;GOLD.life=25;GOLD.x=V+2+Math.random()*(G.size*V-6);GOLD.y=V+2+Math.random()*(G.size*V-6);snd('gold');toast('A golden shroomling is visiting! Tap it')}}
+function goldTick(dt){if(GOLD.on){if(!curSheet)GOLD.life-=dt;GOLD.ph+=dt*8;const a=GOLD.ph*.13;GOLD.x+=Math.cos(a)*dt*3;GOLD.y+=Math.sin(a*1.3)*dt*3;GOLD.x=clamp(GOLD.x,V+1,(G.size+1)*V-4);GOLD.y=clamp(GOLD.y,V+1,(G.size+1)*V-4);if(GOLD.life<=0){GOLD.on=false;GOLD.next=(240+Math.random()*240)/(1+.3*pk('luck'))}return}
+ if(G.lvl<2||curSheet)return;GOLD.next-=dt;if(GOLD.next<=0){GOLD.on=true;GOLD.life=25;GOLD.x=V+2+Math.random()*(G.size*V-6);GOLD.y=V+2+Math.random()*(G.size*V-6);snd('gold');toast('A golden shroomling is visiting! Tap it')}}
 function claimGold(){if(!GOLD.on)return;GOLD.on=false;GOLD.next=(240+Math.random()*240)/(1+.3*pk('luck'));G.stats.gold=(G.stats.gold||0)+1;questProg('gold');const lm=1+.25*pk('luck'),r=Math.random();snd('l');
  if(r<.45){const c=Math.round(Math.max(100*G.lvl,rateH()*.15)*lm);G.coins+=c;G.stats.earned+=c;G.runEarned+=c;toast('Coin shower! +$'+fmt(c))}
  else if(r<.8){BOOST_UNTIL=Date.now()+45000*lm;toast('Spore storm! Everything grows 2× faster for '+Math.round(45*lm)+' seconds')}
@@ -1035,7 +1045,7 @@ function critGeo(cap){if(R3.cg[cap])return R3.cg[cap];const co=[];for(let a=0;a<
  const g=buildGeo(toMap(co));for(const k of['lit','glow'])if(g[k])g[k].translate(-1.5,0,-1.5);return R3.cg[cap]=g}
 const RAINBOW=[0xff6b6b,0xffb84d,0xf5e663,0x6fd68a,0x5b9bff,0xb48cff];
 function critCap(i){return Date.now()<RAINBOW_UNTIL||G.style.cap==='rainbow'?RAINBOW[i%6]:STYLE.cap[G.style.cap][1]}
-function init3d(){if(!HAS3D){toast('This device cannot show the 3D island');return}
+function init3d(){if(!HAS3D){setTimeout(no3d,600);return}
  const r=new THREE.WebGLRenderer({canvas:cv,antialias:false,alpha:true,powerPreference:'high-performance'});r.setClearColor(0x000000,0);r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFShadowMap;
  const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(36,1,.5,6000),hemi=new THREE.HemisphereLight(0xfff4e0,0x6a7a4a,.85),sun=new THREE.DirectionalLight(0xffffff,.75);
  sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;scene.add(hemi,sun,sun.target);
@@ -1113,7 +1123,7 @@ let FF=[];const _m4=()=>new THREE.Matrix4(),_c=()=>new THREE.Color();let M4=null
 function lightsFrame(n){const L=[...LIGHTS];for(const k in G.tiles){const t=G.tiles[k],[tx,ty]=k.split(',').map(Number),bx=tx*V,by=ty*V;if(t.k==='deco'&&t.id==='lamp')L.push([bx+5.5,8,by+5.5,0xffc870,1.3]);else if(t.k==='bed'&&t.lab)L.push([bx+5,7,by+5,t.sp==='myst'?0xb48cff:0xcfe6ff,.8]);else if(t.k==='bed'&&t.sp==='myst'&&t.st!=='empty')L.push([bx+5,6,by+5,0xb48cff,1])}
  const cx=CAM.x,cz=CAM.z;L.sort((a,b)=>Math.hypot(a[0]-cx,a[2]-cz)-Math.hypot(b[0]-cx,b[2]-cz));
  R3.pls.forEach((p,i)=>{const l=L[i];if(!l||n<.25){p.intensity=0;return}p.position.set(l[0],l[1],l[2]);p.color.setHex(l[3]);p.intensity=l[4]*Math.min(1,(n-.25)/.4)*(1+.06*Math.sin(tm*7+i))})}
-function render(dt){tm+=dt;const n=nightLevel();night=n;if((n>.4)!==(lastNight>.4)&&lastNight>=0)staticDirty=true;lastNight=n;setSky();if(!R3)return;
+function render(dt){tm+=dt;const n=nightLevel();night=n;if((n>.4)!==(lastNight>.4)&&lastNight>=0)staticDirty=true;lastNight=n;setSky();if(!R3||GLLOST)return;
  camUpdate(dt);syncAcc+=dt;if(staticDirty||syncAcc>.25){syncAcc=0;sync3d()}
  const H=R3.hemi,S=R3.sun;H.intensity=.85-.48*n;H.color.setRGB(1-.45*n,.96-.38*n,.88-.05*n);H.groundColor.setRGB(.42-.25*n,.48-.25*n,.29-.05*n);S.intensity=.75-.55*n;S.color.setRGB(1-.4*n,1-.32*n,1);lightsFrame(n);
  R3.stars.material.opacity=clamp((n-.3)/.4,0,1);
@@ -1171,10 +1181,10 @@ function harvest(k){const t=G.tiles[k];if(!t||t.k!=='bed'||t.st!=='ready')return
  G.coins+=val;G.stats.earned+=val;G.runEarned+=val;G.stats.harv++;questProg('harv',sp.id);questProg('hall');if(sp.relic){G.relic[sp.id]=(G.relic[sp.id]||0)+1;ev('relic',sp.id)}if(sp.nat&&G.isl[ISL])G.isl[ISL].nh=(G.isl[ISL].nh||0)+1;G.stats.bySp[sp.id]=(G.stats.bySp[sp.id]||0)+1;addXp(sp.xp);
  for(let i=0;i<G.ords.length;i++){const o=G.ords[i];if(o.sp!==sp.id)continue;o.have++;if(o.have>=o.n){const r=Math.round(o.r*priceM()*orderM());G.coins+=r;G.stats.earned+=r;G.runEarned+=r;G.stats.orders++;questProg('ord');G.rep++;if(G.rep%5===0){G.sp++;ev('rep',G.rep)}addXp(Math.round(sp.xp*o.n*(o.rush?1.5:1)));ev('order',[o.who,r]);G.ords[i]=newOrder()}break}
  if(sp.id==='myst'){G.myst++;ev('myst')}
- t.fl++;t.ov=0;if(t.fl<flushes(t)){t.st='grow';t.p=.6;t.cz=-1}else{const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last)}
+ t.fl++;t.ov=0;if(t.fl<flushes(t)){t.st='grow';t.p=.6;t.cz=-1}else{const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab&&!plant(k,last)&&!quiet&&SPM[last]&&G.coins<spawnCost(SPM[last]))replantMsg()}
  bump();return val}
 function cleanCost(t){return R('s2')?0:Math.round(2+SPM[t.sp].c/2)}
-function autoClean(k){const t=G.tiles[k];if(!t||t.st!=='contam')return;const c=cleanCost(t);if(G.coins<c)return;G.coins-=c;const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab)plant(k,last);bump()}
+function autoClean(k){const t=G.tiles[k];if(!t||t.st!=='contam')return;const c=cleanCost(t);if(G.coins<c)return;G.coins-=c;const last=t.sp;Object.assign(t,{st:'empty',sp:null,p:0,fl:0,cz:-1});if(G.up.lab&&!plant(k,last)&&!quiet&&SPM[last]&&G.coins<spawnCost(SPM[last]))replantMsg();bump()}
 function growTiles(dt){for(const k in G.tiles){const t=G.tiles[k];if(t.k!=='bed')continue;if(t.st==='ready'&&!t.lab){t.ov=(t.ov||0)+dt;continue}if(t.st!=='grow')continue;const sp=SPM[t.sp];t.p+=dt*growRate(t,sp);
   if(t.cz>=0&&t.p>=t.cz){t.st='contam';t.p=t.cz;G.stats.contam++;ev('contam',k)}else if(t.p>=1){t.p=1;t.st='ready';t.ov=0}}}
 function grow(dt){for(const id in G.isl)withIsl(id,()=>growTiles(dt));
@@ -1271,7 +1281,8 @@ function makeThumbs(){for(const s of SP)TH[s.id]=thumbFrom(o=>{for(let x=1;x<9;x
 /* ---------------- HUD & UI ---------------- */
 $('#icoCoin').innerHTML=pix('coin');$('#hSet').innerHTML=pix('gear','big');$('#hRot').innerHTML=pix('rot','big');$('#hMap').innerHTML=pix('home','big');
 document.querySelectorAll('[data-i]').forEach(e=>e.outerHTML=pix(e.dataset.i));
-let toastT=0;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>e.classList.remove('on'),2600)}
+let toastT=0;const TQ=[];function toast(m){m=String(m);if(TQ.includes(m))return;if(TQ.length>=4)TQ.splice(1,1);TQ.push(m);if(TQ.length===1)toastNext()}
+function toastNext(){const e=$('#toast');if(!TQ.length){e.classList.remove('on');return}e.textContent=TQ[0];e.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>{TQ.shift();e.classList.remove('on');if(TQ.length)setTimeout(toastNext,200)},TQ.length>1?2000:2600)}
 let moveFrom=null;
 function hud(){{const m=$('#hMap'),show=G.lvl>=10||Object.keys(G.unl).length>1;if(m.hidden===show)m.hidden=!show}$('#coins').textContent=fmt(G.coins);{const lv=$('#lvl'),h=G.lvl+(G.asc?'<span class="ascb">'+pix('star')+G.asc+'</span>':'');if(lv.dataset.h!==h){lv.innerHTML=h;lv.dataset.h=h}}$('#xpb').style.width=clamp(G.xp/need(G.lvl)*100,0,100)+'%';
  $('#dotUp').classList.toggle('on',UP.some(u=>(!u.req||R(u.req))&&G.up[u.id]<u.max&&G.coins>=upCost(u)));
@@ -1279,13 +1290,14 @@ function hud(){{const m=$('#hMap'),show=G.lvl>=10||Object.keys(G.unl).length>1;i
  const chip=$('#chip');let h='';
  if(moveFrom)h=pix('move')+'<span>'+(moveFrom.startsWith('r:')?'Tap a spot around the edge':'Tap a plot to move it there')+' · tap here to cancel</span>';
  else if(!G.stats.harv){const anyPlanted=Object.values(G.tiles).some(t=>t.k==='bed'&&t.st!=='empty');h=pix('farm')+'<span>'+(anyPlanted?'Tap a sparkling bed to harvest':'Tap an empty bed to plant')+'</span>'}
+ else if(G.lvl>=2&&readyCount()>=2)h=pix('farm')+'<span>Harvest all '+readyCount()+' ready beds</span>';
  else if(G.ords[0]){const o=G.ords[0],s=SPM[o.sp];h='<img alt="" src="'+TH[s.id]+'"><span>'+(o.rush?'Rush · ':'')+esc(o.who)+': '+o.have+'/'+o.n+' '+esc(s.n)+'</span><i class="mini"><i style="width:'+Math.round(o.have/o.n*100)+'%"></i></i>'}
  if(chip.dataset.h!==h){chip.innerHTML=h;chip.dataset.h=h}chip.style.display=h?'flex':'none'}
 const sheet=$('#sheet'),scrim=$('#scrim');let sheetTick=null,ctxTile=null,curSheet='',confirmK='';
 let sheetOpenedAt=0;
-function openSheet(id,title,html,tick){if(!sheet.classList.contains('open'))sheetOpenedAt=performance.now();const same=curSheet===id;curSheet=id;$('#sTitle').textContent=title;$('#sBody').innerHTML=html;if(!same)sheet.scrollTop=0;sheet.classList.add('open');scrim.classList.add('on');sheetTick=tick||null;confirmK=''}
-function closeSheet(){replantMode=false;sheet.classList.remove('open');scrim.classList.remove('on');sheetTick=null;curSheet='';if(!moveFrom)ctxTile=null;setTab('farm')}
-let curTab='farm';function setTab(t){curTab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t))}
+function openSheet(id,title,html,tick){if(!sheet.classList.contains('open'))sheetOpenedAt=performance.now();const same=curSheet===id;curSheet=id;$('#sTitle').textContent=title;$('#sBody').innerHTML=html;if(!same)sheet.scrollTop=0;if(!sheet.classList.contains('open')){lastFocus=document.activeElement;setTimeout(()=>{if(sheet.classList.contains('open')&&!sheet.contains(document.activeElement))$('#sTitle').focus({preventScroll:true})},60)}sheet.classList.add('open');scrim.classList.add('on');sheetTick=tick||null;confirmK=''}
+function closeSheet(){const wasOpen=sheet.classList.contains('open');replantMode=false;sheet.classList.remove('open');if(wasOpen&&lastFocus&&lastFocus!==document.body&&document.contains(lastFocus))try{lastFocus.focus({preventScroll:true})}catch(e){}lastFocus=null;scrim.classList.remove('on');sheetTick=null;curSheet='';if(!moveFrom)ctxTile=null;setTab('farm')}
+let curTab='farm';function setTab(t){curTab=t;document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.tab===t;b.classList.toggle('on',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')})}
 const TABS=['farm','up','rs','mk','cb'],TABOF={up:'up',rs:'rs',rn:'rs',mk:'mk',cb:'cb',cbsp:'cb',st:'cb',perk:'cb',ach:'cb'};
 function goTab(t,dir){if(t==='farm'){closeSheet();return}({up:upSheet,rs:rsSheet,mk:mkSheet,cb:cbSheet})[t]();if(dir){const b=$('#sBody');b.classList.remove('sl','sr');void b.offsetWidth;b.classList.add(dir>0?'sl':'sr')}}
 let swp=null;function swStart(e){const p=e.touches?e.touches[0]:e;swp=e.target.closest('.chips,textarea,input')?null:{x:p.clientX,y:p.clientY}}
@@ -1294,7 +1306,7 @@ function pips(l,max){if(max>12)return'<span class="pips"><i class="on" style="wi
 function spLockText(s){if(s.isl&&ISL!==s.isl)return'Grows only on '+ISLM[s.isl].n;if(s.relic&&!mastered(s.isl))return'Finish '+ISLM[s.isl].n+'’s mastery goals first ('+goals(s.isl).filter(x=>x[1]).length+' of 4). See the map';if(s.l>G.lvl)return'Unlocks at level '+s.l;if(s.res&&!R(s.res))return'Needs '+RM[s.res].n+' research';return''}
 function spCard(s,t){const lk=spLockText(s),labOnly=s.lab&&!(t&&t.lab),lock=!!lk||labOnly;return'<div class="card'+(lock?' lock':'')+'"><button style="display:contents" data-a="'+(lock?'locked':'plant')+'" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'"><b>'+esc(s.n)+'</b><small>'+(lk?lk+'<br>sells $'+fmt(sell(s,t)):labOnly?'Lab bays only<br>sells $'+fmt(sell(s,{lab:1})):'$'+fmt(spawnCost(s))+' spawn · '+fmtT(t?1/growRate({lab:t.lab,m:t.m,p:.5},s):s.t/speedM())+'<br>sells $'+fmt(sell(s,t))+' ×'+flushes(t)+' flushes'+(islBonus(s)*methGood(t,s)>1?'<br><b class="bonus">Bonus here ×'+(Math.round(islBonus(s)*methGood(t,s)*100)/100)+'</b>':''))+'</small></button>'+(lock?'<span class="lk">'+pix('lock')+'</span>':'')+'<button class="inf" data-a="spinfo" data-id="'+s.id+'" aria-label="About '+esc(s.n)+'">i</button></div>'}
 let replantMode=false;
-function pickerSheet(k,re){ctxTile=k;replantMode=!!re;const t=G.tiles[k];openSheet('pick',re?'Change mushroom':t.lab?'Plant a lab bay':'Plant a bed',(re?'':bedNav(k))+(!t.lab&&!re?'<button class="methrow" data-a="meth"><i class="swatch meth m-'+meth(t).id+'"></i><span><b>'+esc(meth(t).n)+'</b><small>'+(BM.filter(methOK).length>1?BM.filter(methOK).length+' grow methods learned · tap to switch':'Learn more grow methods in Research')+'</small></span>'+(G.newMeth?'<em class="new">New</em>':'')+'<em class="chev">›</em></button>':'')+'<p class="note">You have $'+fmt(G.coins)+'. '+(re?'Switching starts this '+(t.lab?'lab bay':'bed')+' over from colonizing, and the old spawn is not refunded.':'Each '+(t.lab?'lab bay':'bed')+' fruits '+flushes(t)+' times, then it is spent. Rare mushrooms unlock as you level up and research.')+'</p><div class="grid">'+SP.filter(s=>s.nat?s.isl===ISL:(!s.isl||G.unl[s.isl]&&!G.unl[s.relic])).map(s=>spCard(s,t)).join('')+'</div>'+(re?'<button class="btn ghost wide" data-a="back2">Keep the current mushroom</button>':tileActions(k)))}
+function pickerSheet(k,re){ctxTile=k;replantMode=!!re;const t=G.tiles[k];openSheet('pick',re?'Change mushroom':t.lab?'Plant a lab bay':'Plant a bed',(re?'':bedNav(k))+(!t.lab&&!re?'<button class="methrow" data-a="meth"><i class="swatch meth m-'+meth(t).id+'"></i><span><b>'+esc(meth(t).n)+'</b><small>'+(BM.filter(methOK).length>1?BM.filter(methOK).length+' grow methods learned · tap to switch':'Learn more grow methods in Research')+'</small></span>'+(G.newMeth?'<em class="new">New</em>':'')+'<em class="chev">›</em></button>':'')+plantAllBtn(t,re)+'<p class="note">You have $'+fmt(G.coins)+'. '+(re?'Switching starts this '+(t.lab?'lab bay':'bed')+' over from colonizing, and the old spawn is not refunded.':'Each '+(t.lab?'lab bay':'bed')+' fruits '+flushes(t)+' times, then it is spent. Rare mushrooms unlock as you level up and research.')+'</p><div class="grid">'+SP.filter(s=>s.nat?s.isl===ISL:(!s.isl||G.unl[s.isl]&&!G.unl[s.relic])).map(s=>spCard(s,t)).join('')+'</div>'+(re?'<button class="btn ghost wide" data-a="back2">Keep the current mushroom</button>':tileActions(k)))}
 function tileActions(k){const t=G.tiles[k];let h='<button class="btn ghost wide" data-a="move">Move '+(t.k==='deco'?'it':t.lab?'this lab bay':'this bed')+'</button>';
  if(t.k==='bed'&&!t.lab&&t.st==='empty'&&R('l1')){const c=newLabCost(k);h+='<button class="btn ghost wide" data-a="tolab" '+(G.coins<c?'disabled':'')+'>'+(!labCount()?'Convert into your first lab':nextToLab(k)?'Expand the lab building here':'Start a new lab building here')+' · $'+fmt(c)+'</button>'}return h}
 const STAGE=(p,s)=>p<.4?['Colonizing','Mycelium is spreading through the '+(s&&s.soil?'soil around the oak roots.':'substrate.')]:p<.6?['Pinning','Tiny pins are forming.']:p<1?['Fruiting',s&&s.soil?'Truffles are swelling underground.':'Caps are growing. Almost there.']:['Ready','Ready to harvest!'];
@@ -1347,7 +1359,7 @@ function stSheet(){const s=G.stats;openSheet('st','Farm stats',bookChips('st')+'
 function coinSheet(){let rate=0;for(const k in G.tiles){const t=G.tiles[k];if(t.k==='bed'&&(t.st==='grow'||t.st==='ready')){const s=SPM[t.sp];rate+=sell(s,t)*growRate({lab:t.lab,p:.7},s)/.4}}
  openSheet('coin','Coins','<div class="big">'+pix('coin')+'<div class="tx"><b>$'+fmt(G.coins)+'</b><small>About $'+fmt(rate*3600)+' an hour from your current beds</small></div></div><div class="kv"><div><small>Yield</small><b>×'+yieldM().toFixed(2)+'</b></div><div><small>Price</small><b>×'+priceM().toFixed(2)+'</b></div><div><small>Speed</small><b>×'+speedM().toFixed(2)+'</b></div><div><small>Contamination</small><b>'+Math.round(contamP()*1000)/10+'%</b></div></div><p class="note">Coins come from harvests and orders. There are no real-money purchases in this game.</p>')}
 function lvlSheet(){const nx=SP.find(s=>s.l>G.lvl);openSheet('lvl','Level '+G.lvl,'<div class="prog"><i style="width:'+Math.round(G.xp/need(G.lvl)*100)+'%"></i></div><p class="note">'+fmt(G.xp)+' of '+fmt(need(G.lvl))+' XP to level '+(G.lvl+1)+'. Every level gives a skill point for Research. You have '+G.sp+'.</p>'+(nx?'<div class="row"><img alt="" src="'+TH[nx.id]+'"><div class="tx"><b>Next mushroom: '+esc(nx.n)+'</b><small>At level '+nx.l+'</small></div></div>':'')+'<h3>Unlock path</h3>'+SP.filter(s=>s.l>1).map(s=>'<button class="toggle" data-a="spinfo" data-id="'+s.id+'"><span>'+esc(s.n)+'</span><i>'+(spUnlocked(s)?'Unlocked':spLockText(s))+'</i></button>').join(''))}
-function welcome(dt,earned,h,ready,lv){openSheet('wb','Welcome back','<div class="big">'+pix('help')+'<div class="tx"><b>You were away '+fmtT(dt)+'</b><small>'+(h?'Your shroomlings harvested '+h+' times':'Your beds kept growing')+(ready?' · '+ready+' bed'+(ready===1?' is':'s are')+' ready now':'')+'</small></div></div>'+(earned||lv?'<div class="kv">'+(earned?'<div><small>Earned while away</small><b>$'+fmt(earned)+'</b></div>':'')+(lv?'<div><small>Levels gained</small><b>+'+lv+'</b></div>':'')+'</div>':'<p class="note">Hire a Shroomling Helper in Upgrades to harvest while you are gone.</p>')+(dt>OFFCAP+86400*pk('nap')?'<p class="note">Growth while closed counts up to '+(3+pk('nap'))+' days.</p>':'')+'<button class="btn wide" data-a="close">Back to the farm</button>')}
+function welcome(dt,earned,h,ready,lv){openSheet('wb','Welcome back',(Object.keys(G.isl).length>1&&readyByIsl().length?'<p class="note">Ready now: '+esc(readyByIsl().join(' · '))+'</p>':'')+'<div class="big">'+pix('help')+'<div class="tx"><b>You were away '+fmtT(dt)+'</b><small>'+(h?'Your shroomlings harvested '+h+' times':'Your beds kept growing')+(ready?' · '+ready+' bed'+(ready===1?' is':'s are')+' ready now':'')+'</small></div></div>'+(earned||lv?'<div class="kv">'+(earned?'<div><small>Earned while away</small><b>$'+fmt(earned)+'</b></div>':'')+(lv?'<div><small>Levels gained</small><b>+'+lv+'</b></div>':'')+'</div>':'<p class="note">Hire a Shroomling Helper in Upgrades to harvest while you are gone.</p>')+(dt>OFFCAP+86400*pk('nap')?'<p class="note">Growth while closed counts up to '+(3+pk('nap'))+' days.</p>':'')+'<button class="btn wide" data-a="close">Back to the farm</button>')}
 const STANDALONE=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const HAS_SW=!!document.querySelector('link[rel=manifest]');
 function cbSheet(){const html=()=>bookChips('cb')+'<div class="kv"><div><small>Tasted</small><b>'+SP.filter(s=>G.cook[s.id]&&!s.relic).length+' of '+SP.filter(s=>!s.relic).length+'</b></div><div><small>Ascensions</small><b>'+G.asc+(G.asc?' · ×'+ascM().toFixed(1):'')+'</b></div></div><p class="note">Taste a mushroom you have harvested to fill in its page. Each one you taste sells for '+Math.round(15+5*pk('chef'))+'% more from then on. Relic cultures found on your islands show up here too.</p><div class="grid">'+SP.filter(s=>!s.relic||G.unl[s.isl]).map(s=>{const t=!!G.cook[s.id],can=(G.stats.bySp[s.id]||0)>0,hide=!s.relic&&!spUnlocked(s)&&!can&&!t;return'<button class="card'+(t?' tasted':'')+(hide?' lock':'')+'" data-a="cbsp" data-id="'+s.id+'"><img alt="" src="'+TH[s.id]+'" style="'+(hide?'filter:brightness(0) opacity(.35)':'')+'"><b>'+(hide?'???':esc(s.n))+'</b><small>'+(s.relic?(G.unl[s.relic]?'Journey taken':G.relic[s.id]>=3?'Ready to eat…':G.relic[s.id]?G.relic[s.id]+' of 3 grown':'Grows on '+ISLM[s.isl].n):t?'Tasted · +'+Math.round(15+5*pk('chef'))+'% price':s.id==='myst'&&G.myst?'Something strange is waiting…':can?'Ready to taste':hide?'Not discovered yet':'Harvest one first')+'</small></button>'}).join('')+'</div>';
@@ -1376,12 +1388,12 @@ function newsSheet(){const c=CHANGELOG[0];openSheet('news','What’s new in '+c.
 function introSheet(){openSheet('intro','Welcome to Shroomstead','<div class="big"><img alt="" src="'+TH.pearl+'"><div class="tx"><b>Your own floating mushroom farm</b><small>Start with three beds, two oysters and $25</small></div></div><div class="row">'+pix('farm')+'<div class="tx"><b>Tap an empty bed</b><small>Pick a mushroom and pay for the spawn. Drag to move, pinch to zoom, and twist two fingers to turn the island.</small></div></div><div class="row">'+pix('star')+'<div class="tx"><b>Tap sparkling beds</b><small>Harvest for coins and XP. Mushrooms keep growing while the game is closed.</small></div></div><div class="row">'+pix('lab')+'<div class="tx"><b>Research and upgrade</b><small>Each level gives a skill point for Research. The shed has upgrades, the stall has orders and decor.</small></div></div><div class="row">'+pix('gear')+'<div class="tx"><b>Your save is protected</b><small>Saved on this device with rolling backups'+(IN_CLAUDE?', plus a private cloud copy only you can read':', plus a backup file you can keep in Files')+'.</small></div></div>'+(HAS_SW&&!STANDALONE?'<div class="row">'+pix('home')+'<div class="tx"><b>Put it on your Home Screen</b><small>In Safari tap Share, then Add to Home Screen.</small></div></div>':'')+'<button class="btn wide" data-a="close">Start farming</button>');G.opt.intro=1;G.seenVer=APP_VER;bump()}
 function setSheet(){const bk=getBackups(),cs={ok:'Private cloud copy saved '+(cloud.last?ago(cloud.last):'this session'),connecting:'Connecting to your private cloud save…',off:IN_CLAUDE?'Cloud save is not available in this view':'This farm lives only on this device. Keep a backup file too',err:'Cloud save had a problem; your device save is fine',full:'Cloud storage is full'}[cloud.st];
  const tod=['Follows your clock','Always day','Always night'][G.opt.tod],canFile=!IN_CLAUDE;
- openSheet('set','Settings','<h3>Your farm</h3><button class="toggle" data-a="style"><span>Customize</span><i>Name, colors and style</i></button><button class="toggle" data-a="map"><span>World map</span><i>'+Object.keys(G.unl).length+' of '+ISLES.length+' islands</i></button><h3>Sound and view</h3><button class="toggle" data-a="mus"><span>Music</span><i>'+(G.opt.mus?'On':'Off')+'</i></button><button class="toggle" data-a="snd"><span>Sound effects</span><i>'+(G.opt.snd?'On':'Off')+'</i></button><button class="toggle" data-a="tod"><span>Time of day</span><i>'+tod+'</i></button><button class="toggle" data-a="rot"><span>Reset camera</span><i>Back to the starting view</i></button><button class="toggle" data-a="px"><span>Pixel size</span><i>'+({4:'Chunky',3:'Normal',2:'Fine'})[G.opt.px]+'</i></button>'+
+ openSheet('set','Settings','<h3>Your farm</h3><button class="toggle" data-a="style"><span>Customize</span><i>Name, colors and style</i></button><button class="toggle" data-a="map"><span>World map</span><i>'+Object.keys(G.unl).length+' of '+ISLES.length+' islands</i></button><h3>Sound and view</h3><button class="toggle" data-a="mus"><span>Music</span><i>'+(G.opt.mus?'On':'Off')+'</i></button><button class="toggle" data-a="snd"><span>Sound effects</span><i>'+(G.opt.snd?'On':'Off')+'</i></button><button class="toggle" data-a="tod"><span>Time of day</span><i>'+tod+'</i></button><button class="toggle" data-a="rot"><span>Reset camera</span><i>Back to the starting view</i></button><button class="toggle" data-a="eco"><span>Battery saver</span><i>'+(G.opt.eco?'On · 30 fps':'Off')+'</i></button><button class="toggle" data-a="px"><span>Pixel size</span><i>'+({4:'Chunky',3:'Normal',2:'Fine'})[G.opt.px]+'</i></button>'+
  (HAS_SW?'<button class="toggle" data-a="hs"><span>Home Screen app</span><i>'+(STANDALONE?'Installed · works offline':'How to install')+'</i></button>':'')+
  '<h3>Help</h3><button class="toggle" data-a="whatsnew"><span>What’s new</span><i>Version '+APP_VER+'</i></button><button class="toggle" data-a="fb"><span>Give feedback</span><i>Share your thoughts</i></button>'+
- '<h3>Save protection</h3><div class="kv"><div><small>This device</small><b>'+(lsOK?'Saved':'Unavailable')+'</b></div><div><small>'+(IN_CLAUDE?'Cloud':'Backups')+'</small><b>'+(IN_CLAUDE?(cloud.st==='ok'?'Synced':cloud.st==='connecting'?'…':'Off'):bk.length)+'</b></div></div><p class="note">'+cs+'.</p>'+(IN_CLAUDE?'<button class="btn ghost wide" data-a="sync" '+(cloud.ref?'':'disabled')+'>Sync now</button>':'')+
+ '<h3>Save protection</h3>'+(fileDue()?'<p class="note warn">It has been a while since your last backup file. Saving one keeps your farm safe if this phone is lost or reset.</p>':'')+'<div class="kv"><div><small>This device</small><b>'+(lsOK?'Saved':'Unavailable')+'</b></div><div><small>'+(IN_CLAUDE?'Cloud':'Backups')+'</small><b>'+(IN_CLAUDE?(cloud.st==='ok'?'Synced':cloud.st==='connecting'?'…':'Off'):bk.length)+'</b></div></div><p class="note">'+cs+'. Saves use about '+storageKB()[0]+' KB, backups about '+storageKB()[1]+' KB.</p>'+(IN_CLAUDE?'<button class="btn ghost wide" data-a="sync" '+(cloud.ref?'':'disabled')+'>Sync now</button>':'')+
  (canFile?'<button class="btn wide" data-a="file">Save a backup file</button><label class="btn ghost wide" style="display:grid;place-items:center">Restore from a backup file<input type="file" id="fileIn" accept=".txt,.json,text/plain" hidden></label>':'')+
- '<h3>Backups</h3>'+(bk.length?bk.map((b,i)=>'<div class="row"><div class="tx"><b>'+ago(b.t)+'</b><small>'+esc(b.why)+' · level '+(b.lvl|0)+' · $'+fmt(b.coins||0)+'</small></div><button class="btn ghost" data-a="restore" data-id="'+i+'">Restore</button></div>').join(''):'<p class="note">Backups are taken every few minutes, before every update, and before any restore, import or reset.</p>')+
+ '<h3>Backups</h3>'+(bk.length?bk.map((b,i)=>'<div class="row"><div class="tx"><b>'+ago(b.t)+'</b><small>'+esc(b.why)+' · level '+(b.lvl|0)+' · $'+fmt(b.coins||0)+'</small></div><button class="btn ghost" data-a="restore" data-id="'+i+'">Restore</button></div>').join(''):'<p class="note">Backups are taken every 10 minutes, before every update, and before any restore, import or reset.</p>')+
  '<h3>Move your farm</h3><p class="note">Copy this save code into Notes, then paste it into the other copy of the game. It is checksummed, so a damaged code is rejected.</p><textarea id="exp" readonly></textarea><button class="btn ghost wide" data-a="copy">Copy save code</button><textarea id="imp" placeholder="Paste a save code here"></textarea><button class="btn ghost wide" data-a="import">Import save code</button>'+
  '<h3>Reset farm</h3><p class="note">Starts a brand-new farm on this device only. A backup of your current farm is kept, so you can undo it from Backups.</p><button class="btn red wide" data-a="reset">Reset farm</button>'+
  '<h3>Privacy</h3><p class="note">No ads, trackers, accounts or purchases. '+(IN_CLAUDE?'The only network use is saving to your private cloud slot in Claude, which other viewers cannot read.':'The game only loads its own files and never tracks you. Each phone keeps its own separate farm, so friends playing never share or overwrite saves.')+'</p><p class="note">Version '+APP_VER+'</p>');
@@ -1413,7 +1425,7 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
  case'bprev':goBed(-1);break;case'bnext':goBed(1);break;
  case'meth':G.newMeth=0;bump();methSheet(k);break;
  case'setm':{const m=BMM[id],t=G.tiles[k],c=methCost(m);if(!m||!methOK(m)||t.st!=='empty'||G.coins<c)return fail('Not yet');G.coins-=c;t.m=id;bump();snd('b');toast('Switched to '+m.n);pickerSheet(k);break}
- case'map':mapSheet();break;case'mapinfo':mapInfo(id);break;
+ case'map':mapSheet();break;case'plantall':plantAll();closeSheet();break;case'eco':G.opt.eco^=1;bump();setSheet();break;case'mapinfo':mapInfo(id);break;
  case'upt':upSheet(id);break;case'mkt':mkSheet(id);break;
  case'iupg':{const i=+id,u=IUP[G.cur][i],c=iupCost(G.cur,i),I=G.isl[G.cur];I.up=I.up||{};const l=I.up[u[0]]||0;if(!u||l>=IUPMAX||G.coins<c)return fail('Not enough coins');G.coins-=c;I.up[u[0]]=l+1;bump();snd('b');toast(u[1]+' is now level '+(l+1));break}case'travel':travel(id);break;
  case'style':styleSheet();break;
@@ -1434,18 +1446,18 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
  case'rsb':rsBranch=id;rsSheet();break;case'rnode':rNodeSheet(id);break;case'rsback':rsSheet();break;
  case'quiz':{if(G.res.q[id]!=null)break;const o=+b.dataset.o;G.res.q[id]=o===0?1:0;bump();if(o===0){snd('l');toast('Correct! That research is now 40% faster')}else snd('x');rNodeSheet(id);break}
  case'buydeco':{const d=DM[id];if(G.coins<d.c)return fail('Not enough coins');G.coins-=d.c;G.deco[id]=(G.deco[id]||0)+1;bump();snd('b');toast(d.n+' bought. Tap a wild plot to place it');break}
- case'skip':G.ords[0]=newOrder();bump();toast('New order from '+G.ords[0].who);break;
+ case'skip':{const w=Math.ceil((SKIPT+90000-Date.now())/1000);if(w>0)return fail('You can skip another order in '+w+'s');SKIPT=Date.now()}G.ords[0]=newOrder();bump();toast('New order from '+G.ords[0].who);break;
  case'snd':G.opt.snd^=1;bump();setSheet();break;
  case'tod':G.opt.tod=(G.opt.tod+1)%3;bump();setSheet();break;
  
  case'hs':hsSheet();break;case'whatsnew':newsSheet();break;
  case'sync':cloud.rev=-1;cloudSave();toast('Syncing…');setTimeout(()=>curSheet==='set'&&setSheet(),1500);break;
- case'file':{const txt=pack(),name='shroomstead-backup-'+new Date().toISOString().slice(0,10)+'.txt';try{const f=new File([txt],name,{type:'text/plain'});
+ case'file':{lsSet(LASTFILE,String(Date.now()));const txt=pack(),name='shroomstead-backup-'+new Date().toISOString().slice(0,10)+'.txt';try{const f=new File([txt],name,{type:'text/plain'});
    if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Shroomstead backup'}).then(()=>toast('Backup saved'),()=>{})}
    else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast('Backup file downloaded')}}catch(e){fail('Could not make the file. Use Copy save code instead')}break}
  case'restore':{const bk=getBackups()[+id],g=bk&&unpack(bk.env);if(!g)return fail('That backup is damaged');if(confirmK!=='r'+id){confirmK='r'+id;b.textContent='Tap to confirm';return}snapshot('Before restore');replaceFarm(g);toast('Backup restored');break}
  case'copy':{const v=$('#exp').value;if(navigator.clipboard)navigator.clipboard.writeText(v).then(()=>toast('Save code copied'),()=>{$('#exp').select();toast('Select the code and copy it')});else{$('#exp').select();toast('Select the code and copy it')}break}
- case'import':{const s=$('#imp').value.trim();let g=null;try{if(s.startsWith('SHROOM1:'))g=unpack(decodeURIComponent(escape(atob(s.slice(8)))))}catch(e){g=null}if(!g)return fail('That code is not a valid Shroomstead save');snapshot('Before import');replaceFarm(g);toast('Save imported');break}
+ case'import':{const s=$('#imp').value.replace(/\s+/g,'');if(!s)return fail('Paste a save code first');if(s.length>3e6)return fail('That is too long to be a Shroomstead save code');let g=null;try{if(s.startsWith('SHROOM1:'))g=unpack(decodeURIComponent(escape(atob(s.slice(8)))))}catch(e){g=null}if(!g)return fail('That code is not a valid Shroomstead save');snapshot('Before import');replaceFarm(g);toast('Save imported');break}
  case'reset':if(confirmK!=='x'){confirmK='x';b.textContent='Tap again to reset (a backup is kept)';return}snapshot('Before reset');{const f=fresh();f.opt.intro=1;f.opt.snd=G.opt.snd;f.opt.tod=G.opt.tod;replaceFarm(f)}toast('Fresh farm. Your old one is in Backups');break;
  case'cbsp':cbSpSheet(id);break;case'cbback':cbSheet();break;case'stats':stSheet();break;
  case'taste':{const s=SPM[id],c=tasteCost(s);if(G.cook[id]||!(G.stats.bySp[id]>0)||G.coins<c)return fail('Not yet');G.coins-=c;G.cook[id]=1;questProg('taste');bump();snd('yum');toast('Yum! '+s.n+' now sells for '+Math.round(15+5*pk('chef'))+'% more');cbSpSheet(id);break}
@@ -1465,7 +1477,7 @@ $('#sBody').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if
  hud()});
 $('#sClose').onclick=closeSheet;scrim.onclick=()=>{if(performance.now()-sheetOpenedAt>450)closeSheet()};
 $('#hCoins').onclick=coinSheet;$('#hMap').onclick=()=>{snd('tick');mapSheet()};$('#hLvl').onclick=lvlSheet;$('#hSet').onclick=setSheet;
-$('#chip').onclick=()=>{if(moveFrom){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}if(G.stats.harv)mkSheet()};
+$('#chip').onclick=()=>{if(moveFrom){moveFrom=null;ctxTile=null;hud();toast('Move cancelled');return}if(G.stats.harv&&G.lvl>=2&&readyCount()>=2)return harvestAll();if(G.stats.harv)mkSheet()};
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=b.dataset.tab;if(t==='farm')return closeSheet();snd('tick');({up:upSheet,rs:rsSheet,mk:mkSheet,cb:cbSheet})[t]()});
 
 
@@ -1474,8 +1486,10 @@ let last=performance.now(),acc=0,uiAcc=0,saveAcc=0,bakAcc=0,cloudAcc=0,v5Acc=0;
 function v5Tick(dt){goldTick(dt);v5Acc+=dt;if(v5Acc<2)return;bgHelp(v5Acc);v5Acc=0;
  for(const a of ACH)if(!G.ach[a[0]]&&a[3]()){G.ach[a[0]]=1;G.star+=a[4];bump();snd('l');toast('Feat unlocked: '+a[1]+' · +'+a[4]+' Star Spore'+(a[4]>1?'s':''))}
  if(new Date().getHours()===0&&!G.eggs.mid)egg('mid','Midnight snack! The shroomlings are having a picnic');
+ if(G.opt.intro&&!G.opt.tips&&G.stats.harv>=1&&!curSheet){G.opt.tips=1;bump();toast('Tip: pinch to zoom, twist two fingers to turn, slide two fingers up or down to tilt. Double-tap the sky to reset the view')}
  checkDaily();if(giftPending&&!curSheet&&G.opt.intro){giftPending=false;if(G.daily&&!G.daily.gift)giftSheet()}}
-function loop(now){requestAnimationFrame(loop);let dt=(now-last)/1000;last=now;if(document.hidden)return;
+function loop(now){requestAnimationFrame(loop);try{loop0(now)}catch(e){oops(e);try{saveLocal()}catch(_){}}}
+function loop0(now){let dt=(now-last)/1000;last=now;if(document.hidden)return;
  if(dt>3){catchUp(false);dt=0}else{grow(dt);updCrit(dt);G.stats.play+=dt;lastWall=Date.now()}
  for(const[a,b]of EVQ.splice(0)){if(a==='lvl'){const u=SP.filter(s=>s.l===b);snd('l');toast('Level '+b+'! +1 skill point'+(u.length?' · Unlocked '+u.map(s=>s.n).join(' and '):''));snapshot('Reached level '+b)}else if(a==='contam'){snd('x');toast(R('a2')&&G.up.help?'A bed got moldy. A helper is on the way':'A bed got contaminated. Tap it to clean')}else if(a==='order'){snd('l');toast(b[0]+' paid $'+fmt(b[1])+' for the order')}else if(a==='res'){snd('l');toast('Research done: '+RM[b].n)}else if(a==='rep'){toast('Reputation '+b+'! +1 skill point')}else if(a==='myst'){snd('trip');toast('Something strange is in your pantry. Check the Cookbook…')}else if(a==='relic'){snd('trip');const h=G.relic[b]||0;toast(h>=3?'You have 3 '+SPM[b].n+'s! Eat them from the Cookbook':'Relic harvested: '+Math.min(h,3)+' of 3 '+SPM[b].n+'s')}else if(a==='quest'){snd('l');toast('Task done: '+b[0]+' · +$'+fmt(b[1]))}else if(a==='meth'){toast('New grow method: '+BMM[RM[b].m].n+'! Open an empty bed to use it')}else if(a==='allq'){snd('l');toast('All of today’s tasks done! +1 Star Spore')}}
  v5Tick(dt);
@@ -1483,15 +1497,85 @@ function loop(now){requestAnimationFrame(loop);let dt=(now-last)/1000;last=now;i
  saveAcc+=dt;if(saveAcc>4){saveAcc=0;saveLocal()}
  bakAcc+=dt;if(bakAcc>600){bakAcc=0;snapshot('Auto backup')}
  cloudAcc+=dt;if(cloudAcc>45){cloudAcc=0;cloudSave()}
- musicTick();
- render(Math.min(dt,.1))}
+ musicTick();a11yTick(dt);
+ rAcc+=dt;if((G.opt.eco||performance.now()-LASTIN>20000)&&rAcc<1/30-.003)return;render(Math.min(rAcc,.1));rAcc=0}
 function flush(){saveLocal();cloudSave()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(AC&&AC.state==='running')AC.suspend()}else{last=performance.now();catchUp(true);checkDaily();hud();if(AC&&G.opt.mus)AC.resume().catch(()=>{})}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();if(AC&&AC.state==='running')AC.suspend()}else{last=performance.now();catchUp(true);checkDaily();audioBack();hud();if(AC&&G.opt.mus)AC.resume().catch(()=>{})}});
 addEventListener('pagehide',flush);
 addEventListener('resize',resize);
 
 /* ---------------- boot ---------------- */
-const loaded=loadLocal();
+
+/* ================= 5.3: reliability, data safety, accessibility, shortcuts ================= */
+/* crash guard: one bad frame never stops saving, and you hear about it once */
+let OOPS=0;const oopsSeen=new Set();
+function oops(e){const m=String(e&&(e.message||e)||'error').slice(0,160);if(!oopsSeen.has(m)){oopsSeen.add(m);console.error('Shroomstead error:',e)}OOPS++;if(OOPS===1)toast('Something hiccupped, but your farm is safe and still saving')}
+addEventListener('error',e=>{if(e.error)oops(e.error)});
+addEventListener('unhandledrejection',e=>oops(e.reason));
+/* one window at a time: a second window pauses the first so they never overwrite each other */
+const TABID=Math.random().toString(36).slice(2);let PAUSED=false;
+const BC=(()=>{try{return new BroadcastChannel('shroomstead')}catch(e){return null}})();
+/* a new window holds off saving until an older window has handed over its latest save */
+let HANDOFF=!!BC;setTimeout(()=>{HANDOFF=false},900);
+function pauseHere(){if(PAUSED)return;PAUSED=true;closeSheet();const d=document.createElement('div');d.id='paused';d.setAttribute('role','alertdialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','pzT');
+ d.innerHTML='<div><b id="pzT">Shroomstead is open in another window</b><p>To keep your farm safe, only one window plays at a time. This one is paused and is not saving.</p><button class="btn wide" id="pzGo">Play here instead</button></div>';document.body.appendChild(d);$('#pzGo').onclick=()=>location.reload();setTimeout(()=>$('#pzGo').focus(),50)}
+if(BC)BC.onmessage=e=>{const m=e.data||{};if(m.id===TABID)return;
+ if(m.t==='hi'&&!PAUSED){let env='';try{saveLocal();env=pack()}catch(_){}BC.postMessage({t:'yield',id:TABID,env});pauseHere()}
+ else if(m.t==='yield'&&!PAUSED){const g=(m.env&&unpack(m.env))||(loadLocal()||{}).g;if(g)adopt(g);HANDOFF=false;saveLocal()}};
+/* storage refusing to save: trim backups, retry, and warn once */
+let saveWarned=false;
+function saveFailed(){try{const a=getBackups();if(a.length>1)lsSet(BK,JSON.stringify(a.slice(0,1)))}catch(e){}if(lsSet(KEY,pack()))return;
+ if(!saveWarned){saveWarned=true;toast('This device refused to save your farm (storage full or blocked). Free up space, or save a backup file in Settings')}}
+/* 3D drawing can be lost when iOS reclaims graphics memory; wait, then rebuild */
+let GLLOST=false;
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();GLLOST=true},false);
+cv.addEventListener('webglcontextrestored',()=>{GLLOST=false;staticDirty=true;if(R3){for(const k in CH)delete CH[k];resize()}},false);
+/* no 3D at all: say why, and keep the farm playable from the menus */
+function no3d(){if($('.no3d'))return;const d=document.createElement('div');d.className='no3d';d.setAttribute('role','alert');
+ d.innerHTML='<b>The 3D island could not load</b><span>'+(window.THREE?'This device has 3D graphics turned off.':'The 3D engine did not download. Check your connection.')+' Your farm is safe and still growing.</span><div class="duo"><button class="btn" id="n3b">Open my beds</button><button class="btn ghost" id="n3r">Try again</button></div>';
+ document.body.appendChild(d);$('#n3r').onclick=()=>location.reload();$('#n3b').onclick=()=>{const k=bedKeys()[0];if(k)bedSheet(k)}}
+/* farm-wide shortcuts */
+function harvestAll(){let n=0,sum=0;for(const k of bedKeys()){const t=G.tiles[k];if(t.st!=='ready')continue;const sp=SPM[t.sp],v0=harvest(k);if(v0){n++;sum+=v0;if(R3)burst(k,sp.cap)}}if(n){snd('h');toast('Harvested '+n+' bed'+(n===1?'':'s')+' · +$'+fmt(sum))}hud()}
+function emptyFor(sp){return bedKeys().filter(k=>{const b=G.tiles[k];return b.st==='empty'&&(!sp.lab||b.lab)})}
+function plantAllBtn(t,re){if(re)return'';const sp=SPM[G.lastSp];if(!sp||!spUnlocked(sp)||(sp.lab&&!t.lab))return'';const n=emptyFor(sp).length;if(n<2)return'';
+ return'<button class="btn ghost wide" data-a="plantall">Plant '+esc(sp.n)+' in all '+n+' empty beds · $'+fmt(spawnCost(sp)*n)+'</button>'}
+function plantAll(){const sp=SPM[G.lastSp];let n=0;for(const k of emptyFor(sp))if(plant(k,sp.id))n++;else if(G.coins<spawnCost(sp))break;
+ if(n){snd('b');staticDirty=true;toast('Planted '+n+' bed'+(n===1?'':'s')+' with '+sp.n)}else fail('Not enough coins');return n}
+function replantMsg(){const n=Date.now();if(n-(replantMsg.t||0)>60000){replantMsg.t=n;toast('Auto-replant paused: not enough coins for new spawn')}}
+/* keyboard on a Mac: Esc closes, arrows flip beds, 1-5 switch tabs */
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea,select'))return;if(e.metaKey||e.ctrlKey||e.altKey||PAUSED)return;const open=sheet.classList.contains('open');
+ if(e.key==='Escape'&&open){e.preventDefault();closeSheet();return}
+ if(open&&['bed','pick','meth'].includes(curSheet)&&!replantMode&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();e.stopPropagation();goBed(e.key==='ArrowRight'?1:-1);return}
+ const n='12345'.indexOf(e.key);if(n>=0&&e.key.length===1){e.preventDefault();goTab(TABS[n])}},true);
+/* swipe a menu down by its header to close it */
+{let sy=null,dy=0;sheet.addEventListener('touchstart',e=>{if(!e.target.closest('.grab,.shd')||e.target.closest('button'))return;sy=e.touches[0].clientY;dy=0;sheet.style.transition='none'},{passive:true});
+ sheet.addEventListener('touchmove',e=>{if(sy==null)return;dy=Math.max(0,e.touches[0].clientY-sy);sheet.style.transform='translate(-50%,'+dy+'px)'},{passive:true});
+ const end=()=>{if(sy==null)return;sheet.style.transition='';sheet.style.transform='';if(dy>90)closeSheet();sy=null};sheet.addEventListener('touchend',end,{passive:true});sheet.addEventListener('touchcancel',end,{passive:true})}
+/* screen readers: the canvas describes the farm, and focus moves into menus and back */
+let lastFocus=null,a11yAcc=0;
+function a11yTick(dt){a11yAcc+=dt;if(a11yAcc<3)return;a11yAcc=0;const b=bedKeys().map(k=>G.tiles[k]),r=b.filter(t=>t.st==='ready').length,g0=b.filter(t=>t.st==='grow').length,c=b.filter(t=>t.st==='contam').length,e0=b.filter(t=>t.st==='empty').length;
+ cv.setAttribute('aria-label',(G.style.name||'Your farm')+' on '+ISLM[ISL].n+'. '+fmt(G.coins)+' coins, level '+G.lvl+'. Beds: '+r+' ready, '+g0+' growing, '+e0+' empty'+(c?', '+c+' moldy':'')+'. Use the tabs below, or open your beds from the farm button.')}
+/* idle and battery saver: draw at 30 fps when nothing is happening */
+let LASTIN=performance.now(),rAcc=0;for(const ev of['pointerdown','wheel','keydown','touchstart'])addEventListener(ev,()=>{LASTIN=performance.now()},{passive:true,capture:true});
+/* clock changes cannot farm daily gifts: a day only rolls forward */
+const dayNum=d=>Math.floor((d.getTime()-d.getTimezoneOffset()*60000)/864e5);
+/* reduced motion */
+const RMOTION=matchMedia('(prefers-reduced-motion: reduce)');
+/* mouse users see a hand over the island */
+{let ht=0;cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||!R3)return;const n=performance.now();if(n-ht<120)return;ht=n;cv.style.cursor=PTR&&PTR.size?'grabbing':pick(e.clientX,e.clientY)?'pointer':'grab'})}
+/* storage use, shown in Settings */
+function storageKB(){let a=0,b=0;try{a=(localStorage.getItem(KEY)||'').length;b=(localStorage.getItem(BK)||'').length}catch(e){}return[Math.ceil(a/1024),Math.ceil(b/1024)]}
+const LASTFILE='shroomstead.lastfile';
+function fileDue(){if(IN_CLAUDE)return false;const t=+(lsGet(LASTFILE)||0);return Date.now()-t>14*864e5&&Date.now()-G.created>3*864e5}
+/* sound comes back after a phone call or another app took the audio */
+function audioBack(){if(AC&&AC.state!=='running'&&(G.opt.mus||G.opt.snd))AC.resume().catch(()=>{})}
+addEventListener('pageshow',audioBack);
+/* welcome back: which islands need you */
+function readyByIsl(){const out=[];for(const id in G.isl){const n=Object.values(G.isl[id].tiles).filter(t=>t.k==='bed'&&t.st==='ready').length;if(n)out.push(ISLM[id].n+' '+n)}return out}
+let SKIPT=0;
+
+if(BC)BC.postMessage({t:'hi',id:TABID});
+const loaded=loadLocal();setTimeout(()=>{if(fileDue()&&G.opt.intro)toast('Reminder: save a backup file in Settings')},9000);
 if(loaded){G=loaded.g;bindTo(G);lastWall=G.savedAt;if(G.seenVer!==APP_VER)snapshot('Before update to '+APP_VER,loaded.raw)}
 PXD=G.opt.px||3;applyStyle();checkDaily();fillOrders();setupWorld();
 makeThumbs();syncCrit();init3d();hud();
@@ -1502,7 +1586,7 @@ saveLocal();
 requestAnimationFrame(loop);
 setTimeout(cloudInit,0);
 sheet.addEventListener('touchstart',swStart,{passive:true});sheet.addEventListener('touchend',swEnd);$('#tabs').addEventListener('touchstart',swStart,{passive:true});$('#tabs').addEventListener('touchend',swEnd);
-if(HAS_SW&&'serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
+if(HAS_SW&&'serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(()=>{});if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}
 
 }
 </script>
